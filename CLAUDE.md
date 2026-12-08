@@ -1,0 +1,45 @@
+# HireProof
+
+Checks a job or internship offer (pasted text, PDF, screenshot or email) for warning signs and shows the evidence. It never calls a company a fraud. Built first for Indian students and freshers.
+
+## Status (8 Dec 2026)
+
+Planning only; no code yet.
+- `docs/scope.md`: what it does, the 18 checks, versions, privacy, measurement, timeline.
+- `docs/build-plan.md`: phases 0–9 from zero to production, with "done when" for each.
+- `docs/data-plan.md`: how samples are collected, labelled and kept.
+
+**Next step:** create the synthetic seed set (`eval/seed/`, 40 samples, data-plan section 6), then Phase 0. Build only when the author says so; the author decides pace.
+
+## Owner and context
+
+- **Owner:** the author is a third-year B.Tech CSE (AI & ML) student in India, GitHub `vishnuatgit`, applying for internships from 15 Dec 2026. A hackathon runs 13–21 Dec (Hack With Hyderabad 4.0), and the hackathon comes first that week.
+- **Sibling projects to reuse patterns from** (all in `C:\Users\jayan\Code`): ArchLens (FastAPI, proxy-aware rate limiter `app/dependencies.py`, log escaping `app/log_safety.py`, CSP and security headers, Render deploy, PyPI Trusted Publishing release workflow), DeepBell (optional LLM providers Groq, Gemini and Ollama with a template fallback; a deterministic faithfulness checker), SupplyTrace (safe XML/upload parsing, Unicode normalisation against invisible-character evasion, eval sets gated in CI).
+- **CI deploy pattern used in all three:** a `deploy` job that POSTs to the Render deploy hook in the `RENDER_DEPLOY_HOOK_URL` repository secret after every check on `main` passes, and skips when the secret is unset.
+
+## Rules
+
+- **Free only:** open-source libraries, free tiers (Render free, Neon free, free LLM tiers), no paid APIs or trials. MIT licence. Avoid AGPL dependencies (for example PyMuPDF; use pypdf).
+- **The repository is private** until v0.1 launches; then public. On the free plan, CodeQL and branch rulesets only work on public repositories.
+- **Privacy:**
+  - Offer letters are processed in memory, never stored, and never written to logs.
+  - Real samples live only in `samples-private/` (git-ignored) and must never be committed or pushed.
+  - Never open or copy the author's personal documents beyond what a task needs.
+- **Never a verdict:** report signals with quoted evidence; "could not verify" is a normal result.
+- **Sources:** collect by hand, never scrape LinkedIn, WhatsApp, Instagram or X, and do not scrape captcha-protected portals (MCA). Cite sources with dates for facts, pricing and regulations; never invent them; label synthetic data as synthetic.
+- **Secrets:** never print, echo or commit keys, tokens, deploy hooks or connection strings, and don't ask the author to paste them into chat.
+- **NDA:** never name the tech stack of the author's ICT internship anywhere (résumé, portfolio, posts).
+- **Network:** never bypass TLS verification. On one Wi-Fi network a Fortinet firewall intercepts HTTPS; switch networks instead.
+- **Working with the author:** keep instructions short and simple, and do as much of the work as possible so the author only does what needs them (logins, consent, clicks in dashboards).
+
+## Git
+
+- **Branches:** work on a branch and merge through a pull request into `main`.
+- **Pushing:** push with `GIT_TERMINAL_PROMPT=0 git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push`.
+- **Commit messages** end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`; pull request descriptions end with `🤖 Generated with [Claude Code](https://claude.com/claude-code)`.
+
+## Environment
+
+- Windows 11, Git Bash and PowerShell, Python 3.11.9.
+- Tesseract is **not** installed locally, so OCR tests must mock it or skip cleanly; the Docker image installs it.
+- Create the project's virtual environment as `.venv`.

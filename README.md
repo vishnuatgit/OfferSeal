@@ -8,5 +8,6 @@ Paste the offer, upload the PDF or screenshot, or drop in the email. HireProof r
 
 - [Scope](docs/scope.md): what it does, who it is for, the checks, privacy, how it is measured.
 - [Build plan](docs/build-plan.md): the phases from zero to production, with what "done" means for each.
+- [Data plan](docs/data-plan.md): how test samples are collected, labelled and kept private.
 
 Built for Indian students and freshers first, where fee-charging fake internships are widely reported.
