@@ -1,15 +1,15 @@
 # HireProof
 
-Checks a job or internship offer (pasted text, PDF, screenshot or email) for warning signs and shows the evidence. It never calls a company a fraud. Built first for Indian students and freshers.
+Proof that a job or internship offer is real. Companies publish `/.well-known/hiring.json` (signing keys and official hiring channels) and sign offer letters as a QR code; students verify. Offers with no proof get a warning-sign check that shows its evidence. It never calls a company a fraud. Built first for Indian students, freshers and small companies.
 
 ## Status (8 Dec 2026)
 
-Planning only; no code yet.
-- `docs/scope.md`: what it does, the 18 checks, versions, privacy, measurement, timeline.
-- `docs/build-plan.md`: phases 0–9 from zero to production, with "done when" for each.
-- `docs/data-plan.md`: how samples are collected, labelled and kept.
+Planning only; no code yet. Scope Draft 2 put proof first after a market check found free warning-sign checkers already exist.
+- `docs/scope.md`: the problem, the four-part solution, the 22 checks, how the proof works, privacy, measurement, dated sources.
+- `docs/build-plan.md`: the sprint to 10 Dec, then phases 0–10 with "done when" for each.
+- `docs/data-plan.md`: how samples and signed-letter fixtures are made, labelled and kept.
 
-**Next step:** create the synthetic seed set (`eval/seed/`, 40 samples, data-plan section 6), then Phase 0. Build only when the author says so; the author decides pace.
+**Next step:** the sprint in build-plan.md: the synthetic seed set (`eval/seed/`, 40 samples, data-plan section 6), then Phase 0. Build only when the author says so; the author decides pace.
 
 ## Owner and context
 
