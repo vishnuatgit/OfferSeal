@@ -4,46 +4,24 @@ Companion to [scope.md](scope.md), which says what HireProof does and why. This 
 
 Estimates are focused hours for one person writing the code by hand, about 75 in total. When Claude Code writes most of the code, the calendar is set by something else: the author's reviews, and the steps only the author can do.
 
-## Sprint to 10 Dec: what can be done in three days
+## Two phases
 
-**Goal:** by the end of 10 Dec, a private, deployed first version that shows the new part (signed letters and official channels) working end to end, plus the most common scam checks. It is not the whole of v0.1; the rest follows the phases below.
+The work is grouped into two phases. Each one is made of the steps below.
 
-| Day | Claude Code builds | The author does |
-|---|---|---|
-| Mon 8 Dec (evening) | These documents, the synthetic seed set, Phase 0 | Review and merge the documents pull request |
-| Tue 9 Dec | Phase 1, and the core of Phase 2: the spec draft, signing and verifying, the company-file fetch, the CLI, the signed-letter fixtures | Send the consent message for real samples; ask 2 or 3 possible pilot issuers |
-| Wed 10 Dec | Seven warning checks on pasted text and text PDFs; the web app (check, verify, recruiter check, company page, demo issuer); Docker; the Render deploy | Give Render access to the private repository, create the service, add the deploy-hook secret |
+- **Phase one, the prototype:** a personal project, planned in [phase-1-plan.md](phase-1-plan.md). It covers step 0, step 1, the core of step 2, the first seven checks of step 3, a first cut of steps 6 and 8, and the harness from step 7. That is about 38 hours by hand.
+- **Phase two, the rest of v0.1:**
+  - the rest of steps 2, 3, 6 and 8, and all of steps 4 and 5;
+  - the CI gate in step 7;
+  - hardening (step 9);
+  - the beta and the public launch (step 10).
 
-**In the 10 Dec version:**
-- **The proof:**
-  - `hiring.json` draft 0.1;
-  - `hireproof keys new`, `init`, `sign` and `verify`;
-  - QR codes as PNG and SVG;
-  - the verify page that a QR code opens;
-  - the recruiter-channel check;
-  - the demo issuer.
-- **10 of the 19 v0.1 checks:**
-  - proof: `signature`, `claims_match`, `official_channels`;
-  - warning signs: `fee_request`, `payment_details`, `sensitive_request`, `free_mail_sender`, `pressure_language`, `chat_only_process`, `risky_links`.
-- **Inputs:** pasted text and text PDFs.
-- **Measuring:** the seed set, the harness and the CI gate.
-- **Interfaces:** the web page, the JSON API and the CLI.
-- **Safety and deployment:**
-  - security headers, a rate limit and an upload limit;
-  - the safe fetcher (HTTPS only, public addresses only);
-  - Docker on Render.
+  That is about 37 hours by hand.
 
-**Not by 10 Dec, and why:**
-- **Real samples and pilot companies:** they need other people's consent and time. Start asking now.
-- **Screenshots (OCR), email files and QR codes read from photos:** after the hackathon. The main path doesn't need them: a phone camera reads the QR code and opens the verify page.
-- **The domain age, website, company ID, brand and look-alike checks:** the brand list needs a cited source for every official domain, which is careful hand work.
-- **The security review, the beta, going public and PyPI:** these need the rest to exist first, and the author's approval.
+Building starts when the author says so.
 
-**If it slips:** the deploy moves to 11 or 12 Dec. From 13 Dec the hackathon comes first.
+## Step 0. Foundations and the seed set (6 h)
 
-## Phase 0. Foundations and the seed set (6 h)
-
-- **Seed set:** the 40 synthetic samples in `eval/seed/` ([data-plan.md](data-plan.md) section 6), written first, because Phases 2 and 3 are only done when no check fires on the synthetic genuine offers.
+- **Seed set:** the 40 synthetic samples in `eval/seed/` ([data-plan.md](data-plan.md) section 6), written first, because steps 2 and 3 are only done when no check fires on the synthetic genuine offers.
 - **Repository:**
   - `pyproject.toml` with a `src/hireproof` layout, Python 3.11 and 3.12, pinned dependencies;
   - Ruff for lint and format, pytest with coverage.
@@ -51,11 +29,11 @@ Estimates are focused hours for one person writing the code by hand, about 75 in
   - lint, tests on 3.11 and 3.12, and `pip-audit` on every pull request and on `main`;
   - Dependabot for pip, Actions and Docker.
 - **Ways of working:** short-lived branches, pull requests to `main`, a changelog from the first release.
-- **Repository settings:** the "protect main" ruleset and CodeQL. GitHub's free plan only offers these on public repositories, so they come in Phase 9, when the repository goes public.
+- **Repository settings:** the "protect main" ruleset and CodeQL. GitHub's free plan only offers these on public repositories, so they come in step 9, when the repository goes public.
 
 **Done when:** an empty package installs, CI is green, Dependabot is on, and the seed set has 40 samples, each marked `synthetic`.
 
-## Phase 1. The result model and the engine (4 h)
+## Step 1. The result model and the engine (4 h)
 
 - **`Document`:** the extracted text, the sender, the links, the email headers, the PDF metadata, any signed code found, and the source type.
 - **`CheckResult`:**
@@ -76,7 +54,7 @@ Estimates are focused hours for one person writing the code by hand, about 75 in
 
 **Done when:** the engine runs an empty registry and produces a valid report, and the model has tests.
 
-## Phase 2. The proof (17 h)
+## Step 2. The proof (17 h)
 
 1. **The spec (3 h):** `docs/hiring-json.md` draft 0.1:
    - the company file and its fields;
@@ -97,7 +75,7 @@ Estimates are focused hours for one person writing the code by hand, about 75 in
    - redirects only within the same registrable domain, at most 3;
    - a 64 KB cap, a 5-second timeout and a 10-minute cache.
 
-   Phases 5 and 6 reuse this client.
+   Steps 5 and 6 reuse this client.
 4. **The CLI and QR codes (4 h):**
    - **`hireproof keys new`:** writes the private key with owner-only permissions where the OS allows, and prints the public JWK.
    - **`hireproof init`:** asks a few questions and writes `hiring.json`.
@@ -112,7 +90,7 @@ Estimates are focused hours for one person writing the code by hand, about 75 in
 - a test shows no request is ever made to a private or loopback address;
 - the printed QR code scans from a phone at the size we recommend.
 
-## Phase 3. Offline warning checks (12 h)
+## Step 3. Offline warning checks (12 h)
 
 Build in this order, most valuable first. Each check gets unit tests for:
 - a clear hit;
@@ -131,7 +109,7 @@ Build in this order, most valuable first. Each check gets unit tests for:
 - no check fires on the synthetic genuine offers in the seed set;
 - every warning quotes its evidence.
 
-## Phase 4. Getting text out of anything (6 h)
+## Step 4. Getting text out of anything (6 h)
 
 - **Paste:** normalise Unicode (the look-alike-character lesson from ArchLens) and strip invisible characters (the SupplyTrace lesson).
 - **PDF:** pypdf text and metadata. A PDF with no text layer goes to OCR.
@@ -146,21 +124,21 @@ Build in this order, most valuable first. Each check gets unit tests for:
 
 **Done when:** each input type has fixture tests, including malformed and oversized files, and none can crash the app.
 
-## Phase 5. Online checks (4 h)
+## Step 5. Online checks (4 h)
 
 - **`domain_age`:** RDAP through the IANA bootstrap file, then the TLD's RDAP server. Where a TLD has no RDAP service, the result is `unverified` with the reason. Runs on the sender, website and signing domains.
 - **`website`:** HTTPS homepage loads within 5 s; looks for careers, jobs or contact links. No crawling beyond two pages.
-- **Shared:** the safe client from Phase 2, with a per-host rate limit. Online checks never block the report; a failure becomes `unverified`.
+- **Shared:** the safe client from step 2, with a per-host rate limit. Online checks never block the report; a failure becomes `unverified`.
 - **Switches:** off by default in the CLI (`--online` to enable, for privacy) and on in the web app. `hireproof verify` fetches the company file unless `--key-file` is given.
 
 **Done when:** the network is mocked in tests (no real calls in CI), and timeouts and errors produce `unverified`.
 
-## Phase 6. Interfaces (10 h)
+## Step 6. Interfaces (10 h)
 
 - **Library:** `hireproof.check_text(...)`, `hireproof.check_file(...)` and `hireproof.verify(...)`.
 - **CLI:**
   - `hireproof check FILE|-` with `--online`, `--json` and an exit code for scripts;
-  - the proof commands from Phase 2;
+  - the proof commands from step 2;
   - readable plain-text output.
 - **Web app (FastAPI and Jinja):**
   - a home page with paste and upload, and a field for a pasted code;
@@ -186,7 +164,7 @@ Build in this order, most valuable first. Each check gets unit tests for:
 - a log-capture test shows no document text and no signed details;
 - the page works at phone width, and a phone camera scan of a demo letter opens a correct result.
 
-## Phase 7. Measuring it (3 h, then ongoing)
+## Step 7. Measuring it (3 h, then ongoing)
 
 - **Harness:** `python -m eval.run` prints:
   - the proof-fixture results;
@@ -203,7 +181,7 @@ Build in this order, most valuable first. Each check gets unit tests for:
 
 **Done when:** the harness runs in CI and the numbers are in the README, labelled as synthetic.
 
-## Phase 8. Packaging and deployment (5 h)
+## Step 8. Packaging and deployment (5 h)
 
 - **Docker:**
   - `python:3.11-slim` pinned by digest;
@@ -222,7 +200,7 @@ Build in this order, most valuable first. Each check gets unit tests for:
 - the live URL serves a report and verifies a demo letter;
 - a deploy happens on a green push to `main`.
 
-## Phase 9. Hardening and documents (6 h)
+## Step 9. Hardening and documents (6 h)
 
 - **Security review:**
   - upload abuse (zip bombs, huge images, PDF tricks);
@@ -243,7 +221,7 @@ Build in this order, most valuable first. Each check gets unit tests for:
 
 **Done when:** every review item is fixed or recorded as accepted, with its reason.
 
-## Phase 10. Beta and launch (spread over 2 weeks)
+## Step 10. Beta and launch (spread over 2 weeks)
 
 - **Private beta:**
   - 10 classmates run real offers through it, and every confusing result becomes an issue;
@@ -261,16 +239,16 @@ Build in this order, most valuable first. Each check gets unit tests for:
 - at least 10 people other than the author have used it;
 - at least one real domain publishes `hiring.json`.
 
-## Order of work and dates
+## Order of work
 
-| Dates | Phases |
+| Phase | Steps |
 |---|---|
-| 8 to 10 Dec | The sprint above: 0, 1, the core of 2, the first seven checks of 3, a first cut of 6 and 8 |
-| 13 to 21 Dec | Hackathon first. Small sessions only: finish 2 (QR reading, print-size test) |
-| 22 to 31 Dec | The rest of 3, then 4, 5 and 6; deployed privately |
-| 1 to 10 Jan | 7, 9, then 10 (beta, then public launch) |
+| One: the prototype | 0, 1, the core of 2, the first seven checks of 3, a first cut of 6, the harness from 7, a first cut of 8 |
+| Two: the rest of v0.1 | The rest of 2 (QR codes read from photos, the print-size test, the full fixtures), the rest of 3, then 4, 5, the rest of 6, the gate in 7, the rest of 8, then 9 and 10 |
 
-About 75 focused hours by hand (Draft 1 was 60; the proof adds about 17, and moving the seed set into Phase 0 saves a little in Phase 7).
+About 75 focused hours by hand. Draft 1 of the plan was 60: the proof adds about 17, and moving the seed set into step 0 saves a little in step 7.
+
+**Dates:** building starts when the author says so. Known dates so far: the hackathon's online round on 13 to 16 Dec, which comes first, and internship applications from 15 Dec.
 
 **If behind, cut these to v0.2 first:** `pdf_metadata`, the `website` check, and the Hindi phrasing tests.
 

@@ -143,6 +143,7 @@ User stories for v0.1:
 - **Registering `hiring.json`** as a provisional entry in the IANA well-known URI registry. Registration is free but needs a published spec.
 
 **Later**
+- A one-month pilot proposed to the author's university placement cell, once the prototype works.
 - Verifying in the browser, so a letter's details never leave the phone.
 - A Telegram bot (free API).
 - A browser extension for Gmail and LinkedIn messages.
@@ -247,7 +248,7 @@ That is 22 checks: 19 in v0.1 and 3 in v0.2.
 - **The QR code** holds `https://<verifier>/v#<signed code>`.
   - **It stays out of logs.** The code sits after the `#`, so the browser never sends it in the request line and it never reaches server access logs. The page's script sends it to `/api/v1/verify` in the request body instead.
   - **It doesn't depend on HireProof.** Any verifier can read the code: the CLI, another deployment, or someone who pastes it in.
-- **Size:** the signature is 64 bytes. With the header, the details and the address, the code is roughly 500 characters, which fits a QR code a few centimetres wide. Phase 2 tests real print sizes.
+- **Size:** the signature is 64 bytes. With the header, the details and the address, the code is roughly 500 characters, which fits a QR code a few centimetres wide. Step 2 of the build plan tests real print sizes.
 - **The QR code reveals nothing new.** The signed details are the ones already printed on the letter.
 
 ### How verification works
@@ -355,13 +356,19 @@ tests/          unit tests per check, proof, engine, API, CLI, the eval gate
 
 ## 12. Timeline
 
-| Dates | Work |
-|---|---|
-| 8 to 10 Dec | A three-day sprint ([build-plan.md](build-plan.md)): a private, deployed first version with signed letters, official channels and the seven most common warning checks on pasted text and PDFs. Start collecting real samples and looking for pilot companies; both take the longest. 11 and 12 Dec are buffer. |
-| 13 to 21 Dec | Hackathon first. HireProof gets light work: QR codes read from photos, print-size tests. |
-| 22 to 31 Dec | Warning-sign checks, text extraction, online checks, the web app; deployed privately. |
-| 1 to 10 Jan | Benchmark, security review, private beta with 10 classmates and the pilot companies, then the repository goes public, a PyPI release and launch posts. |
-| Jan to Feb | v0.2: signing in the browser, certificates, the register index, template matching, Hindi and Telugu, an optional LLM. |
+Building starts when the author says so. HireProof is a personal project for now.
+
+| Phase | Work | Size |
+|---|---|---|
+| One: the prototype | A live link and a CLI: signed letters, official channels, and the seven most common warning checks on pasted text ([phase-1-plan.md](phase-1-plan.md)) | About 38 hours by hand; about two days of Claude Code sessions |
+| Two: v0.1 complete | The other nine v0.1 checks, screenshots and email files, the full fixtures and the benchmark gate, the security review, a private beta with 10 classmates and the pilot companies, then going public and a PyPI release ([build-plan.md](build-plan.md)) | About 37 hours by hand |
+| v0.2 | Signing in the browser, certificates, the register index, template matching, Hindi and Telugu, an optional LLM | Not estimated yet |
+
+**Known dates:**
+- the hackathon's online round on 13 to 16 Dec, which comes first;
+- internship applications from 15 Dec.
+
+**Start asking now** for real samples and pilot companies. Both need other people's time, so they take the longest.
 
 ## 13. Risks
 

@@ -4,16 +4,17 @@ Proof that a job or internship offer is real. Companies publish `/.well-known/hi
 
 ## Status (8 Dec 2026)
 
-Planning only; no code yet. Scope Draft 2 put proof first after a market check found free warning-sign checkers already exist.
+Planning only; no code yet. A personal project for now (a placement-cell pilot may come later). Scope Draft 2 put proof first after a market check found free warning-sign checkers already exist.
 - `docs/scope.md`: the problem, the four-part solution, the 22 checks, how the proof works, privacy, measurement, dated sources.
-- `docs/build-plan.md`: the sprint to 10 Dec, then phases 0–10 with "done when" for each.
+- `docs/phase-1-plan.md`: phase one, the prototype (about 38 h by hand), step by step.
+- `docs/build-plan.md`: steps 0–10 with "done when" for each, grouped into phase one (the prototype) and phase two (the rest of v0.1).
 - `docs/data-plan.md`: how samples and signed-letter fixtures are made, labelled and kept.
 
-**Next step:** the sprint in build-plan.md: the synthetic seed set (`eval/seed/`, 40 samples, data-plan section 6), then Phase 0. Build only when the author says so; the author decides pace.
+**Next step:** phase one, starting with step 0 (setup and a 20-sample synthetic seed set). Build only when the author says so; the author decides pace.
 
 ## Owner and context
 
-- **Owner:** the author is a third-year B.Tech CSE (AI & ML) student in India, GitHub `vishnuatgit`, applying for internships from 15 Dec 2026. A hackathon runs 13–21 Dec (Hack With Hyderabad 4.0), and the hackathon comes first that week.
+- **Owner:** the author is a third-year B.Tech CSE (AI & ML) student in India, GitHub `vishnuatgit`, applying for internships from 15 Dec 2026. The online round of the Hack With Hyderabad 4.0 hackathon runs 13–16 Dec, and the hackathon comes first on those days.
 - **Sibling projects to reuse patterns from** (all in `C:\Users\jayan\Code`): ArchLens (FastAPI, proxy-aware rate limiter `app/dependencies.py`, log escaping `app/log_safety.py`, CSP and security headers, Render deploy, PyPI Trusted Publishing release workflow), DeepBell (optional LLM providers Groq, Gemini and Ollama with a template fallback; a deterministic faithfulness checker), SupplyTrace (safe XML/upload parsing, Unicode normalisation against invisible-character evasion, eval sets gated in CI).
 - **CI deploy pattern used in all three:** a `deploy` job that POSTs to the Render deploy hook in the `RENDER_DEPLOY_HOOK_URL` repository secret after every check on `main` passes, and skips when the secret is unset.
 
