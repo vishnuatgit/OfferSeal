@@ -187,9 +187,15 @@ def create_app(files=None, demo: Demo | None = None) -> FastAPI:
         text: str = Form(""),
         company: str = Form(""),
         sample: str = Form(""),
+        mode: str = Form(""),
         file: UploadFile | None = File(None),
     ):
         error = None
+        # The form's switch shows either the text box or the upload area; use only the one that was showing.
+        if mode == "text":
+            file = None
+        elif mode == "pdf":
+            text = ""
         example = find_sample(sample) if sample and not text.strip() else None
         if example:
             text = example["text"]
@@ -210,7 +216,7 @@ def create_app(files=None, demo: Demo | None = None) -> FastAPI:
         if not error and len(text) > MAX_TEXT:
             error = "That is too long. Paste the offer itself (up to 100,000 characters)."
         if error:
-            return page(request, "home.html", 400, nav="check", error=error, company=company[:253])
+            return page(request, "home.html", 400, nav="check", error=error, company=company[:253], mode=mode)
         report = engine.run(Document(text=text, company_domain=company or None), files)
         return page(
             request,

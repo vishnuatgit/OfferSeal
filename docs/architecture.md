@@ -31,8 +31,8 @@ src/hireproof/
     security.py    security headers, body-size cap, rate limit, proxy-aware client address
     demo.py        "HireProof Demo Labs (fictional)": its key, hiring.json and two letters
     templates/     Jinja pages; no inline script or style (strict CSP)
-    static/        app.css (60/30/10 colour after Figma "Ink wash" + cobalt: ivory, charcoal,
-                   cobalt accent; light and dark),
+    static/        app.css (60/30/10: white, black, electric blue; dark swaps white
+                   and black),
                    theme.js (applies a saved theme before paint), app.js (progressive enhancement
                    only), favicon, og.png (link-preview image)
 eval/
