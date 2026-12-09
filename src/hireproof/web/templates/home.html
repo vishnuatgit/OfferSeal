@@ -5,24 +5,19 @@
   <div class="wrap hero-grid">
     <div class="hero-copy">
       <h1>Check a job offer <span class="soft">before you reply.</span></h1>
-      <p class="lede">Fake offers ask for fees, OTPs or a quick yes. HireProof points out the warning signs and shows the exact words, so you can decide for yourself.</p>
-      <ul class="ways">
-        <li><span class="dot">{{ icon("doc") }}</span><div><strong>Got an offer?</strong><span>Paste the text or upload the PDF here.</span></div></li>
-        <li><span class="dot">{{ icon("qr") }}</span><div><strong>Letter has a QR code?</strong><span>Scan it with your phone camera to see who signed it and whether anything was changed.</span></div></li>
-        <li><span class="dot">{{ icon("phone") }}</span><div><strong>A recruiter called or messaged?</strong><span><a href="/recruiter">Check the number or email</a> against the company's official list.</span></div></li>
-      </ul>
+      <p class="lede">See the warning signs in any offer, with the exact words quoted.</p>
       <div class="trust">
         <span>{{ icon("check") }}Free</span><span>{{ icon("check") }}Nothing is stored</span><span>{{ icon("check") }}No sign-up</span>
       </div>
       <div class="try" aria-label="Try an example">
         <span class="small muted">Try an example:</span>
         {%- for s in samples if s.id in ("fee-upi", "otp-hinglish", "genuine-internship") %}
-        <form method="post" action="/check"><input type="hidden" name="sample" value="{{ s.id }}"><button class="pill" type="submit"><span class="{{ 'dot-g' if s.kind == 'genuine' else 'dot-s' }}"></span>{{ s.title }}</button></form>
+        <form method="post" action="/check" data-busy="Checking…"><input type="hidden" name="sample" value="{{ s.id }}"><button class="pill" type="submit">{{ s.title }}</button></form>
         {%- endfor %}
-        <a class="pill" href="/examples">All examples →</a>
+        <a class="pill" href="/examples">See all examples</a>
       </div>
     </div>
-    <form class="card card-lg" method="post" action="/check" enctype="multipart/form-data" data-busy="Checking…">
+    <form class="card card-lg vt-offer" method="post" action="/check" enctype="multipart/form-data" data-busy="Checking…">
       <h2>Check an offer</h2>
       {{ error_box(error) }}
       <fieldset class="mode">
@@ -43,19 +38,32 @@
         <div class="panel panel-pdf">
           <input class="file-input" id="pdf" type="file" name="file" accept="application/pdf,.pdf" data-name-target="pdf-name">
           <label class="drop" for="pdf" data-drop>
-            <span class="drop-ic">{{ icon("upload") }}</span>
+            <span class="drop-ic">{{ icon("upload", "i ic-up") }}{{ icon("doc", "i ic-file") }}</span>
             <strong>Choose a PDF</strong>
-            <span class="small muted">or drag it here · up to 5 MB · not stored</span>
+            <span class="small muted">or drag it here</span>
+            <span class="small muted">PDF up to 5 MB. Not stored.</span>
             <span id="pdf-name" class="drop-name"></span>
           </label>
         </div>
       </fieldset>
-      <label class="field"><span>Company website <span class="muted">(optional)</span></span>
+      <details class="more"{% if company %} open{% endif %}>
+        <summary>Add the company's website <span class="muted">(optional)</span></summary>
+      <label class="field"><span class="sr">Company website</span>
         <input type="text" name="company" value="{{ company or '' }}" placeholder="example.com" autocomplete="off" spellcheck="false" inputmode="url">
         <span class="hint">Lets HireProof compare the offer's emails and links with the company's official ones.</span>
       </label>
+      </details>
       <button class="btn btn-primary btn-block" type="submit">Check this offer {{ icon("arrow") }}</button>
     </form>
+  </div>
+</section>
+
+<section class="section pt-0">
+  <div class="wrap">
+    <div class="tiles">
+      <a class="card tile" href="/v"><span class="ic">{{ icon("qr") }}</span><h3>Letter has a QR code?</h3><p>Scan it with your phone camera to see who signed it and whether anything was changed.</p><span class="go">Verify a letter</span></a>
+      <a class="card tile" href="/recruiter"><span class="ic">{{ icon("phone") }}</span><h3>A recruiter called or messaged?</h3><p>Check their number or email against the company's official list.</p><span class="go">Check a recruiter</span></a>
+    </div>
   </div>
 </section>
 
@@ -93,9 +101,9 @@
       <li><strong>It signs each offer letter</strong><span>The candidate's name, role, start date and pay go into a QR code on the letter.</span></li>
       <li><strong>You scan the code</strong><span>HireProof shows who signed the letter and whether any detail was changed.</span></li>
     </ol>
-    <p class="small muted mt"><a href="/demo">Try the demo letters</a> · <a href="/companies">Sign your company's offers</a></p>
+    <p class="small muted mt"><a href="/demo">Try the demo letters</a> or <a href="/companies">sign your company's offers</a>.</p>
     </div>
-    <figure class="mock">
+    <figure class="mock reveal">
       <div class="mock-card tone-signed">
         <div class="mock-head"><span class="badge">{{ icon("shield") }}</span><div><span class="label">Signed by</span><div class="domain">example.com</div></div></div>
         <dl class="signed-list"><dt>Name</dt><dd>Ananya Rao</dd><dt>Role</dt><dd>Software Engineering Intern</dd><dt>Start</dt><dd>11 January 2027</dd><dt>Pay</dt><dd>INR 25,000 per month</dd></dl>

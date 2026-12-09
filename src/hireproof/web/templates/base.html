@@ -30,7 +30,7 @@
   <div class="wrap">
     <a class="brand" href="/" aria-label="HireProof home">{{ logo() }}HireProof</a>
     <nav class="nav" aria-label="Main">
-      {%- for key, href, label in [("check", "/", "Check an offer"), ("verify", "/v", "Verify a letter"), ("recruiter", "/recruiter", "Check a recruiter"), ("companies", "/companies", "For companies"), ("about", "/about", "About")] %}
+      {%- for key, href, label in [("check", "/", "Check an offer"), ("verify", "/v", "Verify a letter"), ("recruiter", "/recruiter", "Check a recruiter"), ("companies", "/companies", "For companies")] %}
       <a href="{{ href }}"{% if nav == key %} aria-current="page"{% endif %}>{{ label }}</a>
       {%- endfor %}
     </nav>
@@ -43,7 +43,7 @@
 <footer class="site-footer">
   <div class="wrap">
     <div>
-      <span class="foot-brand">{{ logo() }}<strong>HireProof</strong></span> · prototype · shows warning signs, never verdicts.<br>
+      <span class="foot-brand">{{ logo() }}<strong>HireProof</strong></span> prototype. Shows warning signs, never verdicts.<br>
       Lost money to a job scam? Report it at <a href="https://cybercrime.gov.in" rel="noopener">cybercrime.gov.in</a> or call 1930.
     </div>
     <nav aria-label="Footer">

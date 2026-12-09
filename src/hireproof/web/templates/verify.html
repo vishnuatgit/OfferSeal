@@ -10,7 +10,7 @@
   <div class="card card-lg verifying" role="status" aria-live="polite">
     <span class="spinner"></span><div><strong>Checking the signature…</strong><div class="small muted">Fetching the company's hiring file and comparing keys.</div></div>
   </div>
-  <form class="card card-lg verify-form" method="post" action="/v" data-verify-form data-busy="Checking…">
+  <form class="card card-lg verify-form vt-offer" method="post" action="/v" data-verify-form data-busy="Checking…">
     {{ error_box(error) }}
     <label class="field"><span>Signed code or verify link</span>
       <textarea class="code-input" name="code" rows="4" maxlength="8192" spellcheck="false" autocomplete="off" placeholder="https://…/v#eyJhbGciOiJFZERTQSIs…"></textarea>

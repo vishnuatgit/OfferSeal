@@ -7,7 +7,7 @@
     <h1>Is this recruiter official?</h1>
     <p>Got a call, WhatsApp message or email about a job? Check whether the company lists that number, address or agency in its own hiring file.</p>
   </div>
-  <form class="card card-lg" method="post" action="/recruiter" data-busy="Checking…">
+  <form class="card card-lg vt-offer" method="post" action="/recruiter" data-busy="Checking…">
     {{ error_box(error) }}
     <label class="field"><span>Company website</span>
       <input type="text" name="company" required value="{{ company or '' }}" placeholder="example.com" autocomplete="off" spellcheck="false" inputmode="url">

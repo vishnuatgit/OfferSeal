@@ -174,7 +174,7 @@ def test_each_example_gives_its_expected_result(client, sample_id):
     if s["kind"] == "genuine":
         assert fired <= set(s["expected"])
     r = client.post("/check", data={"sample": sample_id})
-    assert r.status_code == 200 and "Example:" in r.text
+    assert r.status_code == 200 and "(an example)" in r.text
 
 
 def test_unknown_sample_is_an_empty_check(client):

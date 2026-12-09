@@ -5,12 +5,12 @@
 {% set oc = report.by_id("official_channels") %}
 {% set warnings = report.checks | selectattr("status", "equalto", "warning") | rejectattr("id", "equalto", "signature") | sort(attribute="severity", reverse=True) | list %}
 {% block main %}
-<div class="wrap">
+<div class="wrap stage">
   <div class="page-head tight">
-    <div class="eyebrow">{{ {"verify": "Signed letter", "recruiter": "Recruiter check", "check": "Offer check"}[mode] }}{% if sample_title %} · Example: {{ sample_title }}{% endif %}</div>
+    <div class="eyebrow">{{ {"verify": "Signed letter", "recruiter": "Recruiter check", "check": "Offer check"}[mode] }}{% if sample_title %}: {{ sample_title }} (an example){% endif %}</div>
   </div>
 
-  <section class="card summary" aria-label="Summary">
+  <section class="card summary vt-offer" aria-label="Summary">
     {% if mode == "recruiter" %}
       {% set kind = {"passed": "signed", "warning": "mismatch", "unverified": "unverified"}.get(oc.status, "not_signed") %}
       <div class="summary-row tone-{{ kind }}">
@@ -45,7 +45,7 @@
   </section>
 
   <div class="report-grid">
-    <div class="stack">
+    <div class="stack stage">
       {% if report.signed %}
       <section class="card">
         <h2 class="h-sm">What the company signed</h2>
@@ -54,7 +54,7 @@
           {% for label, value in [("Name", report.signed.name), ("Role", report.signed.role), ("Start date", report.signed.start | nice_date), ("Pay", report.signed.pay), ("Letter ID", report.signed.jti)] %}
             {% if value %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endif %}
           {% endfor %}
-          <dt>Key</dt><dd class="mono fw-normal">{{ report.signed.kid }}{% if report.signed.key_status %} · {{ report.signed.key_status }}{% endif %}</dd>
+          <dt>Key</dt><dd class="mono fw-normal">{{ report.signed.kid }}{% if report.signed.key_status %} ({{ report.signed.key_status }}){% endif %}</dd>
         </dl>
         {% if report.proof.kind == "signed" %}
         <div class="namecheck">
@@ -75,7 +75,7 @@
       {% for c in warnings %}
       <section class="card finding sev-{{ c.severity }}">
         <div class="finding-head">
-          <span class="chip chip-{{ c.severity }}">{{ c.severity }}</span>
+          <span class="chip chip-{{ c.severity }}">{{ c.severity | capitalize }}</span>
           <h3>{{ c.title }}</h3>
         </div>
         {% if c.why %}<p class="why">{{ c.why }}</p>{% endif %}
@@ -124,7 +124,7 @@
         <ol class="next">{% for step in report.next_steps %}<li>{{ step }}</li>{% endfor %}</ol>
       </section>
       <div class="actions no-print">
-        <a class="btn btn-ghost" href="/">Check another offer</a>
+        <a class="btn btn-primary" href="/">Check another offer</a>
         {% if mode != "verify" %}<a class="btn btn-ghost" href="/v">Verify a code</a>{% endif %}
       </div>
       <p class="disclaimer">{{ report.disclaimer }} Nothing you sent was stored.</p>
