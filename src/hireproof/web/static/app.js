@@ -1,4 +1,12 @@
 // HireProof: progressive enhancement only. Every form works without this file.
+// Pulse to confirm: a ring grows and fades around something that was just accepted.
+const pulse = (element) => {
+  element.classList.remove("pulse");
+  void element.offsetWidth;
+  element.classList.add("pulse");
+  element.addEventListener("animationend", () => element.classList.remove("pulse"), { once: true });
+};
+
 (() => {
   "use strict";
 
@@ -29,7 +37,7 @@
     const input = document.getElementById(drop.htmlFor);
     if (!input) continue;
     const show = () => drop.classList.toggle("has-file", Boolean(input.files && input.files.length));
-    input.addEventListener("change", show);
+    input.addEventListener("change", () => { show(); if (input.files && input.files.length) pulse(drop); });
     for (const type of ["dragenter", "dragover"]) {
       drop.addEventListener(type, (event) => { event.preventDefault(); drop.classList.add("is-over"); });
     }
@@ -44,20 +52,35 @@
     show();
   }
 
-  // A busy label while the server works; restored if the user comes back with the Back button.
+  // Doherty threshold: the button answers at once (label, spinner, disabled) while the server works;
+  // restored if the user comes back with the Back button.
   for (const form of document.querySelectorAll("form[data-busy]")) {
     form.addEventListener("submit", () => {
       const button = form.querySelector("button[type=submit]");
       if (!button) return;
-      button.dataset.label = button.textContent;
-      button.textContent = form.dataset.busy;
-      button.disabled = true;
+      const label = [...button.childNodes].find((node) => node.nodeType === 3 && node.textContent.trim());
+      button.dataset.label = label ? label.textContent : "";
+      if (label) label.textContent = form.dataset.busy + " ";
+      button.classList.add("is-busy");
+      button.setAttribute("aria-busy", "true");
+      if (!button.querySelector(".spinner")) {
+        const spinner = document.createElement("span");
+        spinner.className = "spinner";
+        spinner.setAttribute("aria-hidden", "true");
+        button.append(spinner);
+      }
+      // Disable after the browser has read the form, so the button's own value is still sent.
+      setTimeout(() => { button.disabled = true; }, 0);
     });
   }
   window.addEventListener("pageshow", (event) => {
     if (!event.persisted) return;
-    for (const button of document.querySelectorAll("button[data-label]")) {
-      button.textContent = button.dataset.label;
+    for (const button of document.querySelectorAll("button.is-busy")) {
+      const label = [...button.childNodes].find((node) => node.nodeType === 3 && node.textContent.trim());
+      if (label) label.textContent = button.dataset.label;
+      button.classList.remove("is-busy");
+      button.removeAttribute("aria-busy");
+      button.querySelector(".spinner")?.remove();
       button.disabled = false;
     }
     document.body.classList.remove("is-verifying");
@@ -93,6 +116,7 @@
     if (next === "system") delete root.dataset.theme;
     else root.dataset.theme = next;
     render();
+    pulse(toggle);
   });
   render();
 })();
@@ -110,6 +134,107 @@
       for (const other of box.querySelectorAll("[data-answer]")) {
         other.setAttribute("aria-pressed", String(other === button));
       }
+      pulse(button);
     });
+  }
+})();
+
+// The Paste text / Upload PDF switch.
+(() => {
+  "use strict";
+  const radios = [document.getElementById("mode-text"), document.getElementById("mode-pdf")];
+  const seg = document.querySelector(".seg");
+  if (!seg || radios.some((radio) => !radio)) return;
+
+  // Frequency of use: open on whichever way this browser used last (kept only in this browser).
+  if (!document.querySelector(".notice-error")) {
+    try {
+      const last = localStorage.getItem("hp-mode");
+      if (last === "pdf") radios[1].checked = true;
+    } catch (e) { /* storage blocked: start on Paste text */ }
+  }
+  for (const radio of radios) {
+    radio.addEventListener("change", () => {
+      try { localStorage.setItem("hp-mode", radio.value); } catch (e) { /* storage blocked */ }
+    });
+  }
+
+  // Rubberband past the edge: drag the thumb; beyond either end it stretches with growing resistance,
+  // and on release it springs to the nearer side. A plain click still goes to the label.
+  const thumb = seg.querySelector(".seg-thumb");
+  const rubber = (x, limit) => Math.sign(x) * (1 - 1 / (Math.abs(x) * 0.55 / limit + 1)) * limit;
+  let startX = null, base = 0, width = 0, dragging = false;
+  seg.addEventListener("pointerdown", (event) => {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    startX = event.clientX;
+    width = thumb.offsetWidth;
+    base = radios[1].checked ? width : 0;
+    dragging = false;
+  });
+  seg.addEventListener("pointermove", (event) => {
+    if (startX === null) return;
+    const dx = event.clientX - startX;
+    if (!dragging) {
+      if (Math.abs(dx) < 6) return;
+      dragging = true;
+      seg.classList.add("is-dragging");
+      seg.setPointerCapture(event.pointerId);
+    }
+    let x = base + dx;
+    if (x < 0) x = rubber(x, width * 0.3);
+    else if (x > width) x = width + rubber(x - width, width * 0.3);
+    thumb.style.transform = `translateX(${x}px)`;
+  });
+  const end = (event) => {
+    if (startX === null) return;
+    const x = base + (event.clientX - startX);
+    startX = null;
+    if (!dragging) return;
+    seg.classList.remove("is-dragging");
+    thumb.style.transform = "";
+    const pick = radios[x > width / 2 ? 1 : 0];
+    if (!pick.checked) {
+      pick.checked = true;
+      pick.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+  };
+  seg.addEventListener("pointerup", end);
+  seg.addEventListener("pointercancel", end);
+  // A click that ends a drag should not also flip the switch through a label.
+  seg.addEventListener("click", (event) => { if (dragging) { event.preventDefault(); dragging = false; } }, true);
+})();
+
+// Reveal with a mask: uncover marked parts as they scroll into view (they are visible without this script).
+(() => {
+  "use strict";
+  const parts = document.querySelectorAll(".reveal");
+  if (!parts.length) return;
+  if (!("IntersectionObserver" in window)) { for (const part of parts) part.classList.add("in"); return; }
+  const watcher = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      entry.target.classList.add("in");
+      watcher.unobserve(entry.target);
+    }
+  }, { threshold: 0.2 });
+  for (const part of parts) watcher.observe(part);
+})();
+
+// Doherty threshold: fetch a page while the pointer rests on its link, so it opens almost at once.
+(() => {
+  "use strict";
+  const done = new Set();
+  const warm = (event) => {
+    const link = event.target.closest && event.target.closest("a[href^='/']");
+    if (!link || link.origin !== location.origin || link.pathname === location.pathname) return;
+    if (link.pathname.startsWith("/static/") || done.has(link.href)) return;
+    done.add(link.href);
+    const hint = document.createElement("link");
+    hint.rel = "prefetch";
+    hint.href = link.href;
+    document.head.append(hint);
+  };
+  for (const type of ["pointerover", "focusin", "touchstart"]) {
+    document.addEventListener(type, warm, { passive: true });
   }
 })();
