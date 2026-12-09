@@ -1,0 +1,11 @@
+{
+  "id": "proof-010",
+  "case": "no company file (404)",
+  "synthetic": true,
+  "expected": {
+    "signature": "unverified"
+  },
+  "server": {
+    "status": 404
+  }
+}

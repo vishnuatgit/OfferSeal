@@ -1,0 +1,9 @@
+{
+  "id": "proof-007",
+  "case": "valid code on a letter whose pay was edited",
+  "synthetic": true,
+  "expected": {
+    "signature": "passed",
+    "claims_match": "warning"
+  }
+}

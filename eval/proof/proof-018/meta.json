@@ -1,0 +1,9 @@
+{
+  "id": "proof-018",
+  "case": "alg RS256",
+  "synthetic": true,
+  "expected": {
+    "signature": "warning"
+  },
+  "fetches": 0
+}

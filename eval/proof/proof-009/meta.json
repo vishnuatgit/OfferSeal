@@ -1,0 +1,8 @@
+{
+  "id": "proof-009",
+  "case": "key marked revoked",
+  "synthetic": true,
+  "expected": {
+    "signature": "unverified"
+  }
+}

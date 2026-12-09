@@ -1,0 +1,24 @@
+# Render Blueprint: https://render.com/docs/blueprint-spec
+# Free plan: the service sleeps after 15 minutes without traffic and wakes on the next request.
+# HireProof keeps no database and stores nothing, so a restart loses nothing.
+services:
+  - type: web
+    name: hireproof
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    # Deploy commits on main once their GitHub checks pass. CI also calls the deploy hook,
+    # because Render's own auto-deploy has silently stopped before on other projects.
+    autoDeployTrigger: checksPass
+    envVars:
+      # Render's proxy terminates HTTPS. Trusting its X-Forwarded-* headers makes the demo QR codes
+      # use https:// links. Only Render's proxy can reach the container, so this is safe here.
+      - key: FORWARDED_ALLOW_IPS
+        value: "*"
+      # Render adds one proxy hop; the rate limit keys on the address that proxy saw.
+      - key: HIREPROOF_TRUSTED_PROXIES
+        value: "1"
+      # Optional: set HIREPROOF_DEMO_KEY (an Ed25519 PEM from `hireproof keys new`) in the dashboard
+      # so printed demo QR codes keep working after a restart. Without it a new demo key is made at start.

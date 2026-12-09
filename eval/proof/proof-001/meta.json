@@ -1,0 +1,10 @@
+{
+  "id": "proof-001",
+  "case": "valid letter, code matches the text",
+  "synthetic": true,
+  "expected": {
+    "signature": "passed",
+    "claims_match": "passed",
+    "official_channels": "passed"
+  }
+}

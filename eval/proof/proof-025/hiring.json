@@ -1,0 +1,60 @@
+{
+  "version": "0.1",
+  "updated": "2026-12-01",
+  "organisation": {
+    "name": "Example Labs Private Limited (synthetic)",
+    "careers_page": "https://example.com/careers"
+  },
+  "email_domains": [
+    "example.com"
+  ],
+  "phone_numbers": [
+    {
+      "number": "+91 90000 11111",
+      "channels": [
+        "call"
+      ]
+    },
+    {
+      "number": "+91 90000 22222",
+      "channels": [
+        "call",
+        "whatsapp"
+      ]
+    }
+  ],
+  "agencies": [
+    {
+      "name": "Example Staffing",
+      "domain": "examplestaffing.example"
+    }
+  ],
+  "job_portals": [],
+  "never_charges_candidates": true,
+  "keys": [
+    {
+      "kid": "2026-12",
+      "kty": "OKP",
+      "crv": "Ed25519",
+      "x": "RXItWMuP159Rty9bEh3DTDgblhQzyOlPMBXatR6SvPY",
+      "status": "active",
+      "from": "2026-12-01"
+    },
+    {
+      "kid": "2025-06",
+      "kty": "OKP",
+      "crv": "Ed25519",
+      "x": "gA0kJZzMi3iuYIQnZw_8-I4mTWS3IP-0dqyzzRS-DjM",
+      "status": "retired",
+      "from": "2025-06-01"
+    },
+    {
+      "kid": "2025-01",
+      "kty": "OKP",
+      "crv": "Ed25519",
+      "x": "A8LkWLkO_qvOEX7pvmm-o5yB3z6mo_zwYGeZrDcTQNg",
+      "status": "revoked",
+      "from": "2025-01-01"
+    }
+  ]
+}

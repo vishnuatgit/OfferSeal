@@ -1,13 +1,92 @@
 # HireProof
 
-Check a job or internship offer for warning signs before you accept it or pay anything.
+Proof that a job or internship offer is real, not another guess.
 
-Paste the offer, upload the PDF or screenshot, or drop in the email. HireProof reports which warning signs it shows, each with the exact text that triggered it: fees, payment details, look-alike domains, invalid company identifiers, pressure to decide fast. It also reports what checked out, what could not be verified, and what to check next and where. It never calls a company a fraud. It shows the evidence, and you decide.
+## The problem
 
-**Status: planning (December 2026).** No code yet. This repository is private until v0.1 is ready.
+A student holding an offer letter in India can't tell whether the company really sent it. Letterheads, logos and recruiter names are easy to copy. Big employers prove their offers with signatures or QR codes; small companies and startups, who hire most freshers, have no free way to do the same. The free checkers that exist only guess.
 
-- [Scope](docs/scope.md): what it does, who it is for, the checks, privacy, how it is measured.
-- [Build plan](docs/build-plan.md): the phases from zero to production, with what "done" means for each.
-- [Data plan](docs/data-plan.md): how test samples are collected, labelled and kept private.
+## The solution
 
-Built for Indian students and freshers first, where fee-charging fake internships are widely reported.
+- **For companies, free:** publish one small file, `/.well-known/hiring.json`, on your own website. It lists your signing keys and your official hiring channels: email domains, hiring numbers, agencies, and "we never charge a fee". Then sign each offer letter; the signature goes on the letter as a QR code.
+- **For students:** scan the QR code to see who signed the letter and whether it was changed. Or check whether the number, email or agency that contacted you is one the company lists.
+- **No proof?** Paste the offer or upload the PDF, and HireProof shows the usual warning signs (fees, payment details, OTP requests, free-mail senders, pressure, chat-only hiring, risky links), each with the exact words that triggered it.
+
+It never calls a company a fraud. A signature proves who sent a letter, not that the employer is honest, so the domain and the warning signs are always shown too. Open standards (JWS and JWK with Ed25519), no database, nothing stored.
+
+**Status: phase one (the prototype) is built.** The repository stays private until v0.1.
+
+## Run it locally
+
+Python 3.11 or 3.12.
+
+```bash
+python -m venv .venv
+.venv/Scripts/activate            # Windows; on macOS or Linux: source .venv/bin/activate
+pip install -r requirements.txt -e ".[dev]"
+uvicorn hireproof.web.app:app --reload
+```
+
+Open http://127.0.0.1:8000. The demo letters are at `/demo`; to scan one with a phone, run on your network (`--host 0.0.0.0`) and open the demo page using your computer's IP address.
+
+## Use the CLI
+
+```bash
+hireproof keys new --out hiring-key.pem --kid 2026-12
+hireproof init --domain example.com --name "Example Labs" --key hiring-key.pem --kid 2026-12 --out hiring.json
+hireproof sign --key hiring-key.pem --kid 2026-12 --iss example.com \
+  --name "Ananya Rao" --role "Software Engineering Intern" --start 2027-01-11 \
+  --pay "INR 25,000 per month" --out-dir signed/
+hireproof verify @signed/link.txt --key-file hiring.json     # offline
+hireproof check offer.pdf                                     # warning signs in a text PDF
+```
+
+`verify` and `check` exit with 0 (signed, no serious warnings), 1 (signature mismatch or serious warnings) or 2 (could not verify, or bad input).
+
+## API
+
+```bash
+curl -s localhost:8000/api/v1/check  -H 'content-type: application/json' -d '{"text": "Pay Rs. 999 registration fee"}'
+curl -s localhost:8000/api/v1/verify -H 'content-type: application/json' -d '{"code": "<code or link>", "letter_text": ""}'
+curl -s localhost:8000/health
+```
+
+Both POST endpoints return the same report: `proof` and `warnings` (the two summary lines), `signed` (the signed details), `checks` (each with `status`, `severity` and quoted `evidence`) and `next_steps`.
+
+## Tests and the harness
+
+```bash
+pytest --cov=hireproof          # 199 tests
+ruff check src tests eval
+python -m eval.run              # fixture results, recall and false alarms
+```
+
+**Harness results, 9 Dec 2026. All samples are synthetic: these numbers show the checks are wired correctly, not how well they work on real offers.** The seed samples were written alongside the rules, so they are not a fair test; the real set comes in phase two.
+
+| Set | Result |
+|---|---|
+| Signed-letter fixtures (`eval/proof/`) | 28 of 28 give their expected result |
+| Seed scams with at least one warning (`eval/seed/`) | 10 of 10 |
+| Seed genuine offers with a false alarm | 0 of 10 |
+
+## Deploy (Render, free)
+
+`render.yaml` describes a free Docker web service in Singapore. One-time setup by the owner:
+
+1. In Render, **New > Blueprint**, pick this repository (give Render access to it first), and apply.
+2. In the new service, **Settings > Deploy Hook**: copy the URL.
+3. In GitHub, **Settings > Secrets and variables > Actions**: add the secret `RENDER_DEPLOY_HOOK_URL` with that URL, and the variable `RENDER_SERVICE_URL` with the service's address (for example `https://hireproof.onrender.com`).
+
+After that, every push to `main` that passes CI deploys and is smoke-tested. Optional: set `HIREPROOF_DEMO_KEY` in Render to a key from `hireproof keys new`, so printed demo QR codes keep working after restarts.
+
+## Documents
+
+- [Business requirements (BRD)](docs/brd.md): the problem, the solution, requirements and phase one acceptance.
+- [Scope](docs/scope.md): the full design, the 22 checks, privacy, measurement and the dated market check.
+- [hiring.json spec, draft 0.1](docs/hiring-json.md), with a [JSON Schema](docs/hiring.schema.json) and an [example](docs/examples/hiring.json).
+- [Architecture](docs/architecture.md): the code layout and how a check runs.
+- [Phase one plan](docs/phase-1-plan.md) and [build plan](docs/build-plan.md): what is done and what comes next.
+- [Data plan](docs/data-plan.md): how samples and fixtures are made, labelled and kept private.
+- [Security](SECURITY.md).
+
+Built for Indian students, freshers and small companies first. MIT licence.

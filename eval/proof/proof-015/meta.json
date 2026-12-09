@@ -1,0 +1,11 @@
+{
+  "id": "proof-015",
+  "case": "company file redirects to a private IP address",
+  "synthetic": true,
+  "expected": {
+    "signature": "unverified"
+  },
+  "server": {
+    "redirect": "https://10.0.0.8/.well-known/hiring.json"
+  }
+}

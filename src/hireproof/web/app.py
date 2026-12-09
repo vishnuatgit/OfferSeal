@@ -1,0 +1,284 @@
+"""The web app: pages, the JSON API and the demo issuer. Nothing a user sends is stored or logged."""
+
+from __future__ import annotations
+
+import logging
+import os
+from datetime import date
+from pathlib import Path
+
+from fastapi import FastAPI, File, Form, Request, UploadFile
+from fastapi.responses import HTMLResponse, JSONResponse, Response
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+from pydantic import BaseModel, Field
+from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.formparsers import MultiPartParser
+
+from hireproof import __version__, engine
+from hireproof.extract import ExtractError, pdf_text
+from hireproof.proof import qr
+from hireproof.proof.company import OnlineCompanyFiles
+from hireproof.proof.domains import plain_domain
+from hireproof.report import Contact, Document, Report
+from hireproof.text import EMAIL, PHONE
+from hireproof.web.demo import Demo, make_demo
+from hireproof.web.security import BodyLimit, RateLimiter, SecurityHeaders, client_ip
+
+HERE = Path(__file__).parent
+MAX_UPLOAD = 5 * 1024 * 1024
+MAX_TEXT = 100_000
+# Keep uploads in memory: never spooled to a temporary file on disk.
+MultiPartParser.spool_max_size = MAX_UPLOAD + 1024 * 1024
+log = logging.getLogger("hireproof.web")
+
+CHECK_TITLES = {
+    "signature": "Signature on the letter",
+    "claims_match": "Letter text matches what was signed",
+    "official_channels": "Contacts the company lists",
+    "fee_request": "Fees or deposits",
+    "payment_details": "UPI IDs, bank accounts, payment links",
+    "sensitive_request": "OTPs, PINs, passwords, ID copies",
+    "free_mail_sender": "Free email senders",
+    "pressure_language": "Pressure and secrecy",
+    "chat_only_process": "No interview, chat-only hiring",
+    "risky_links": "Shorteners, forms, app downloads",
+}
+
+
+class CheckIn(BaseModel):
+    text: str = Field(default="", max_length=MAX_TEXT)
+    company_domain: str | None = Field(default=None, max_length=253)
+    code: str | None = Field(default=None, max_length=8192)
+    contacts: list[Contact] = Field(default_factory=list, max_length=10)
+
+
+class VerifyIn(BaseModel):
+    code: str = Field(max_length=8192)
+    letter_text: str = Field(default="", max_length=MAX_TEXT)
+
+
+def _nice_date(value: str | None) -> str | None:
+    """2027-01-11 -> 11 January 2027; anything else unchanged."""
+    try:
+        d = date.fromisoformat(value or "")
+    except ValueError:
+        return value
+    return f"{d.day} {d:%B %Y}"
+
+
+def _demo_domain() -> str:
+    for name in ("HIREPROOF_PUBLIC_HOST", "RENDER_EXTERNAL_HOSTNAME"):
+        domain = plain_domain(os.environ.get(name, ""))
+        if domain:
+            return domain
+    return "demo.hireproof.test"
+
+
+def create_app(files=None, demo: Demo | None = None) -> FastAPI:
+    demo = demo or make_demo(_demo_domain(), os.environ.get("HIREPROOF_DEMO_KEY"))
+    files = files or OnlineCompanyFiles(local={demo.domain: demo.file})
+    limiter = RateLimiter(int(os.environ.get("HIREPROOF_RATE_LIMIT", "30")), 60)
+    trusted = int(os.environ.get("HIREPROOF_TRUSTED_PROXIES", "0"))
+
+    app = FastAPI(title="HireProof", version=__version__, docs_url=None, redoc_url=None, openapi_url=None)
+    app.add_middleware(BodyLimit, limit=MAX_UPLOAD + 64 * 1024)
+    app.add_middleware(SecurityHeaders)
+    app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
+    templates = Jinja2Templates(directory=HERE / "templates")
+    templates.env.filters["nice_date"] = _nice_date
+    templates.env.globals.update(version=__version__, titles=CHECK_TITLES, demo_domain=demo.domain)
+
+    def page(request: Request, name: str, status: int = 200, **ctx) -> HTMLResponse:
+        return templates.TemplateResponse(request, name, ctx, status_code=status)
+
+    @app.middleware("http")
+    async def rate_limit(request: Request, call_next):
+        if request.method == "POST":
+            ip = client_ip(
+                request.client.host if request.client else None, request.headers.getlist("x-forwarded-for"), trusted
+            )
+            if not limiter.allow(ip):
+                if request.url.path.startswith("/api/"):
+                    return JSONResponse({"error": "Too many requests. Try again in a minute."}, status_code=429)
+                return page(
+                    request,
+                    "message.html",
+                    429,
+                    title="Slow down",
+                    message="Too many checks from your connection. Try again in a minute.",
+                )
+        return await call_next(request)
+
+    @app.exception_handler(StarletteHTTPException)
+    async def http_error(request: Request, exc: StarletteHTTPException):
+        if request.url.path.startswith("/api/"):
+            return JSONResponse({"error": str(exc.detail)}, status_code=exc.status_code)
+        message = "That page does not exist." if exc.status_code == 404 else "Something went wrong."
+        return page(request, "message.html", exc.status_code, title=str(exc.status_code), message=message)
+
+    def show(request: Request, report: Report, mode: str) -> HTMLResponse:
+        return page(request, "report.html", report=report, mode=mode)
+
+    # ---- pages ----------------------------------------------------------------------------------
+
+    @app.get("/", response_class=HTMLResponse)
+    def home(request: Request):
+        return page(request, "home.html", nav="check")
+
+    @app.post("/check", response_class=HTMLResponse)
+    async def check_page(
+        request: Request,
+        text: str = Form(""),
+        company: str = Form(""),
+        file: UploadFile | None = File(None),
+    ):
+        error = None
+        if file is not None and file.filename:
+            data = await file.read(MAX_UPLOAD + 1)
+            if len(data) > MAX_UPLOAD:
+                error = "The file is over 5 MB."
+            elif not data.startswith(b"%PDF-"):
+                error = "Only PDF files can be uploaded for now. Paste other text instead."
+            else:
+                try:
+                    text = pdf_text(data)
+                except ExtractError as exc:
+                    error = str(exc)
+            del data
+        if not error and not text.strip():
+            error = "Paste the offer's text, or upload a PDF."
+        if not error and len(text) > MAX_TEXT:
+            error = "That is too long. Paste the offer itself (up to 100,000 characters)."
+        if error:
+            return page(request, "home.html", 400, nav="check", error=error, company=company[:253])
+        report = engine.run(Document(text=text, company_domain=company or None), files)
+        return show(request, report, "check")
+
+    @app.get("/v", response_class=HTMLResponse)
+    def verify_page(request: Request):
+        return page(request, "verify.html", nav="verify")
+
+    @app.post("/v", response_class=HTMLResponse)
+    def verify_post(request: Request, code: str = Form(""), letter: str = Form("")):
+        if not code.strip():
+            return page(request, "verify.html", 400, nav="verify", error="Paste the code or the verify link.")
+        if len(code) > 8192 or len(letter) > MAX_TEXT:
+            return page(request, "verify.html", 400, nav="verify", error="That is too long to be a HireProof code.")
+        report = engine.run(Document(text=letter, code=code, source="code"), files)
+        return show(request, report, "verify")
+
+    @app.get("/recruiter", response_class=HTMLResponse)
+    def recruiter_page(request: Request):
+        return page(request, "recruiter.html", nav="recruiter")
+
+    @app.post("/recruiter", response_class=HTMLResponse)
+    def recruiter_post(request: Request, company: str = Form(""), contact: str = Form(""), kind: str = Form("auto")):
+        company, contact = company.strip()[:253], contact.strip()[:200]
+        form = {"company": company, "contact": contact, "kind": kind}
+        if not plain_domain(company.split("//")[-1].split("/")[0]):
+            return page(
+                request,
+                "recruiter.html",
+                400,
+                nav="recruiter",
+                error="Enter the company's website, for example example.com.",
+                **form,
+            )
+        if not contact:
+            return page(
+                request,
+                "recruiter.html",
+                400,
+                nav="recruiter",
+                error="Enter the number, email address, agency or link that contacted you.",
+                **form,
+            )
+        channel = None
+        if kind == "auto":
+            kind = (
+                "email"
+                if EMAIL.fullmatch(contact)
+                else "phone"
+                if PHONE.fullmatch(contact)
+                else ("link" if "." in contact and " " not in contact else "agency")
+            )
+        elif kind == "whatsapp":
+            kind, channel = "phone", "whatsapp"
+        if kind not in {"email", "phone", "agency", "link"}:
+            kind = "agency"
+        doc = Document(
+            company_domain=company, contacts=[Contact(kind=kind, value=contact, channel=channel)], source="recruiter"
+        )
+        return show(request, engine.run(doc, files), "recruiter")
+
+    @app.get("/companies", response_class=HTMLResponse)
+    def companies(request: Request):
+        return page(request, "companies.html", nav="companies", demo_domain=demo.domain)
+
+    @app.get("/about", response_class=HTMLResponse)
+    def about(request: Request):
+        return page(request, "about.html", nav="about")
+
+    # ---- the demo issuer ------------------------------------------------------------------------
+
+    @app.get("/.well-known/hiring.json")
+    def hiring_json():
+        return JSONResponse(
+            demo.file.model_dump(by_alias=True, exclude_none=True), headers={"access-control-allow-origin": "*"}
+        )
+
+    def link_for(request: Request) -> str:
+        return qr.verify_link(str(request.base_url), demo.code)
+
+    @app.get("/demo", response_class=HTMLResponse)
+    def demo_page(request: Request):
+        return page(request, "demo.html", nav="demo", domain=demo.domain)
+
+    @app.get("/demo/letter/{variant}", response_class=HTMLResponse)
+    def demo_letter(request: Request, variant: str):
+        if variant not in {"valid", "edited"}:
+            raise StarletteHTTPException(404)
+        return page(
+            request,
+            "letter.html",
+            nav="demo",
+            variant=variant,
+            letter=demo.letter(variant == "edited"),
+            domain=demo.domain,
+            link=link_for(request),
+        )
+
+    @app.get("/demo/qr.{kind}")
+    def demo_qr(request: Request, kind: str):
+        if kind == "svg":
+            return Response(qr.svg(link_for(request), scale=5), media_type="image/svg+xml")
+        if kind == "png":
+            return Response(qr.png(link_for(request), scale=8), media_type="image/png")
+        raise StarletteHTTPException(404)
+
+    # ---- API ------------------------------------------------------------------------------------
+
+    @app.get("/health")
+    def health():
+        return {"status": "ok", "version": __version__}
+
+    @app.post("/api/v1/check")
+    def api_check(body: CheckIn) -> Report:
+        doc = Document(
+            text=body.text, company_domain=body.company_domain, code=body.code, contacts=body.contacts, source="api"
+        )
+        return engine.run(doc, files)
+
+    @app.post("/api/v1/verify")
+    def api_verify(body: VerifyIn) -> Report:
+        return engine.run(Document(text=body.letter_text, code=body.code, source="code"), files)
+
+    @app.get("/robots.txt")
+    def robots():
+        return Response("User-agent: *\nAllow: /\n", media_type="text/plain")
+
+    return app
+
+
+app = create_app()

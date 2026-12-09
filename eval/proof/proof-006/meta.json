@@ -1,0 +1,8 @@
+{
+  "id": "proof-006",
+  "case": "kid exists but the signature was made by another key",
+  "synthetic": true,
+  "expected": {
+    "signature": "warning"
+  }
+}

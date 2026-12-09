@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% from "_ui.html" import icon, status_icon, quote %}
+{% block title %}Result · HireProof{% endblock %}
+{% set sig = report.by_id("signature") %}
+{% set oc = report.by_id("official_channels") %}
+{% set warnings = report.checks | selectattr("status", "equalto", "warning") | rejectattr("id", "equalto", "signature") | sort(attribute="severity", reverse=True) | list %}
+{% block main %}
+<div class="wrap">
+  <div class="page-head tight">
+    <div class="eyebrow">{{ {"verify": "Signed letter", "recruiter": "Recruiter check", "check": "Offer check"}[mode] }}</div>
+  </div>
+
+  <section class="card summary" aria-label="Summary">
+    {% if mode == "recruiter" %}
+      {% set kind = {"passed": "signed", "warning": "mismatch", "unverified": "unverified"}.get(oc.status, "not_signed") %}
+      <div class="summary-row tone-{{ kind }}">
+        <span class="badge">{{ icon({"signed": "check", "mismatch": "x"}.get(kind, "question")) }}</span>
+        <div>
+          <div class="summary-title">{{ {"signed": "Listed by the company", "mismatch": "Not listed by the company", "unverified": "Could not check"}.get(kind, "The company has no hiring file") }}</div>
+          <p>{% if oc.status == "passed" %}{{ oc.notes | join(" ") }}{% elif oc.status == "warning" %}{% for ev in oc.evidence %}{{ ev.quote }}: {{ ev.note }}. {% endfor %}{% else %}{{ oc.reason }}{% endif %}</p>
+        </div>
+      </div>
+    {% else %}
+      <div class="summary-row tone-{{ report.proof.kind }}">
+        <span class="badge">{{ icon({"signed": "shield", "mismatch": "x", "unverified": "question"}.get(report.proof.kind, "dash")) }}</span>
+        <div>
+          {% if report.proof.kind == "signed" %}
+            <div class="summary-title">Signed by</div>
+            <div class="domain">{{ report.signed.iss }}</div>
+            <p>This proves who signed the letter, not that the employer is honest. Check that this is the company's real website.</p>
+          {% else %}
+            <div class="summary-title">{{ report.proof.text }}</div>
+            <p>{% if sig.status == "not_applicable" %}No signed code was found. Most offers aren't signed yet, so this alone means nothing; the warning signs below still apply.{% else %}{{ sig.reason }}{% endif %}</p>
+          {% endif %}
+        </div>
+      </div>
+    {% endif %}
+    <div class="summary-row tone-{{ report.warnings.kind }}">
+      <span class="badge">{{ icon({"none": "check"}.get(report.warnings.kind, "alert")) }}</span>
+      <div>
+        <div class="summary-title">{{ report.warnings.kind == "none" and "No warning signs found" or report.warnings.text }}</div>
+        <p>{% if report.warnings.kind == "none" %}This does not prove the offer is real. It only means none of the usual scam signs appear in this text.{% else %}{{ warnings | length }} {{ warnings | length == 1 and "check" or "checks" }} found something. Each one quotes the words that triggered it.{% endif %}</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="report-grid">
+    <div class="stack">
+      {% if report.signed %}
+      <section class="card">
+        <h2 class="h-sm">What the company signed</h2>
+        <dl class="signed-list">
+          {% if report.signed.organisation %}<dt>Company</dt><dd>{{ report.signed.organisation }}</dd>{% endif %}
+          {% for label, value in [("Name", report.signed.name), ("Role", report.signed.role), ("Start date", report.signed.start | nice_date), ("Pay", report.signed.pay), ("Letter ID", report.signed.jti)] %}
+            {% if value %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endif %}
+          {% endfor %}
+          <dt>Key</dt><dd class="mono fw-normal">{{ report.signed.kid }}{% if report.signed.key_status %} · {{ report.signed.key_status }}{% endif %}</dd>
+        </dl>
+        {% if report.proof.kind == "signed" %}
+        <div class="notice notice-caution">{{ icon("eye") }}<p><strong>Is this your name, and your pay?</strong> A real code copied from someone else's letter still shows "Signed". If anything here differs from your letter, treat the letter as not signed.</p></div>
+        {% endif %}
+      </section>
+      {% endif %}
+
+      {% for c in warnings %}
+      <section class="card finding sev-{{ c.severity }}">
+        <div class="finding-head">
+          <span class="chip chip-{{ c.severity }}">{{ c.severity }}</span>
+          <h3>{{ c.title }}</h3>
+        </div>
+        {% if c.why %}<p class="why">{{ c.why }}</p>{% endif %}
+        {% if c.reason %}<p class="why">{{ c.reason }}</p>{% endif %}
+        {% for ev in c.evidence %}{{ quote(ev) }}{% endfor %}
+      </section>
+      {% endfor %}
+
+      <section class="card">
+        <h2 class="h-sm">Everything that was checked</h2>
+        <ul class="checklist">
+          {% for c in report.checks %}
+          <li><span class="st-{{ c.status }}">{{ status_icon(c.status) }}</span>
+            <div><strong>{{ titles.get(c.id, c.title) }}</strong>
+              <span>{% if c.status == "warning" %}{{ c.severity | capitalize }} warning, see above.{% elif c.notes %}{{ c.notes | join(" ") }}{% elif c.reason %}{{ c.reason }}{% else %}Nothing found.{% endif %}</span></div></li>
+          {% endfor %}
+        </ul>
+      </section>
+    </div>
+
+    <aside class="report-side stack">
+      <section class="card">
+        <h2 class="h-xs">What to do next</h2>
+        <ol class="next">{% for step in report.next_steps %}<li>{{ step }}</li>{% endfor %}</ol>
+      </section>
+      <div class="actions no-print">
+        <a class="btn btn-ghost" href="/">Check another offer</a>
+        {% if mode != "verify" %}<a class="btn btn-ghost" href="/v">Verify a code</a>{% endif %}
+      </div>
+      <p class="disclaimer">{{ report.disclaimer }} Nothing you sent was stored.</p>
+    </aside>
+  </div>
+</div>
+{% endblock %}

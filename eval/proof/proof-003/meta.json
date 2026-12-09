@@ -1,0 +1,9 @@
+{
+  "id": "proof-003",
+  "case": "listed WhatsApp number, email domain and agency",
+  "synthetic": true,
+  "expected": {
+    "signature": "passed",
+    "official_channels": "passed"
+  }
+}

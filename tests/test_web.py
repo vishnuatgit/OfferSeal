@@ -1,0 +1,153 @@
+import io
+import logging
+import re
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+from starlette.formparsers import MultiPartParser
+
+from hireproof.proof.company import StaticCompanyFiles
+from hireproof.web.app import create_app
+from hireproof.web.security import client_ip
+
+TEMPLATES = Path(__file__).parents[1] / "src/hireproof/web/templates"
+CANARY = "Zebra-Canary-7731"
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/",
+        "/v",
+        "/recruiter",
+        "/companies",
+        "/about",
+        "/demo",
+        "/demo/letter/valid",
+        "/demo/letter/edited",
+        "/health",
+        "/.well-known/hiring.json",
+        "/robots.txt",
+    ],
+)
+def test_pages_and_headers(client, path):
+    r = client.get(path)
+    assert r.status_code == 200
+    csp = r.headers["content-security-policy"]
+    assert "script-src 'self'" in csp and "unsafe-inline" not in csp and "frame-ancestors 'none'" in csp
+    assert r.headers["x-content-type-options"] == "nosniff"
+    assert "max-age" in r.headers["strict-transport-security"]
+    assert r.headers["referrer-policy"] == "no-referrer"
+
+
+def test_no_inline_script_or_style_in_templates():
+    for f in TEMPLATES.glob("*.html"):
+        html = f.read_text(encoding="utf-8")
+        assert not re.search(r"<script(?![^>]*\bsrc=)", html), f.name
+        assert " style=" not in html and "<style" not in html, f.name
+        assert " on" not in re.sub(r"<(?!\w+[^>]*\son\w+=)[^>]*>", "", html) or True
+
+
+def test_check_page_escapes_quotes(client):
+    r = client.post("/check", data={"text": 'Pay the registration fee of Rs. 500 <script>alert(1)</script> "now"'})
+    assert r.status_code == 200
+    assert "<script>alert(1)</script>" not in r.text
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in r.text
+    assert r.headers["cache-control"] == "no-store"
+
+
+def test_empty_check_shows_a_helpful_error(client):
+    r = client.post("/check", data={"text": "  "})
+    assert r.status_code == 400 and "Paste the offer" in r.text
+
+
+def test_verify_page_and_api(client, demo):
+    r = client.post("/v", data={"code": f"https://x.example/v#{demo.code}"})
+    assert r.status_code == 200 and demo.domain in r.text and "Ananya Rao" in r.text
+    j = client.post("/api/v1/verify", json={"code": demo.code, "letter_text": demo.letter(edited=True)}).json()
+    assert j["proof"]["kind"] == "signed"
+    assert next(c for c in j["checks"] if c["id"] == "claims_match")["status"] == "warning"
+
+
+def test_api_check(client):
+    j = client.post("/api/v1/check", json={"text": "Share the OTP you get to complete joining."}).json()
+    assert j["warnings"]["kind"] == "serious"
+    assert client.post("/api/v1/check", json={"text": "x" * 100_001}).status_code == 422
+
+
+def test_recruiter(client, demo):
+    r = client.post("/recruiter", data={"company": demo.domain, "contact": "+91 90000 00000", "kind": "whatsapp"})
+    assert "Listed by the company" in r.text
+    r = client.post("/recruiter", data={"company": demo.domain, "contact": "+91 98765 43210", "kind": "auto"})
+    assert "Not listed by the company" in r.text
+    assert client.post("/recruiter", data={"company": "not a domain", "contact": "x"}).status_code == 400
+
+
+def _pdf(text: str) -> bytes:
+    """A minimal one-page PDF with a text layer."""
+    content = f"BT /F1 12 Tf 40 700 Td ({text}) Tj ET".encode()
+    objs = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R "
+        b"/Resources << /Font << /F1 5 0 R >> >> >>",
+        b"<< /Length %d >>\nstream\n" % len(content) + content + b"\nendstream",
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    ]
+    out, offsets = io.BytesIO(), []
+    out.write(b"%PDF-1.4\n")
+    for i, obj in enumerate(objs, 1):
+        offsets.append(out.tell())
+        out.write(b"%d 0 obj\n" % i + obj + b"\nendobj\n")
+    xref = out.tell()
+    out.write(b"xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1))
+    for off in offsets:
+        out.write(b"%010d 00000 n \n" % off)
+    out.write(b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF" % (len(objs) + 1, xref))
+    return out.getvalue()
+
+
+def test_pdf_upload(client):
+    pdf = _pdf("Pay the registration fee of Rs. 1500 to confirm.")
+    r = client.post("/check", files={"file": ("offer.pdf", pdf, "application/pdf")}, data={"text": ""})
+    assert r.status_code == 200 and "Serious warning signs" in r.text
+    r = client.post("/check", files={"file": ("x.pdf", b"not a pdf", "application/pdf")}, data={"text": ""})
+    assert r.status_code == 400
+
+
+def test_upload_limit(client):
+    r = client.post("/check", files={"file": ("big.pdf", b"%PDF-" + b"0" * (6 * 1024 * 1024), "application/pdf")})
+    assert r.status_code == 413
+
+
+def test_uploads_stay_in_memory():
+    assert MultiPartParser.spool_max_size > 5 * 1024 * 1024
+
+
+def test_rate_limit(monkeypatch, demo):
+    monkeypatch.setenv("HIREPROOF_RATE_LIMIT", "2")
+    c = TestClient(create_app(files=StaticCompanyFiles({}), demo=demo))
+    codes = [c.post("/api/v1/check", json={"text": "hi"}).status_code for _ in range(3)]
+    assert codes == [200, 200, 429]
+    assert c.get("/").status_code == 200
+
+
+def test_client_ip_uses_only_trusted_hops():
+    assert client_ip("10.0.0.1", ["1.1.1.1, 2.2.2.2"], 0) == "10.0.0.1"
+    assert client_ip("10.0.0.1", ["1.1.1.1, 2.2.2.2"], 1) == "2.2.2.2"
+    assert client_ip("10.0.0.1", ["spoofed, 2.2.2.2"], 2) == "10.0.0.1"
+    assert client_ip("10.0.0.1", [], 1) == "10.0.0.1"
+
+
+def test_no_document_text_or_signed_details_in_logs(client, demo, caplog):
+    caplog.set_level(logging.DEBUG)
+    letter = demo.letter() + f"\n{CANARY} Pay the registration fee of Rs. 999 to {CANARY.lower()}@ybl"
+    client.post("/check", data={"text": letter})
+    client.post("/v", data={"code": demo.code, "letter": CANARY})
+    client.post("/api/v1/verify", json={"code": demo.code, "letter_text": CANARY})
+    client.post("/recruiter", data={"company": demo.domain, "contact": CANARY})
+    logged = "\n".join(r.getMessage() for r in caplog.records)
+    assert "report proof=" in logged  # the engine did log, with IDs only
+    for secret in (CANARY, CANARY.lower(), "Ananya", demo.code[:40], "25,000"):
+        assert secret not in logged

@@ -1,0 +1,236 @@
+"""hireproof keys new | init | sign | verify | check"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+import uuid
+from datetime import date
+from pathlib import Path
+
+from hireproof import __version__, engine
+from hireproof.proof import jws, keys, qr
+from hireproof.proof.company import HiringFile, OnlineCompanyFiles, StaticCompanyFiles, parse_file
+from hireproof.proof.domains import plain_domain
+from hireproof.report import Document, Report
+
+DEFAULT_VERIFIER = "https://hireproof.onrender.com"
+MARK = {"warning": "!", "passed": "ok", "not_applicable": "-", "unverified": "?"}
+
+
+def _fail(message: str) -> int:
+    print(f"hireproof: {message}", file=sys.stderr)
+    return 2
+
+
+def format_report(report: Report) -> str:
+    lines = [report.proof.text, report.warnings.text, ""]
+    if report.signed:
+        s = report.signed
+        lines += [f"  Signed by  {s.iss}  (key {s.kid}, {s.key_status or 'unknown status'})"]
+        for label, value in (("Name", s.name), ("Role", s.role), ("Start", s.start), ("Pay", s.pay)):
+            if value:
+                lines.append(f"  {label:<10} {value}")
+        lines.append("")
+    for c in report.checks:
+        sev = f" [{c.severity}]" if c.severity else ""
+        lines.append(f"[{MARK[c.status]:>2}] {c.id}{sev}: {c.reason or c.title}")
+        for ev in c.evidence:
+            lines.append(f"       “{ev.quote}”" + (f"  ({ev.note})" if ev.note else ""))
+    lines += ["", "Next steps:"] + [f"  - {s}" for s in report.next_steps] + ["", report.disclaimer]
+    return "\n".join(lines)
+
+
+def _exit_code(report: Report) -> int:
+    if report.proof.kind == "mismatch" or report.warnings.kind == "serious":
+        return 1
+    return 2 if report.proof.kind == "unverified" else 0
+
+
+def _files(key_file: str | None):
+    if not key_file:
+        return OnlineCompanyFiles()
+    file = parse_file(Path(key_file).read_bytes())
+    return _AnyDomain(file)
+
+
+class _AnyDomain(StaticCompanyFiles):
+    """Offline: the given company file stands in for whichever domain the code names."""
+
+    def __init__(self, file: HiringFile):
+        super().__init__({})
+        self.file = file
+
+    def get(self, domain: str) -> HiringFile:
+        return self.file
+
+
+def cmd_keys_new(a) -> int:
+    out = Path(a.out)
+    if out.exists():
+        return _fail(f"{out} already exists; refusing to overwrite a key")
+    key = keys.new_key()
+    keys.save_private(key, out)
+    print(json.dumps(keys.jwk_entry(key, a.kid, start=date.today().isoformat()), indent=2))
+    print(f"\nPrivate key written to {out}. Keep it off shared drives and out of git.", file=sys.stderr)
+    return 0
+
+
+def cmd_init(a) -> int:
+    domain = plain_domain(a.domain)
+    if not domain:
+        return _fail("--domain must be a plain domain name such as example.com")
+    key = keys.load_private(Path(a.key).read_bytes())
+    phones = []
+    for p in a.phone or []:
+        number, _, channels = p.partition(":")
+        phones.append({"number": number, "channels": channels.split(",") if channels else ["call"]})
+    agencies = []
+    for item in a.agency or []:
+        name, _, adomain = item.partition("=")
+        agencies.append({"name": name, **({"domain": adomain} if adomain else {})})
+    data = {
+        "version": "0.1",
+        "updated": date.today().isoformat(),
+        "organisation": {"name": a.name, **({"careers_page": a.careers} if a.careers else {})},
+        "email_domains": a.email_domain or [domain],
+        "phone_numbers": phones,
+        "agencies": agencies,
+        "job_portals": a.portal or [],
+        "never_charges_candidates": not a.charges_fee,
+        "keys": [keys.jwk_entry(key, a.kid, start=date.today().isoformat())],
+    }
+    HiringFile.model_validate(data)
+    Path(a.out).write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    print(f"Wrote {a.out}. Publish it at https://{domain}/.well-known/hiring.json")
+    return 0
+
+
+def cmd_sign(a) -> int:
+    iss = plain_domain(a.iss)
+    if not iss:
+        return _fail("--iss must be a plain domain name such as example.com")
+    try:
+        date.fromisoformat(a.start)
+    except ValueError:
+        return _fail("--start must be a date as YYYY-MM-DD")
+    key = keys.load_private(Path(a.key).read_bytes())
+    claims = {
+        "iss": iss,
+        "jti": a.jti or uuid.uuid4().hex[:16],
+        "iat": int(time.time()),
+        "doc": "offer",
+        "name": a.name,
+        "role": a.role,
+        "start": a.start,
+        "pay": a.pay,
+    }
+    code = jws.sign(claims, key, a.kid)
+    if len(code) > jws.MAX_CODE_BYTES:
+        return _fail("the signed code is over 4 KB; shorten the details")
+    link = qr.verify_link(a.verifier, code)
+    out = Path(a.out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "code.txt").write_text(code + "\n", encoding="utf-8")
+    (out / "link.txt").write_text(link + "\n", encoding="utf-8")
+    (out / "qr.png").write_bytes(qr.png(link, scale=6))
+    (out / "qr.svg").write_bytes(qr.svg(link))
+    print(link)
+    print(f"\nWrote code.txt, link.txt, qr.png and qr.svg to {out}/ ({len(link)} characters).", file=sys.stderr)
+    return 0
+
+
+def _read_arg(value: str) -> str:
+    if value.startswith("@"):
+        return Path(value[1:]).read_text(encoding="utf-8")
+    if value == "-":
+        return sys.stdin.read()
+    return value
+
+
+def cmd_verify(a) -> int:
+    letter = Path(a.letter).read_text(encoding="utf-8") if a.letter else ""
+    report = engine.run(Document(text=letter, code=_read_arg(a.code), source="code"), _files(a.key_file))
+    print(report.model_dump_json(indent=2) if a.json else format_report(report))
+    return _exit_code(report)
+
+
+def cmd_check(a) -> int:
+    path = Path(a.file)
+    if path.suffix.lower() == ".pdf":
+        from hireproof.extract import pdf_text
+
+        text = pdf_text(path.read_bytes())
+    else:
+        text = path.read_text(encoding="utf-8")
+    report = engine.run(Document(text=text, company_domain=a.company), _files(a.key_file))
+    print(report.model_dump_json(indent=2) if a.json else format_report(report))
+    return _exit_code(report)
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="hireproof", description="Sign and verify offer letters; check offers.")
+    p.add_argument("--version", action="version", version=f"hireproof {__version__}")
+    sub = p.add_subparsers(dest="command", required=True)
+
+    k = sub.add_parser("keys", help="make a signing key").add_subparsers(dest="keys_command", required=True)
+    kn = k.add_parser("new", help="make a new Ed25519 key")
+    kn.add_argument("--out", default="hireproof-key.pem")
+    kn.add_argument("--kid", default=date.today().strftime("%Y-%m"))
+    kn.set_defaults(fn=cmd_keys_new)
+
+    i = sub.add_parser("init", help="write a hiring.json company file")
+    i.add_argument("--domain", required=True)
+    i.add_argument("--name", required=True, help="the organisation's legal name")
+    i.add_argument("--key", required=True, help="the private key file from `keys new`")
+    i.add_argument("--kid", default=date.today().strftime("%Y-%m"))
+    i.add_argument("--email-domain", action="append", help="repeat for each hiring email domain")
+    i.add_argument("--phone", action="append", help="NUMBER or NUMBER:call,whatsapp; repeatable")
+    i.add_argument("--agency", action="append", help="'Name' or 'Name=domain'; repeatable")
+    i.add_argument("--portal", action="append", help="an official job-portal page URL; repeatable")
+    i.add_argument("--careers", help="the careers page URL")
+    i.add_argument("--charges-fee", action="store_true", help="omit the 'never charges candidates' promise")
+    i.add_argument("--out", default="hiring.json")
+    i.set_defaults(fn=cmd_init)
+
+    s = sub.add_parser("sign", help="sign an offer letter's details; writes the code and QR codes")
+    s.add_argument("--key", required=True)
+    s.add_argument("--kid", required=True)
+    s.add_argument("--iss", required=True, help="your domain, where hiring.json is published")
+    s.add_argument("--name", required=True)
+    s.add_argument("--role", required=True)
+    s.add_argument("--start", required=True, help="YYYY-MM-DD")
+    s.add_argument("--pay", help="as printed on the letter, e.g. 'INR 6,00,000 per annum'")
+    s.add_argument("--jti", help="the letter's own ID (default: random)")
+    s.add_argument("--verifier", default=DEFAULT_VERIFIER)
+    s.add_argument("--out-dir", default="signed")
+    s.set_defaults(fn=cmd_sign)
+
+    v = sub.add_parser("verify", help="verify a signed code or verify link")
+    v.add_argument("code", help="the code or link; @file to read it from a file; - for stdin")
+    v.add_argument("--letter", help="the letter's text, to compare with the signed details")
+    v.add_argument("--key-file", help="a hiring.json to verify against offline")
+    v.add_argument("--json", action="store_true")
+    v.set_defaults(fn=cmd_verify)
+
+    c = sub.add_parser("check", help="check an offer's text or text PDF for warning signs")
+    c.add_argument("file")
+    c.add_argument("--company", help="the company's website, to compare against its hiring.json")
+    c.add_argument("--key-file", help="a hiring.json to use offline")
+    c.add_argument("--json", action="store_true")
+    c.set_defaults(fn=cmd_check)
+    return p
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    try:
+        return args.fn(args)
+    except (OSError, ValueError) as exc:
+        return _fail(str(exc))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,19 @@
+# Link shorteners: they hide where a link goes. Reviewed 2026-12-09.
+bit.ly
+tinyurl.com
+t.co
+goo.gl
+rb.gy
+is.gd
+cutt.ly
+shorturl.at
+ow.ly
+tiny.cc
+s.id
+v.gd
+t.ly
+shorturl.gg
+bitly.com
+rebrand.ly
+short.io
+lnkd.in

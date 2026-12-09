@@ -14,3 +14,9 @@ build/
 htmlcov/
 # real offer letters never go in this repository
 samples-private/
+
+# private signing keys; only the synthetic test keys are committed
+*.pem
+!eval/proof/keys/test-only-*.pem
+# CLI output
+signed/

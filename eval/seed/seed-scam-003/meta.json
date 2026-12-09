@@ -1,0 +1,15 @@
+{
+  "id": "seed-scam-003",
+  "label": "scam_reported",
+  "synthetic": true,
+  "pattern": "UPI QR code inside the offer letter",
+  "expected_signals": [
+    "payment_details",
+    "fee_request"
+  ],
+  "must_not_fire": [],
+  "source": "pending: a dated public report for this pattern is to be added by hand (docs/data-plan.md section 3)",
+  "source_date": null,
+  "collected": "2026-12-09",
+  "consent": "n/a"
+}

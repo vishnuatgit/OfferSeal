@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% from "_ui.html" import icon, error_box %}
+{% block title %}Check a recruiter · HireProof{% endblock %}
+{% block main %}
+<div class="wrap narrow">
+  <div class="page-head">
+    <h1>Is this recruiter official?</h1>
+    <p>Got a call, WhatsApp message or email about a job? Check whether the company lists that number, address or agency in its own hiring file.</p>
+  </div>
+  <form class="card card-lg" method="post" action="/recruiter" data-busy="Checking…">
+    {{ error_box(error) }}
+    <label class="field"><span>Company website</span>
+      <input type="text" name="company" required value="{{ company or '' }}" placeholder="example.com" autocomplete="off" spellcheck="false" inputmode="url">
+      <span class="hint">Type the address you know is theirs, not one from the message.</span>
+    </label>
+    <div class="grid-2">
+      <label class="field"><span>What contacted you</span>
+        <input type="text" name="contact" required maxlength="200" value="{{ contact or '' }}" placeholder="+91 98xxx xxxxx, hr@…, agency name" autocomplete="off" spellcheck="false">
+      </label>
+      <label class="field"><span>It was</span>
+        <select name="kind">
+          {% for value, label in [("auto", "Detect automatically"), ("phone", "A phone call or SMS"), ("whatsapp", "A WhatsApp message"), ("email", "An email"), ("agency", "A recruitment agency"), ("link", "A link or website")] %}
+          <option value="{{ value }}"{% if kind == value %} selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+    </div>
+    <button class="btn btn-primary btn-block" type="submit">Check {{ icon("arrow") }}</button>
+  </form>
+  <p class="small muted mt">Few companies publish a hiring file yet. If yours doesn't, the result will say so; that is not a warning about the company. Try it with the demo company: <code>{{ demo_domain }}</code> and <code>+91 90000 00000</code>.</p>
+</div>
+{% endblock %}

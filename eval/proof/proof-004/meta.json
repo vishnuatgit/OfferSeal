@@ -1,0 +1,9 @@
+{
+  "id": "proof-004",
+  "case": "signed details edited: pay changed by one digit",
+  "synthetic": true,
+  "expected": {
+    "signature": "warning",
+    "claims_match": "not_applicable"
+  }
+}

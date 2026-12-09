@@ -1,0 +1,11 @@
+Northwind Analytics Private Limited (synthetic)
+CIN: U72900KA2019PTC123456 | GSTIN: 29AABCN1234F1Z5
+4th Floor, 12 MG Road, Bengaluru 560001 | www.northwind.example
+
+Date: 2 December 2026
+Dear Kavya Nair,
+We are pleased to offer you the position of Associate Data Engineer, following your interviews on 18 and 21 November 2026.
+Your annual CTC will be INR 7,20,000. Your date of joining is 5 January 2027.
+Please confirm your acceptance by replying to careers@northwind.example within 7 days.
+Yours sincerely,
+Head of Talent, Northwind Analytics Private Limited

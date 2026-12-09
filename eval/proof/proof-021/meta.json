@@ -1,0 +1,9 @@
+{
+  "id": "proof-021",
+  "case": "x5u header",
+  "synthetic": true,
+  "expected": {
+    "signature": "warning"
+  },
+  "fetches": 0
+}

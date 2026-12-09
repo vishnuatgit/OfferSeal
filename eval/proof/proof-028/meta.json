@@ -1,0 +1,8 @@
+{
+  "id": "proof-028",
+  "case": "valid code from a look-alike domain (examp1e.test); the domain checks arrive in phase two",
+  "synthetic": true,
+  "expected": {
+    "signature": "passed"
+  }
+}

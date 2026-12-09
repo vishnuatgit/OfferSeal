@@ -1,16 +1,17 @@
 # HireProof: sample data plan
 
-How the test data is collected, labelled and kept, so the benchmark is honest and nobody's personal data leaks. It goes with [scope.md](scope.md) section 8 and [build-plan.md](build-plan.md) Phase 6.
+How the test data is collected, labelled and kept, so the benchmark is honest and nobody's personal data leaks. It goes with [scope.md](scope.md) section 10 and [build-plan.md](build-plan.md) steps 0, 2 and 7.
 
-## 1. Three kinds of samples
+## 1. Four kinds of samples
 
 | Kind | What | Where it lives | Can it be public? |
 |---|---|---|---|
 | **Synthetic** | Messages and letters written by us to match publicly reported scam patterns and ordinary genuine offers | `eval/seed/` in this repository | Yes. Every file says `synthetic: true` |
 | **Public-source** | Scam offers that were posted publicly: news articles quoting the message, PIB Fact Check posts, police and cybercrime advisories, company fraud-alert pages, Reddit posts with screenshots | Raw copies in `samples-private/` (ignored by git); in the repository, only a manifest with the source link, date and label | The link list yes; the raw screenshots or text no |
 | **Consented** | Genuine and scam offers given by friends, seniors and the author, with permission | `samples-private/` only | No, never committed |
+| **Signed-letter fixtures** | Company files, keys and signed codes we make to test the proof checks, valid and tampered | `eval/proof/` in this repository | Yes. They use only reserved example domains, and their keys are test keys, committed on purpose and marked `test-only` |
 
-The seed set (synthetic) proves the harness and catches regressions. Only public-source and consented samples count toward accuracy claims.
+The seed set (synthetic) proves the harness and catches regressions. The signed-letter fixtures prove the proof checks, which are exact, so they must all pass. Only public-source and consented samples count toward accuracy claims.
 
 ## 2. Rules for collecting from the internet
 
@@ -71,6 +72,18 @@ meta.json
 
 `expected_signals` lets the harness score each check separately, not just the overall result. `must_not_fire` catches false alarms on genuine samples (for example, "no fee is charged at any stage").
 
+**Signed-letter fixtures** live in `eval/proof/<id>/`:
+
+```
+hiring.json     the company file the fixture's fake server returns (absent when the case is "no file")
+code.txt        the signed code, or the verify link that carries it
+letter.txt      the letter text, when the case needs claims_match
+meta.json       {"id": "proof-007", "case": "pay edited after signing", "synthetic": true,
+                 "expected": {"signature": "passed", "claims_match": "warning"}}
+```
+
+The test keys sit in `eval/proof/keys/`, and each one is named `test-only-*.pem`.
+
 ## 5. Targets
 
 | Set | Start | Grow to |
@@ -78,6 +91,7 @@ meta.json
 | Synthetic seed (`eval/seed/`) | 40 (20 scam patterns, 20 genuine patterns) | 80 |
 | Public-source scams | 30 | 150 |
 | Consented genuine | 10 | 100 |
+| Signed-letter fixtures (`eval/proof/`) | about 30 (the cases in section 7) | every new attack we learn of |
 | Held out (never tuned on) | 20% of public-source and consented | same share |
 
 ## 6. Synthetic seed set: the patterns to cover
@@ -111,3 +125,40 @@ meta.json
 - a scam that uses a real company's CIN.
 
 These exist to show the limits honestly.
+
+## 7. Signed-letter fixtures: the cases to cover
+
+Every fixture signs only for reserved example domains (`example.com`, `*.example`, `*.test`), never for a real company. The look-alike cases imitate `example.com`, not a real employer.
+
+**Must pass:**
+- a valid letter, with a code that matches the letter text;
+- a valid letter signed with a `retired` key;
+- a recruiter number, email domain and agency that the company file lists.
+
+**Must be flagged as "signature does not match":**
+- the signed details edited (the pay changed by one digit);
+- a code signed with a key the company file does not list;
+- a code whose `kid` exists but whose signature was made by another key.
+
+**Must give a `claims_match` warning:**
+- a valid code on a letter whose pay or start date was edited;
+- a real code copied onto a letter with another person's name.
+
+**Must give "could not verify":**
+- a key marked `revoked`;
+- no company file (404);
+- a company file that times out, is too large or is not valid JSON;
+- a redirect to another domain or to a private IP address.
+
+**Must be refused before any fetch:**
+- `alg` set to `none`, HS256 or RS256;
+- a `jku`, `jwk`, `x5u` or `x5c` header;
+- an `iss` that is a URL, an IP address or `localhost`, not a plain domain;
+- a code over 4 KB.
+
+**Must give an `official_channels` warning:**
+- a WhatsApp number or agency that the company file does not list;
+- an offer asking for a fee when the file says `never_charges_candidates`.
+
+**Must show a domain warning alongside a valid signature:**
+- a valid code signed from a look-alike domain (`examp1e.test`).

@@ -1,0 +1,17 @@
+{
+  "version": "0.1",
+  "updated": "2026-12-09",
+  "organisation": {
+    "name": "Example Labs Private Limited",
+    "careers_page": "https://example.com/careers"
+  },
+  "email_domains": ["example.com"],
+  "phone_numbers": [{ "number": "+91 90000 11111", "channels": ["call", "whatsapp"] }],
+  "agencies": [{ "name": "Example Staffing", "domain": "examplestaffing.example" }],
+  "job_portals": [],
+  "never_charges_candidates": true,
+  "keys": [
+    { "kid": "2026-12", "kty": "OKP", "crv": "Ed25519", "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo", "status": "active", "from": "2026-12-01" },
+    { "kid": "2025-06", "kty": "OKP", "crv": "Ed25519", "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo", "status": "retired", "from": "2025-06-01" }
+  ]
+}

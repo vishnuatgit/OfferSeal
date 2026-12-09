@@ -1,0 +1,8 @@
+{
+  "id": "proof-005",
+  "case": "code signed with a key the company file does not list",
+  "synthetic": true,
+  "expected": {
+    "signature": "warning"
+  }
+}

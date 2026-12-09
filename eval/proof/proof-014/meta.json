@@ -1,0 +1,11 @@
+{
+  "id": "proof-014",
+  "case": "company file redirects to another domain",
+  "synthetic": true,
+  "expected": {
+    "signature": "unverified"
+  },
+  "server": {
+    "redirect": "https://evil.test/.well-known/hiring.json"
+  }
+}

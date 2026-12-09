@@ -1,0 +1,20 @@
+{
+  "id": "seed-genuine-008",
+  "label": "genuine",
+  "synthetic": true,
+  "pattern": "offer with a joining bonus and reimbursed relocation charges",
+  "expected_signals": [],
+  "must_not_fire": [
+    "fee_request",
+    "payment_details",
+    "sensitive_request",
+    "free_mail_sender",
+    "pressure_language",
+    "chat_only_process",
+    "risky_links"
+  ],
+  "source": null,
+  "source_date": null,
+  "collected": "2026-12-09",
+  "consent": "n/a"
+}

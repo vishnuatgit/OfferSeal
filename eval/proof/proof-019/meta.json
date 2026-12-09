@@ -1,0 +1,9 @@
+{
+  "id": "proof-019",
+  "case": "jku header",
+  "synthetic": true,
+  "expected": {
+    "signature": "warning"
+  },
+  "fetches": 0
+}

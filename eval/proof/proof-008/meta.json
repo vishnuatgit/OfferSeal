@@ -1,0 +1,9 @@
+{
+  "id": "proof-008",
+  "case": "real code copied onto a letter with another person's name",
+  "synthetic": true,
+  "expected": {
+    "signature": "passed",
+    "claims_match": "warning"
+  }
+}

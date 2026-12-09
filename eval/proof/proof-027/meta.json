@@ -1,0 +1,10 @@
+{
+  "id": "proof-027",
+  "case": "fee asked although the file says never_charges_candidates",
+  "synthetic": true,
+  "expected": {
+    "signature": "passed",
+    "official_channels": "warning",
+    "fee_request": "warning"
+  }
+}
