@@ -1,0 +1,113 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - run: pip install ruff==0.17.6
+      - run: ruff check src tests eval
+      - run: ruff format --check src tests eval
+
+  # Known vulnerabilities in the pinned runtime dependencies (the ones the Docker image installs)
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - run: pip install pip-audit==2.10.1
+      - run: pip-audit -r requirements.txt
+
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+      - run: pip install -r requirements.txt -e ".[dev]"
+      - run: pytest --cov=hireproof --cov-report=term-missing
+      # The harness prints synthetic numbers. Phase one does not gate on them.
+      - name: Harness (synthetic, not a gate)
+        run: python -m eval.run
+        continue-on-error: true
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build -t hireproof:ci .
+      - name: Smoke test the container
+        run: |
+          docker run -d --name hireproof -p 8000:8000 hireproof:ci
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8000/health && break; sleep 1; done
+          curl -fsS http://127.0.0.1:8000/health
+          curl -fsS http://127.0.0.1:8000/ | grep -q "Check a job offer"
+          curl -fsS http://127.0.0.1:8000/.well-known/hiring.json | grep -q '"kty":"OKP"'
+          test "$(docker exec hireproof id -u)" != "0"
+      - if: always()
+        run: docker logs hireproof || true
+
+  deploy:
+    # Calls the Render deploy hook once every check on main has passed. The hook URL is the
+    # RENDER_DEPLOY_HOOK_URL repository secret; without it the job skips. If the RENDER_SERVICE_URL
+    # repository variable is set, it then waits for the live /health to answer.
+    name: Deploy to Render
+    needs: [lint, audit, test, docker]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Trigger the Render deploy hook
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$RENDER_DEPLOY_HOOK_URL" ]; then
+            echo "RENDER_DEPLOY_HOOK_URL is not set; skipping the deploy."
+            exit 0
+          fi
+          curl --fail --silent --show-error --max-time 30 -X POST "$RENDER_DEPLOY_HOOK_URL" -o /dev/null
+          echo "Render deploy triggered."
+      - name: Smoke test the live service
+        env:
+          SERVICE_URL: ${{ vars.RENDER_SERVICE_URL }}
+          HOOK_SET: ${{ secrets.RENDER_DEPLOY_HOOK_URL != '' }}
+        run: |
+          if [ -z "$SERVICE_URL" ] || [ "$HOOK_SET" != "true" ]; then
+            echo "RENDER_SERVICE_URL or the deploy hook is not set; skipping the smoke test."
+            exit 0
+          fi
+          sleep 60
+          for i in $(seq 1 30); do
+            if curl -fsS --max-time 20 "$SERVICE_URL/health"; then echo; break; fi
+            sleep 10
+          done
+          curl -fsS --max-time 20 "$SERVICE_URL/health"
+          curl -fsS --max-time 20 "$SERVICE_URL/.well-known/hiring.json" | grep -q '"kty":"OKP"'

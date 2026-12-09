@@ -1,0 +1,23 @@
+# Stage 1: wheels for the pinned runtime dependencies and the app.
+# The base image is pinned by digest; Dependabot refreshes it weekly.
+FROM python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34 AS build
+WORKDIR /build
+COPY requirements.txt pyproject.toml README.md LICENSE ./
+COPY src ./src
+RUN pip wheel --no-cache-dir --wheel-dir /wheels -r requirements.txt \
+    && pip wheel --no-cache-dir --no-deps --wheel-dir /wheels .
+
+# Stage 2: the runtime image. No compilers, no Tesseract yet (phase two), a non-root user.
+FROM python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PIP_NO_CACHE_DIR=1
+COPY --from=build /wheels /wheels
+RUN pip install --no-index /wheels/* && rm -rf /wheels \
+    && useradd --create-home --uid 1000 app
+USER app
+WORKDIR /home/app
+EXPOSE 8000
+# python, because slim images have no curl
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+    CMD python -c "import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:' + os.environ.get('PORT', '8000') + '/health', timeout=4)"
+# PORT is set by hosts such as Render. `exec` lets uvicorn receive SIGTERM directly.
+CMD ["sh", "-c", "exec uvicorn hireproof.web.app:app --host 0.0.0.0 --port ${PORT:-8000} --no-server-header"]
