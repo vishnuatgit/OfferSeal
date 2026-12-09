@@ -4,19 +4,19 @@
 {% block main %}
 <div class="wrap">
   <div class="page-head">
-    <div class="eyebrow">For companies</div>
     <h1>Make your offer letters checkable</h1>
-    <p>Scammers copy company names, logos and letterheads, and candidates can't tell the difference. Publish one file and sign your letters, and any candidate can check an offer in seconds. Free, open, and no account with anyone.</p>
+    <p>Scammers copy company names, logos and letterheads, and candidates can't tell the difference. Publish one file and sign your letters, and any candidate can check an offer in seconds. It's free, and there's no account to make anywhere.</p>
   </div>
   <ol class="flow">
-    <li><strong>Make a signing key</strong><span>An Ed25519 key, made on your own computer. HireProof never sees it.</span></li>
-    <li><strong>Publish hiring.json</strong><span>At <code>https://yourdomain/.well-known/hiring.json</code>, with your public key and official hiring channels.</span></li>
-    <li><strong>Sign each letter</strong><span>Add the QR code to the letter. Candidates scan it and see your domain.</span></li>
+    <li><strong>Make a signing key</strong><span>It's made on your own computer. HireProof never sees it.</span></li>
+    <li><strong>Publish hiring.json</strong><span>A small file at <code>https://yourdomain/.well-known/hiring.json</code> with your public key and your official hiring emails, numbers and agencies.</span></li>
+    <li><strong>Sign each letter</strong><span>Print the QR code on the letter. Candidates scan it and see your website's name.</span></li>
   </ol>
   <div class="prose">
-    <h2>Set it up in five minutes</h2>
-    <p>Install the command-line tool (Python 3.11 or later), then run:</p>
-<pre><code>pip install hireproof            # from this repository until v0.1 is on PyPI
+    <h2>Set it up</h2>
+    <p>Install the command-line tool, then run these three commands. It needs Python 3.11 or later, and it isn't on PyPI yet, so install it from a copy of the repository for now.</p>
+    <div class="code-block">
+<pre><code id="setup">pip install hireproof
 
 # 1. A private key. Keep it off shared drives and out of git.
 hireproof keys new --out hiring-key.pem --kid 2026-12
@@ -31,29 +31,31 @@ hireproof init --domain example.com --name "Example Labs Private Limited" \
 hireproof sign --key hiring-key.pem --kid 2026-12 --iss example.com \
   --name "Ananya Rao" --role "Software Engineering Intern" \
   --start 2027-01-11 --pay "INR 25,000 per month" --out-dir letters/ananya</code></pre>
-    <p>Upload <code>hiring.json</code> to <code>/.well-known/</code> on your website and put the QR code on the letter. Check it yourself with <code>hireproof verify @letters/ananya/link.txt</code>.</p>
+      <button class="btn btn-ghost btn-sm copy" type="button" data-copy="setup" hidden>Copy</button>
+    </div>
+    <p>Upload <code>hiring.json</code> to the <code>/.well-known/</code> folder on your website and print the QR code on the letter. Then check it yourself with <code>hireproof verify @letters/ananya/link.txt</code>.</p>
 
     <h2>What goes in the file</h2>
     <table class="table">
-      <thead><tr><th>Field</th><th>What it is for</th></tr></thead>
+      <thead><tr><th>Field</th><th>What it's for</th></tr></thead>
       <tbody>
-        <tr><td><code>keys</code></td><td>Your public signing keys. Each is <code>active</code>, <code>retired</code> (old letters still verify) or <code>revoked</code> (the key leaked; its letters show "could not verify").</td></tr>
-        <tr><td><code>email_domains</code></td><td>Domains you hire from. An offer from any other address gets flagged.</td></tr>
-        <tr><td><code>phone_numbers</code></td><td>Shared hiring lines, and whether they use calls or WhatsApp. Never a staff member's personal number: this file is public.</td></tr>
-        <tr><td><code>agencies</code></td><td>Recruitment agencies you actually work with.</td></tr>
-        <tr><td><code>never_charges_candidates</code></td><td>Your promise that you never charge a fee. Offers asking for one are flagged.</td></tr>
+        <tr><td><code>keys</code></td><td>Your public signing keys. Each one is <code>active</code>, <code>retired</code> (old letters still check out) or <code>revoked</code> (the key leaked, so its letters show "could not verify").</td></tr>
+        <tr><td><code>email_domains</code></td><td>The email domains your recruiters write from. An offer from any other address gets flagged.</td></tr>
+        <tr><td><code>phone_numbers</code></td><td>Shared hiring numbers, and whether they take calls or WhatsApp. Never a staff member's personal number, because this file is public.</td></tr>
+        <tr><td><code>agencies</code></td><td>Recruitment agencies you really work with.</td></tr>
+        <tr><td><code>never_charges_candidates</code></td><td>Your promise that you never charge candidates a fee. Offers asking for one get flagged.</td></tr>
       </tbody>
     </table>
-    <p>See a live example: <a href="/.well-known/hiring.json">the demo company's file</a>. The full format is in the repository's <code>docs/hiring-json.md</code> (spec draft 0.1).</p>
+    <p>See a real example: <a href="/.well-known/hiring.json">the demo company's file</a>. The full format is in the repository's <code>docs/hiring-json.md</code> (draft 0.1).</p>
 
-    <h2>What a signature does and doesn't prove</h2>
+    <h2>What a signature proves, and what it doesn't</h2>
     <ul>
-      <li>It proves the letter was signed with a key published on your domain, and that the signed details weren't changed.</li>
-      <li>It doesn't prove your company is honest, so HireProof always shows the domain in large type and still runs the warning-sign checks.</li>
-      <li>The QR code holds only details already printed on the letter. Nothing new is revealed.</li>
+      <li>It proves the letter was signed with a key listed on your website, and that the signed details weren't changed.</li>
+      <li>It doesn't prove your company is honest. That's why HireProof always shows your website's name in large type and still runs the warning-sign checks.</li>
+      <li>The QR code holds only details already printed on the letter, so it reveals nothing new.</li>
     </ul>
     <h2>If a key leaks</h2>
-    <p>Set its <code>status</code> to <code>revoked</code> in your file and make a new key. Every letter signed with the old key will show "could not verify; confirm with the company".</p>
+    <p>Set its <code>status</code> to <code>revoked</code> in your file and make a new key. Every letter signed with the old key will then say "could not verify; confirm with the company".</p>
   </div>
 </div>
 {% endblock %}

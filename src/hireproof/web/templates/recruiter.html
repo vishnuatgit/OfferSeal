@@ -5,7 +5,7 @@
 <div class="wrap narrow">
   <div class="page-head">
     <h1>Is this recruiter official?</h1>
-    <p>Got a call, WhatsApp message or email about a job? Check whether the company lists that number, address or agency in its own hiring file.</p>
+    <p>Got a call, WhatsApp message or email about a job? Check whether the company lists that number, email or agency on its own website.</p>
   </div>
   <form class="card card-lg vt-offer" method="post" action="/recruiter" data-busy="Checking…">
     {{ error_box(error) }}
@@ -14,19 +14,25 @@
       <span class="hint">Type the address you know is theirs, not one from the message.</span>
     </label>
     <div class="grid-2">
-      <label class="field"><span>What contacted you</span>
-        <input type="text" name="contact" required maxlength="200" value="{{ contact or '' }}" placeholder="+91 98xxx xxxxx, hr@…, agency name" autocomplete="off" spellcheck="false">
+      <label class="field"><span>Their number, email or agency</span>
+        <input type="text" name="contact" required maxlength="200" value="{{ contact or '' }}" placeholder="+91 98xxx xxxxx or hr@…" autocomplete="off" spellcheck="false">
       </label>
-      <label class="field"><span>It was</span>
+      <label class="field"><span>How they contacted you</span>
         <select name="kind">
-          {% for value, label in [("auto", "Detect automatically"), ("phone", "A phone call or SMS"), ("whatsapp", "A WhatsApp message"), ("email", "An email"), ("agency", "A recruitment agency"), ("link", "A link or website")] %}
+          {% for value, label in [("auto", "Not sure (work it out)"), ("phone", "A phone call or SMS"), ("whatsapp", "A WhatsApp message"), ("email", "An email"), ("agency", "A recruitment agency"), ("link", "A link or website")] %}
           <option value="{{ value }}"{% if kind == value %} selected{% endif %}>{{ label }}</option>
           {% endfor %}
         </select>
       </label>
     </div>
-    <button class="btn btn-primary btn-block" type="submit">Check {{ icon("arrow") }}</button>
+    <button class="btn btn-primary btn-block" type="submit">Check this contact {{ icon("arrow") }}</button>
   </form>
-  <p class="small muted mt">Few companies publish a hiring file yet. If yours doesn't, the result will say so; that is not a warning about the company. Try it with the demo company: <code>{{ demo_domain }}</code> and <code>+91 90000 00000</code>.</p>
+  <div class="try">
+    <span class="small muted">Few companies publish this file yet. If this one doesn't, the result will say so, and that isn't a warning about the company.</span>
+    <form method="post" action="/recruiter" data-busy="Checking…">
+      <input type="hidden" name="company" value="{{ demo_domain }}"><input type="hidden" name="contact" value="+91 90000 00000"><input type="hidden" name="kind" value="auto">
+      <button class="pill" type="submit">Try it with the demo company</button>
+    </form>
+  </div>
 </div>
 {% endblock %}

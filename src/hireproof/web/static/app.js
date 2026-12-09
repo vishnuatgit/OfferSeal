@@ -86,9 +86,27 @@ const pulse = (element) => {
     document.body.classList.remove("is-verifying");
   });
 
-  // Print button on the demo letter.
+  // Print buttons (shown only when this script runs).
   for (const button of document.querySelectorAll("[data-print]")) {
+    button.hidden = false;
     button.addEventListener("click", () => window.print());
+  }
+
+  // Copy buttons on code blocks, with a pulse to confirm.
+  for (const button of document.querySelectorAll("[data-copy]")) {
+    const code = document.getElementById(button.dataset.copy);
+    if (!code || !navigator.clipboard) continue;
+    button.hidden = false;
+    button.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(code.textContent);
+        button.textContent = "Copied";
+        pulse(button);
+      } catch (e) {
+        button.textContent = "Select and copy";
+      }
+      setTimeout(() => { button.textContent = "Copy"; }, 1800);
+    });
   }
 })();
 
