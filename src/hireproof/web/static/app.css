@@ -374,8 +374,7 @@ mark.sev-caution { background: var(--mark-caution); box-shadow: inset 0 -2px 0 v
 .btn-primary:hover { background: color-mix(in srgb, var(--brand) 82%, var(--bg)); }
 .site-footer { background: var(--bg); border-top: 1px solid var(--line); }
 .site-footer a, .site-footer strong { color: var(--ink); }
-.foot-brand { display: inline-flex; align-items: center; gap: .45rem; }
-.foot-brand .logo { width: 20px; height: 20px; }
+.foot-brand .logo { width: 20px; height: 20px; vertical-align: -4px; margin-right: .35rem; }
 :focus-visible { outline-color: var(--brand); }
 
 .hero { padding: 4rem 0 3.5rem; }
@@ -517,3 +516,12 @@ details[open] > :not(summary) { animation: expand-in .28s var(--ease-out); }
 }
 @keyframes stage-in { from { opacity: 0; transform: translateY(10px); } }
 @media (prefers-reduced-motion: reduce) { .pulse::after, details[open] > :not(summary) { animation: none; } }
+
+/* Copy button on code blocks, and folded technical details on results. */
+.code-block { position: relative; }
+.code-block .copy { position: absolute; top: .55rem; right: .55rem; min-height: 34px; padding: .3rem .8rem; font-size: .8rem; }
+.tech { margin: .25rem 0 1rem; }
+.tech .signed-list { margin: .6rem 0 0; font-size: .9rem; }
+.page-head + .try, .narrow > .try { margin-top: 1.25rem; }
+.report-side .actions > .btn-primary { flex-basis: 100%; }
+.report-side .actions > .btn-ghost { flex: 1 1 auto; }

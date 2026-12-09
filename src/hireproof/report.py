@@ -82,8 +82,8 @@ class Report(BaseModel):
     checks: list[CheckResult]
     next_steps: list[str] = Field(default_factory=list)
     disclaimer: str = (
-        "HireProof reports signs it found in this document, with quotes. It is not a verdict about any "
-        "company. A valid signature proves who signed the letter, not that the employer is honest."
+        "HireProof shows the signs it found in this text, with quotes. It doesn't judge any company. "
+        "A valid signature proves who signed the letter, not that the employer is honest."
     )
 
     def by_id(self, check_id: str) -> CheckResult | None:

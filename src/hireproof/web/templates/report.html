@@ -30,7 +30,7 @@
             <p>This proves who signed the letter, not that the employer is honest. Check that this is the company's real website.</p>
           {% else %}
             <div class="summary-title">{{ report.proof.text }}</div>
-            <p>{% if sig.status == "not_applicable" %}No signed code was found. Most offers aren't signed yet, so this alone means nothing; the warning signs below still apply.{% else %}{{ sig.reason }}{% endif %}</p>
+            <p>{% if sig.status == "not_applicable" %}This offer has no HireProof QR code. Most offers don't have one yet, so this alone isn't a warning.{% else %}{{ sig.reason }}{% endif %}</p>
           {% endif %}
         </div>
       </div>
@@ -51,11 +51,17 @@
         <h2 class="h-sm">What the company signed</h2>
         <dl class="signed-list">
           {% if report.signed.organisation %}<dt>Company</dt><dd>{{ report.signed.organisation }}</dd>{% endif %}
-          {% for label, value in [("Name", report.signed.name), ("Role", report.signed.role), ("Start date", report.signed.start | nice_date), ("Pay", report.signed.pay), ("Letter ID", report.signed.jti)] %}
+          {% for label, value in [("Name", report.signed.name), ("Role", report.signed.role), ("Start date", report.signed.start | nice_date), ("Pay", report.signed.pay)] %}
             {% if value %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endif %}
           {% endfor %}
-          <dt>Key</dt><dd class="mono fw-normal">{{ report.signed.kid }}{% if report.signed.key_status %} ({{ report.signed.key_status }}){% endif %}</dd>
         </dl>
+        <details class="more tech">
+          <summary>Technical details</summary>
+          <dl class="signed-list">
+            {% if report.signed.jti %}<dt>Letter ID</dt><dd class="mono fw-normal">{{ report.signed.jti }}</dd>{% endif %}
+            <dt>Signing key</dt><dd class="mono fw-normal">{{ report.signed.kid }}{% if report.signed.key_status %} ({{ report.signed.key_status }}){% endif %}</dd>
+          </dl>
+        </details>
         {% if report.proof.kind == "signed" %}
         <div class="namecheck">
           <p><strong>Is this your name, and your pay?</strong> A real code copied from someone else's letter still shows "Signed".</p>
@@ -125,7 +131,8 @@
       </section>
       <div class="actions no-print">
         <a class="btn btn-primary" href="/">Check another offer</a>
-        {% if mode != "verify" %}<a class="btn btn-ghost" href="/v">Verify a code</a>{% endif %}
+        {% if mode != "verify" %}<a class="btn btn-ghost" href="/v">Verify a letter</a>{% endif %}
+        <button class="btn btn-ghost" type="button" data-print hidden>Print or save as PDF</button>
       </div>
       <p class="disclaimer">{{ report.disclaimer }} Nothing you sent was stored.</p>
     </aside>

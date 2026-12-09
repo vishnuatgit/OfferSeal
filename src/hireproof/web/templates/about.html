@@ -4,35 +4,35 @@
 <div class="wrap">
   <div class="page-head">
     <h1>About HireProof</h1>
-    <p>Fake job and internship offers cost Indian students and freshers money every week: a registration fee here, a "refundable" deposit there, an OTP shared on WhatsApp. Warning-sign checkers can only guess. HireProof adds proof.</p>
+    <p>Fake job and internship offers take money from students and freshers in India every week: a registration fee, a "refundable" deposit, an OTP shared on WhatsApp. Other checkers can only guess from the wording. HireProof can also prove who sent a letter.</p>
   </div>
   <div class="prose">
     <h2>The problem</h2>
-    <p>A candidate holding an offer letter has no reliable way to tell whether the company really sent it. Letterheads, logos and email signatures are easy to copy. Big employers verify offers through their own portals, but small companies and startups, who hire most freshers, have no free way to do the same.</p>
-    <h2>The solution</h2>
+    <p>When you get an offer letter, there's no easy way to tell whether the company really sent it. Logos, letterheads and email signatures are easy to copy. Big companies let you check offers on their own websites, but small companies and startups, which hire most freshers, have no free way to do that.</p>
+    <h2>How HireProof helps</h2>
     <ul>
-      <li><strong>Proof for companies:</strong> publish <code>/.well-known/hiring.json</code> on your own website and sign offer letters as a QR code, using open standards (JWS with Ed25519). No account, no fee, no lock-in.</li>
-      <li><strong>Proof for candidates:</strong> scan the code to see who signed the letter and whether it changed, or check a recruiter's number against the company's list.</li>
-      <li><strong>Warning signs when there is no proof:</strong> fees, payment details, OTP requests, free-mail senders, pressure and chat-only hiring, each quoted from the text.</li>
+      <li><strong>Companies</strong> put one small file on their own website and print a QR code on each offer letter. It's free, uses open standards and needs no account.</li>
+      <li><strong>You</strong> scan the QR code to see which website signed the letter and whether anything was changed. You can also check whether a recruiter's number or email is on the company's official list.</li>
+      <li><strong>When there's no QR code,</strong> HireProof points out warning signs, such as fees, payment details, OTP requests, Gmail senders, pressure and chat-only hiring, and quotes the exact words.</li>
     </ul>
     <h2>What it will never do</h2>
     <ul>
-      <li>Call a company a fraud. It reports what it found in the document, with quotes. "Could not verify" is a normal result.</li>
-      <li>Treat a valid signature as proof of an honest employer. The signing domain is always shown so you can judge it.</li>
+      <li>Call a company a fraud. It tells you what it found, with quotes. "Could not verify" is a normal result.</li>
+      <li>Treat a signature as proof that an employer is honest. It always shows which website signed, so you can judge it yourself.</li>
     </ul>
     <h2 id="privacy">Privacy</h2>
     <ul>
-      <li>Offer text and PDFs are read in memory and dropped after the response. Nothing is stored, and there is no database.</li>
-      <li>Logs record which checks ran and how long they took. Never your text, your name or the signed details.</li>
-      <li>A verify link keeps the code after <code>#</code>, which browsers never send in the page request.</li>
-      <li>HireProof's server fetches a company's file itself, so the company never sees your address.</li>
-      <li>No cookies, no analytics, no third-party fonts or scripts.</li>
+      <li>Your text and PDFs are read in memory and thrown away once you see the result. Nothing is saved, and there is no database.</li>
+      <li>The server only logs which checks ran and how long they took. Never your text, your name or the letter's details.</li>
+      <li>In a verify link, the code comes after a <code>#</code>. Browsers never send that part to the server, so it can't end up in logs.</li>
+      <li>HireProof fetches the company's file itself, so the company never learns who is checking.</li>
+      <li>No cookies, no tracking, and no outside fonts or scripts. Your theme and your paste or upload choice are remembered in your browser only.</li>
     </ul>
     <h2>Limits</h2>
     <ul>
-      <li>This is a prototype. Its test samples are synthetic, so it makes no claim about real-world accuracy yet.</li>
-      <li>The warning checks read English and common Hinglish phrasing. Scanned PDFs, screenshots and email files come in a later version.</li>
-      <li>Few companies publish a hiring file yet. Until they do, most results will say "Not signed", which is not a warning.</li>
+      <li>This is a prototype. It has only been tested on made-up samples, so how well it works on real offers isn't known yet.</li>
+      <li>The warning checks read English and common Hinglish. Screenshots, scanned PDFs and email files come later.</li>
+      <li>Few companies sign their letters yet, so most results will say "Not signed". That on its own isn't a warning.</li>
     </ul>
     <h2>Report a scam</h2>
     <p>If you've lost money or shared bank details, report it at <a href="https://cybercrime.gov.in" rel="noopener">cybercrime.gov.in</a> or call 1930 as soon as you can.</p>
