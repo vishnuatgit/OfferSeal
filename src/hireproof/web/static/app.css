@@ -1,24 +1,25 @@
 /* HireProof. System fonts only: no third-party requests.
-   Colour, 60/30/10: 60% main (warm paper and white: page and cards), 30% secondary (ink navy: header,
-   footer, dark bands), 10% accent (indigo: buttons, links, active states). Green, red and amber sit
+   Colour, 60/30/10, after Figma's "Ink wash" (charcoal, cool grey, soft ivory) with a "Cobalt sky" accent:
+   60% main (soft ivory and white: page and cards), 30% secondary (charcoal: header, footer, dark bands),
+   10% accent (cobalt: buttons, links, active states). Green, red and amber sit
    outside the split: they only ever mean signed, serious and caution. */
 :root {
-  --bg: #f7f6f2;
+  --bg: #f8f7f2;
   --surface: #ffffff;
-  --surface-2: #f2f1ec;
-  --ink: #121826;
-  --ink-2: #354052;
-  --muted: #667085;
-  --line: #e6e3dc;
-  --line-2: #d3cfc6;
-  --brand: #4338ca;
+  --surface-2: #f1f0ea;
+  --ink: #1d1f23;
+  --ink-2: #3d4148;
+  --muted: #6b6f76;
+  --line: #e4e2db;
+  --line-2: #d1cec5;
+  --brand: #1f4ecf;
   --brand-ink: #ffffff;
-  --brand-soft: #eef0fd;
-  --secondary: #161d2f;
-  --secondary-2: #1f2840;
-  --on-secondary: #eef0f6;
-  --on-secondary-muted: #a7b0c3;
-  --accent-on-secondary: #a5b4fc;
+  --brand-soft: #e8eefc;
+  --secondary: #22252a;
+  --secondary-2: #2c3036;
+  --on-secondary: #f1f0ea;
+  --on-secondary-muted: #b5b8bd;
+  --accent-on-secondary: #8fb0ff;
   --ok: #067647;
   --ok-soft: #e7f6ee;
   --serious: #b42318;
@@ -41,21 +42,21 @@
 /* The theme follows the device unless the visitor picks one (data-theme, set by theme.js). */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-  --bg: #0b0e14; --surface: #131824; --surface-2: #1a2030; --ink: #eceef3; --ink-2: #c4c9d4; --muted: #8d96a7;
-  --line: #242b3b; --line-2: #343d50; --brand: #9aa0ff; --brand-ink: #0b0e14; --brand-soft: #1e2147; --secondary: #121827; --secondary-2: #1a2235; --on-secondary: #eceef3;
-  --on-secondary-muted: #97a1b4; --accent-on-secondary: #a5b4fc;
+  --bg: #111214; --surface: #191b1f; --surface-2: #202328; --ink: #ececee; --ink-2: #c6c8cc; --muted: #93979e;
+  --line: #2a2d33; --line-2: #3a3e45; --brand: #7fa2ff; --brand-ink: #111214; --brand-soft: #1b2440; --secondary: #17191d;
+  --secondary-2: #1f2227; --on-secondary: #ececee; --on-secondary-muted: #a4a8ae; --accent-on-secondary: #8fb0ff;
   --ok: #4ad295; --ok-soft: #0f2a1f; --serious: #ff8577; --serious-soft: #351815; --caution: #f8b44c;
-  --caution-soft: #33240e; --info: #a6afbf; --info-soft: #1b2230; --mark: #5b4a12; --mark-serious: #5a1f1a;
+  --caution-soft: #33240e; --info: #a6afbf; --info-soft: #1d2026; --mark: #5b4a12; --mark-serious: #5a1f1a;
   --mark-caution: #553a10; --shadow: 0 1px 2px rgba(0, 0, 0, .4); --shadow-lg: 0 14px 34px -14px rgba(0, 0, 0, .65);
   color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --bg: #0b0e14; --surface: #131824; --surface-2: #1a2030; --ink: #eceef3; --ink-2: #c4c9d4; --muted: #8d96a7;
-  --line: #242b3b; --line-2: #343d50; --brand: #9aa0ff; --brand-ink: #0b0e14; --brand-soft: #1e2147; --secondary: #121827; --secondary-2: #1a2235; --on-secondary: #eceef3;
-  --on-secondary-muted: #97a1b4; --accent-on-secondary: #a5b4fc;
+  --bg: #111214; --surface: #191b1f; --surface-2: #202328; --ink: #ececee; --ink-2: #c6c8cc; --muted: #93979e;
+  --line: #2a2d33; --line-2: #3a3e45; --brand: #7fa2ff; --brand-ink: #111214; --brand-soft: #1b2440; --secondary: #17191d;
+  --secondary-2: #1f2227; --on-secondary: #ececee; --on-secondary-muted: #a4a8ae; --accent-on-secondary: #8fb0ff;
   --ok: #4ad295; --ok-soft: #0f2a1f; --serious: #ff8577; --serious-soft: #351815; --caution: #f8b44c;
-  --caution-soft: #33240e; --info: #a6afbf; --info-soft: #1b2230; --mark: #5b4a12; --mark-serious: #5a1f1a;
+  --caution-soft: #33240e; --info: #a6afbf; --info-soft: #1d2026; --mark: #5b4a12; --mark-serious: #5a1f1a;
   --mark-caution: #553a10; --shadow: 0 1px 2px rgba(0, 0, 0, .4); --shadow-lg: 0 14px 34px -14px rgba(0, 0, 0, .65);
   color-scheme: dark;
 }
