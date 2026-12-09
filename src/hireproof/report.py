@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from enum import StrEnum
 
 from pydantic import BaseModel, Field
@@ -27,6 +28,25 @@ class Contact(BaseModel):
     channel: str | None = Field(default=None, pattern="^(call|whatsapp|sms|email|telegram)$")
 
 
+class PdfInfo(BaseModel):
+    """A PDF's own record of the app that made it and when."""
+
+    producer: str | None = None
+    creator: str | None = None
+    created: datetime | None = None
+    modified: datetime | None = None
+
+
+class EmailInfo(BaseModel):
+    """The headers of an email file or pasted email source that the checks use."""
+
+    sender: str | None = None
+    reply_to: str | None = None
+    return_path: str | None = None
+    subject: str | None = None
+    auth_results: str | None = None
+
+
 class Document(BaseModel):
     """What the checks read. Held in memory only, never stored or logged."""
 
@@ -35,6 +55,10 @@ class Document(BaseModel):
     company_domain: str | None = None
     contacts: list[Contact] = Field(default_factory=list)
     source: str = "paste"
+    ocr: bool = False
+    pdf: PdfInfo | None = None
+    email: EmailInfo | None = None
+    notes: list[str] = Field(default_factory=list)
 
 
 class Evidence(BaseModel):
@@ -81,6 +105,7 @@ class Report(BaseModel):
     signed: SignedDetails | None = None
     checks: list[CheckResult]
     next_steps: list[str] = Field(default_factory=list)
+    notes: list[str] = Field(default_factory=list)
     disclaimer: str = (
         "HireProof shows the signs it found in this text, with quotes. It doesn't judge any company. "
         "A valid signature proves who signed the letter, not that the employer is honest."

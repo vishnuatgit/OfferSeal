@@ -158,14 +158,18 @@ def cmd_verify(a) -> int:
 
 
 def cmd_check(a) -> int:
-    path = Path(a.file)
-    if path.suffix.lower() == ".pdf":
-        from hireproof.extract import pdf_text
+    from hireproof.extract import email_from_paste, extract, sniff, to_document
 
-        text = pdf_text(path.read_bytes())
+    data = sys.stdin.buffer.read() if a.file == "-" else Path(a.file).read_bytes()
+    if sniff(data, a.file) in ("pdf", "image", "email"):
+        doc = to_document(extract(data, a.file), a.company)
     else:
-        text = path.read_text(encoding="utf-8")
-    report = engine.run(Document(text=text, company_domain=a.company), _files(a.key_file))
+        text = data.decode("utf-8", "replace")
+        pasted = email_from_paste(text)
+        doc = to_document(pasted, a.company) if pasted else Document(text=text, company_domain=a.company)
+    for note in [] if a.json else doc.notes:
+        print(f"Note: {note}", file=sys.stderr)
+    report = engine.run(doc, _files(a.key_file))
     print(report.model_dump_json(indent=2) if a.json else format_report(report))
     return _exit_code(report)
 
@@ -215,8 +219,8 @@ def build_parser() -> argparse.ArgumentParser:
     v.add_argument("--json", action="store_true")
     v.set_defaults(fn=cmd_verify)
 
-    c = sub.add_parser("check", help="check an offer's text or text PDF for warning signs")
-    c.add_argument("file")
+    c = sub.add_parser("check", help="check an offer for warning signs: text, PDF, image or .eml file")
+    c.add_argument("file", help="a text, PDF, image (OCR needs Tesseract) or .eml file; - for stdin")
     c.add_argument("--company", help="the company's website, to compare against its hiring.json")
     c.add_argument("--key-file", help="a hiring.json to use offline")
     c.add_argument("--json", action="store_true")

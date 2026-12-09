@@ -93,6 +93,9 @@
       </section>
       {% endfor %}
 
+      {% if report.notes %}
+      <div class="notice notice-info">{{ icon("eye") }}<div>{% for note in report.notes %}<p>{{ note }}</p>{% endfor %}</div></div>
+      {% endif %}
       {% if segments %}
       <section class="card">
         <div class="card-head">
@@ -101,6 +104,12 @@
         </div>
         <div class="hl">{% for part, sev, cid in segments %}{% if sev %}<a class="hl-link" href="#f-{{ cid }}"><mark class="sev-{{ sev }}">{{ part }}</mark></a>{% else %}{{ part }}{% endif %}{% endfor %}</div>
         <p class="small muted">Tap a marked phrase to see why it was flagged. Shown only to you, and not kept.</p>
+      </section>
+      {% elif read_text %}
+      <section class="card">
+        <h2 class="h-sm">The text that was read</h2>
+        <div class="hl">{{ read_text }}</div>
+        <p class="small muted">If this doesn't match your file, paste the text instead. Shown only to you, and not kept.</p>
       </section>
       {% endif %}
 

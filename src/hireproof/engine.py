@@ -122,6 +122,9 @@ def run(
         checks=checks,
     )
     report.next_steps = _next_steps(report)
+    report.notes = list(doc.notes)
+    if doc.ocr:
+        report.notes.insert(0, "The text was read from an image, so it may have small mistakes. Check it below.")
     # Check IDs, statuses and timing only: never document text or signed details.
     log.info(
         "report proof=%s warnings=%s fired=%s ms=%d",

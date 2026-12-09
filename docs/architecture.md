@@ -10,7 +10,7 @@ src/hireproof/
   engine.py        verifies any signed code, loads the company file, runs every check, builds the report
   text.py          normalisation (NFKC, invisible characters removed) and shared parsers
   online.py        the safe HTTP client: HTTPS only, public IPs only, same-site redirects, size and time caps
-  extract.py       text from PDFs (pypdf), in memory
+  extract.py       text and QR codes from PDFs, scans, images (Tesseract OCR, zxing-cpp) and email files, in memory
   cli.py           hireproof keys new | init | sign | verify | check
   proof/
     jws.py         compact JWS, EdDSA only; parse refuses bad headers and issuers before any fetch

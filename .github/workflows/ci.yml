@@ -71,7 +71,21 @@ jobs:
           curl -fsS http://127.0.0.1:8000/health
           curl -fsS http://127.0.0.1:8000/ | grep -q "Check a job offer"
           curl -fsS http://127.0.0.1:8000/.well-known/hiring.json | grep -q '"kty":"OKP"'
+          curl -fsS -X POST -d sample=fee-upi http://127.0.0.1:8000/check | grep -q "Serious warning signs"
           test "$(docker exec hireproof id -u)" != "0"
+      - name: OCR works inside the image
+        run: |
+          docker exec hireproof python -c '
+          import io
+          from PIL import Image, ImageDraw, ImageFont
+          from hireproof.extract import extract
+          img = Image.new("L", (1400, 200), 255)
+          ImageDraw.Draw(img).text((30, 60), "Pay the registration fee of Rs 1500", font=ImageFont.load_default(size=48), fill=0)
+          buf = io.BytesIO(); img.save(buf, "PNG")
+          out = extract(buf.getvalue(), "shot.png")
+          assert out.ocr and "registration" in out.text.lower(), out
+          print("OCR read:", out.text.strip())
+          '
       - if: always()
         run: docker logs hireproof || true
 
