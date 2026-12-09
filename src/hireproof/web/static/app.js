@@ -86,6 +86,47 @@ const pulse = (element) => {
     document.body.classList.remove("is-verifying");
   });
 
+  // A Paste button in the text box: one tap after copying the offer from WhatsApp or email.
+  for (const button of document.querySelectorAll("[data-paste]")) {
+    const box = document.getElementById(button.dataset.paste);
+    if (!box || !navigator.clipboard || !navigator.clipboard.readText) continue;
+    const sync = () => { button.hidden = box.value.trim() !== ""; };
+    box.addEventListener("input", sync);
+    sync();
+    button.addEventListener("click", async () => {
+      try {
+        const text = await navigator.clipboard.readText();
+        if (!text.trim()) {
+          box.placeholder = "Your clipboard is empty. Copy the offer first, then tap Paste.";
+          return;
+        }
+        box.value = text;
+        box.dispatchEvent(new Event("input", { bubbles: true }));
+        pulse(box.parentElement);
+      } catch (e) {
+        box.placeholder = "Press and hold here, then choose Paste.";
+      }
+      box.focus();
+    });
+  }
+
+  // Text boxes grow with what is pasted, and Ctrl+Enter (Cmd+Enter on a Mac) checks.
+  for (const box of document.querySelectorAll("textarea[data-grow]")) {
+    const grow = () => {
+      box.style.height = "auto";
+      box.style.height = `${Math.min(box.scrollHeight + 2, Math.round(window.innerHeight * 0.6))}px`;
+    };
+    box.addEventListener("input", grow);
+  }
+  for (const box of document.querySelectorAll("form[data-busy] textarea")) {
+    box.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && box.form) {
+        event.preventDefault();
+        box.form.requestSubmit();
+      }
+    });
+  }
+
   // Print buttons (shown only when this script runs).
   for (const button of document.querySelectorAll("[data-print]")) {
     button.hidden = false;

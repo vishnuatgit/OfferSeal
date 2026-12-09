@@ -90,10 +90,10 @@ def _nice_date(value: str | None) -> str | None:
     return f"{d.day} {d:%B %Y}"
 
 
-def highlight(text: str, report: Report) -> list[tuple[str, str | None]] | None:
-    """The text split into plain and marked parts, for every warning that points into it."""
+def highlight(text: str, report: Report) -> list[tuple[str, str | None, str | None]] | None:
+    """The text split into plain and marked parts (with the check that marked each), for every warning."""
     spans = sorted(
-        (ev.start, ev.end, c.severity.value if c.severity else "caution")
+        (ev.start, ev.end, c.severity.value if c.severity else "caution", c.id)
         for c in report.checks
         if c.status == Status.WARNING and c.id != "signature"
         for ev in c.evidence
@@ -101,17 +101,17 @@ def highlight(text: str, report: Report) -> list[tuple[str, str | None]] | None:
     )
     if not spans:
         return None
-    parts: list[tuple[str, str | None]] = []
+    parts: list[tuple[str, str | None, str | None]] = []
     pos = 0
-    for start, end, severity in spans:
+    for start, end, severity, check_id in spans:
         start = max(start, pos)
         if end <= start:
             continue
         if start > pos:
-            parts.append((text[pos:start], None))
-        parts.append((text[start:end], severity))
+            parts.append((text[pos:start], None, None))
+        parts.append((text[start:end], severity, check_id))
         pos = end
-    parts.append((text[pos:], None))
+    parts.append((text[pos:], None, None))
     return parts
 
 

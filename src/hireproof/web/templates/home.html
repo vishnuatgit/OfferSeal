@@ -30,10 +30,14 @@
           <span class="seg-thumb" aria-hidden="true"></span>
         </div>
         <div class="panel panel-text">
-          <label class="field"><span class="sr">Offer text</span>
-            <textarea name="text" rows="9" maxlength="100000" placeholder="Paste the offer letter, email or WhatsApp message here"></textarea>
-            <span class="hint">English or Hinglish. You can remove your phone number and address first.</span>
-          </label>
+          <div class="field">
+            <label class="sr" for="offer-text">Offer text</label>
+            <div class="textwrap">
+              <textarea id="offer-text" name="text" rows="9" maxlength="100000" placeholder="Paste the offer letter, email or WhatsApp message here" data-grow aria-keyshortcuts="Control+Enter"></textarea>
+              <button class="btn btn-ghost btn-sm paste-btn" type="button" data-paste="offer-text" hidden>{{ icon("clipboard") }}Paste</button>
+            </div>
+            <span class="hint">English or Hinglish. You can remove your phone number and address first.<span class="kbd-hint"> Ctrl+Enter checks it.</span></span>
+          </div>
         </div>
         <div class="panel panel-pdf">
           <input class="file-input" id="pdf" type="file" name="file" accept="application/pdf,.pdf" data-name-target="pdf-name">

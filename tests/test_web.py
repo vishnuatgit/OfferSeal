@@ -184,6 +184,7 @@ def test_unknown_sample_is_an_empty_check(client):
 def test_result_highlights_the_text_and_escapes_it(client):
     r = client.post("/check", data={"text": "<b>Hi</b> Pay the registration fee of Rs. 1,500 now to hr@ybl."})
     assert '<mark class="sev-serious">' in r.text
+    assert 'href="#f-fee_request"' in r.text and 'id="f-fee_request"' in r.text  # a mark links to its explanation
     assert "&lt;b&gt;Hi&lt;/b&gt;" in r.text and "<b>Hi</b>" not in r.text
 
 
@@ -215,3 +216,12 @@ def test_switch_uses_only_the_visible_input(client):
     assert client.post("/check", data={"mode": "text", "text": text}, files=junk).status_code == 200
     r = client.post("/check", data={"mode": "pdf", "text": text}, files=junk)
     assert r.status_code == 400 and 'id="mode-pdf" value="pdf" checked' in r.text
+
+
+def test_home_screen_manifest_and_icons(client):
+    html = client.get("/").text
+    assert 'rel="manifest" href="/static/manifest.json"' in html and 'class="tabbar"' in html
+    manifest = client.get("/static/manifest.json").json()
+    assert manifest["display"] == "standalone" and manifest["start_url"] == "/"
+    for icon in manifest["icons"]:
+        assert client.get(icon["src"]).headers["content-type"] == "image/png"
