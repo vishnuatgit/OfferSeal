@@ -27,7 +27,7 @@ pip install -r requirements.txt -e ".[dev]"
 uvicorn hireproof.web.app:app --reload
 ```
 
-Open http://127.0.0.1:8000. The demo letters are at `/demo`; to scan one with a phone, run on your network (`--host 0.0.0.0`) and open the demo page using your computer's IP address.
+Open http://127.0.0.1:8000. Example offers (synthetic, all names made up) are at `/examples`, and the demo letters at `/demo`; to scan one with a phone, run on your network (`--host 0.0.0.0`) and open the demo page using your computer's IP address.
 
 ## Use the CLI
 

@@ -151,3 +151,51 @@ def test_no_document_text_or_signed_details_in_logs(client, demo, caplog):
     assert "report proof=" in logged  # the engine did log, with IDs only
     for secret in (CANARY, CANARY.lower(), "Ananya", demo.code[:40], "25,000"):
         assert secret not in logged
+
+
+def test_examples_page_lists_every_sample(client):
+    from hireproof.data import samples
+
+    r = client.get("/examples")
+    assert r.status_code == 200
+    for s in samples():
+        assert s["title"] in r.text.replace("&#39;", "'")
+
+
+@pytest.mark.parametrize("sample_id", [s["id"] for s in __import__("hireproof.data").data.samples()])
+def test_each_example_gives_its_expected_result(client, sample_id):
+    from hireproof import engine
+    from hireproof.data import sample
+    from hireproof.report import Document, Status
+
+    s = sample(sample_id)
+    fired = {c.id for c in engine.run(Document(text=s["text"])).checks if c.status == Status.WARNING}
+    assert set(s["expected"]) <= fired
+    if s["kind"] == "genuine":
+        assert fired <= set(s["expected"])
+    r = client.post("/check", data={"sample": sample_id})
+    assert r.status_code == 200 and "Example:" in r.text
+
+
+def test_unknown_sample_is_an_empty_check(client):
+    assert client.post("/check", data={"sample": "nope"}).status_code == 400
+
+
+def test_result_highlights_the_text_and_escapes_it(client):
+    r = client.post("/check", data={"text": "<b>Hi</b> Pay the registration fee of Rs. 1,500 now to hr@ybl."})
+    assert '<mark class="sev-serious">' in r.text
+    assert "&lt;b&gt;Hi&lt;/b&gt;" in r.text and "<b>Hi</b>" not in r.text
+
+
+def test_skipped_checks_fold_into_one_line(client, demo):
+    r = client.post("/v", data={"code": demo.code})
+    assert "8 checks didn&#39;t apply, 7 because no offer text was given" in r.text
+    assert 'data-answer="no"' in r.text  # the "Is this your name?" buttons
+
+
+def test_link_preview_and_theme_assets(client):
+    html = client.get("/").text
+    assert 'property="og:image" content="http://testserver/static/og.png"' in html
+    assert 'src="/static/theme.js' in html and "data-theme-toggle" in html
+    png = client.get("/static/og.png")
+    assert png.status_code == 200 and png.content.startswith(b"\x89PNG")

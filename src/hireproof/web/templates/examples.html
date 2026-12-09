@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% from "_ui.html" import icon %}
+{% block title %}Examples · HireProof{% endblock %}
+{% block main %}
+<div class="wrap">
+  <div class="page-head">
+    <h1>Try it with example offers</h1>
+    <p>Each example follows a pattern seen in real job scams in India, or an ordinary genuine offer. All of them are made up: every name, company, number and link is fictional.</p>
+  </div>
+  <div class="examples">
+    {% for s in samples %}
+    <article class="card example">
+      <div><span class="chip {{ 'chip-ok' if s.kind == 'genuine' else 'chip-serious' }}">{{ "Genuine offer" if s.kind == "genuine" else "Scam pattern" }}</span></div>
+      <h3>{{ s.title }}</h3>
+      <p>{{ s.blurb }}</p>
+      <div class="preview">{{ s.text }}</div>
+      <form method="post" action="/check" data-busy="Checking…">
+        <input type="hidden" name="sample" value="{{ s.id }}">
+        <button class="btn btn-ghost btn-sm" type="submit">Check this example {{ icon("arrow") }}</button>
+      </form>
+    </article>
+    {% endfor %}
+    <article class="card example">
+      <div><span class="chip chip-ok">Signed letter</span></div>
+      <h3>A signed offer letter</h3>
+      <p>A demo letter with a QR code, and a copy that was edited after signing. Scan the code with your phone or check the whole letter.</p>
+      <a class="btn btn-ghost btn-sm" href="/demo">Open the demo letters {{ icon("arrow") }}</a>
+    </article>
+  </div>
+</div>
+{% endblock %}

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import os
+from collections import Counter
 from datetime import date
 from pathlib import Path
 
@@ -16,12 +17,14 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.formparsers import MultiPartParser
 
 from hireproof import __version__, engine
+from hireproof.data import sample as find_sample
+from hireproof.data import samples as all_samples
 from hireproof.extract import ExtractError, pdf_text
 from hireproof.proof import qr
 from hireproof.proof.company import OnlineCompanyFiles
 from hireproof.proof.domains import plain_domain
-from hireproof.report import Contact, Document, Report
-from hireproof.text import EMAIL, PHONE
+from hireproof.report import Contact, Document, Report, Status
+from hireproof.text import EMAIL, PHONE, normalise
 from hireproof.web.demo import Demo, make_demo
 from hireproof.web.security import BodyLimit, RateLimiter, SecurityHeaders, client_ip
 
@@ -58,6 +61,17 @@ class VerifyIn(BaseModel):
     letter_text: str = Field(default="", max_length=MAX_TEXT)
 
 
+def _skip_summary(checks) -> str:
+    """'8 checks didn't apply, 7 because no offer text was given'."""
+    n = len(checks)
+    head = f"{n} {'check' if n == 1 else 'checks'} didn't apply"
+    reason, count = Counter((c.reason or "").rstrip(".") for c in checks).most_common(1)[0]
+    if not reason:
+        return head
+    reason = reason[0].lower() + reason[1:]
+    return f"{head}: {reason}" if count == n else f"{head}, {count} because {reason}"
+
+
 def _nice_date(value: str | None) -> str | None:
     """2027-01-11 -> 11 January 2027; anything else unchanged."""
     try:
@@ -65,6 +79,31 @@ def _nice_date(value: str | None) -> str | None:
     except ValueError:
         return value
     return f"{d.day} {d:%B %Y}"
+
+
+def highlight(text: str, report: Report) -> list[tuple[str, str | None]] | None:
+    """The text split into plain and marked parts, for every warning that points into it."""
+    spans = sorted(
+        (ev.start, ev.end, c.severity.value if c.severity else "caution")
+        for c in report.checks
+        if c.status == Status.WARNING and c.id != "signature"
+        for ev in c.evidence
+        if ev.start is not None and ev.end is not None and ev.end > ev.start
+    )
+    if not spans:
+        return None
+    parts: list[tuple[str, str | None]] = []
+    pos = 0
+    for start, end, severity in spans:
+        start = max(start, pos)
+        if end <= start:
+            continue
+        if start > pos:
+            parts.append((text[pos:start], None))
+        parts.append((text[start:end], severity))
+        pos = end
+    parts.append((text[pos:], None))
+    return parts
 
 
 def _demo_domain() -> str:
@@ -87,7 +126,10 @@ def create_app(files=None, demo: Demo | None = None) -> FastAPI:
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
     templates = Jinja2Templates(directory=HERE / "templates")
     templates.env.filters["nice_date"] = _nice_date
-    templates.env.globals.update(version=__version__, titles=CHECK_TITLES, demo_domain=demo.domain)
+    templates.env.filters["skip_summary"] = _skip_summary
+    templates.env.globals.update(
+        version=__version__, titles=CHECK_TITLES, demo_domain=demo.domain, samples=all_samples()
+    )
 
     def page(request: Request, name: str, status: int = 200, **ctx) -> HTMLResponse:
         return templates.TemplateResponse(request, name, ctx, status_code=status)
@@ -131,9 +173,13 @@ def create_app(files=None, demo: Demo | None = None) -> FastAPI:
         request: Request,
         text: str = Form(""),
         company: str = Form(""),
+        sample: str = Form(""),
         file: UploadFile | None = File(None),
     ):
         error = None
+        example = find_sample(sample) if sample and not text.strip() else None
+        if example:
+            text = example["text"]
         if file is not None and file.filename:
             data = await file.read(MAX_UPLOAD + 1)
             if len(data) > MAX_UPLOAD:
@@ -153,7 +199,14 @@ def create_app(files=None, demo: Demo | None = None) -> FastAPI:
         if error:
             return page(request, "home.html", 400, nav="check", error=error, company=company[:253])
         report = engine.run(Document(text=text, company_domain=company or None), files)
-        return show(request, report, "check")
+        return page(
+            request,
+            "report.html",
+            report=report,
+            mode="check",
+            segments=highlight(normalise(text), report),
+            sample_title=example["title"] if example else None,
+        )
 
     @app.get("/v", response_class=HTMLResponse)
     def verify_page(request: Request):
@@ -215,6 +268,10 @@ def create_app(files=None, demo: Demo | None = None) -> FastAPI:
     @app.get("/companies", response_class=HTMLResponse)
     def companies(request: Request):
         return page(request, "companies.html", nav="companies", demo_domain=demo.domain)
+
+    @app.get("/examples", response_class=HTMLResponse)
+    def examples(request: Request):
+        return page(request, "examples.html", nav="check")
 
     @app.get("/about", response_class=HTMLResponse)
     def about(request: Request):

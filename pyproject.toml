@@ -34,7 +34,7 @@ hireproof = "hireproof.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-hireproof = ["data/*.txt", "web/templates/*.html", "web/static/*"]
+hireproof = ["data/*.txt", "data/*.json", "web/templates/*.html", "web/static/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

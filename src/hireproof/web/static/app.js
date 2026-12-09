@@ -48,3 +48,48 @@
     button.addEventListener("click", () => window.print());
   }
 })();
+
+// Theme switch: match device -> light -> dark.
+(() => {
+  "use strict";
+  const toggle = document.querySelector("[data-theme-toggle]");
+  if (!toggle) return;
+  const root = document.documentElement;
+  const order = ["system", "light", "dark"];
+  const label = { system: "Theme: match device", light: "Theme: light", dark: "Theme: dark" };
+  const current = () => root.dataset.theme || "system";
+  const render = () => {
+    const mode = current();
+    toggle.dataset.mode = mode;
+    toggle.setAttribute("aria-label", label[mode] + ". Click to change.");
+    toggle.title = label[mode];
+  };
+  toggle.addEventListener("click", () => {
+    const next = order[(order.indexOf(current()) + 1) % order.length];
+    try {
+      if (next === "system") localStorage.removeItem("hp-theme");
+      else localStorage.setItem("hp-theme", next);
+    } catch (e) { /* storage blocked: the choice lasts for this page only */ }
+    if (next === "system") delete root.dataset.theme;
+    else root.dataset.theme = next;
+    render();
+  });
+  render();
+})();
+
+// "Is this your name?" on signed results.
+(() => {
+  "use strict";
+  for (const box of document.querySelectorAll(".namecheck")) {
+    box.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-answer]");
+      if (!button) return;
+      for (const answer of box.querySelectorAll(".answer")) {
+        answer.classList.toggle("shown", answer.dataset.for === button.dataset.answer);
+      }
+      for (const other of box.querySelectorAll("[data-answer]")) {
+        other.setAttribute("aria-pressed", String(other === button));
+      }
+    });
+  }
+})();
