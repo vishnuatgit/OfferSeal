@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import os
 from collections import Counter
@@ -59,6 +60,14 @@ class CheckIn(BaseModel):
 class VerifyIn(BaseModel):
     code: str = Field(max_length=8192)
     letter_text: str = Field(default="", max_length=MAX_TEXT)
+
+
+def _asset_version() -> str:
+    """A fingerprint of the static files, so browsers fetch them again whenever they change."""
+    digest = hashlib.sha256()
+    for name in ("app.css", "app.js", "theme.js"):
+        digest.update((HERE / "static" / name).read_bytes())
+    return digest.hexdigest()[:10]
 
 
 def _skip_summary(checks) -> str:
@@ -128,7 +137,11 @@ def create_app(files=None, demo: Demo | None = None) -> FastAPI:
     templates.env.filters["nice_date"] = _nice_date
     templates.env.filters["skip_summary"] = _skip_summary
     templates.env.globals.update(
-        version=__version__, titles=CHECK_TITLES, demo_domain=demo.domain, samples=all_samples()
+        version=__version__,
+        asset_v=_asset_version(),
+        titles=CHECK_TITLES,
+        demo_domain=demo.domain,
+        samples=all_samples(),
     )
 
     def page(request: Request, name: str, status: int = 200, **ctx) -> HTMLResponse:
