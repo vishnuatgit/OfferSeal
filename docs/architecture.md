@@ -1,0 +1,80 @@
+# HireProof: how it is built
+
+Phase one, 9 Dec 2026. The design decisions and their reasons are in [scope.md](scope.md) sections 3 and 8.
+
+## Repository layout
+
+```
+src/hireproof/
+  report.py        result model (pydantic): Document, CheckResult, Report; the proof line and warning line
+  engine.py        verifies any signed code, loads the company file, runs every check, builds the report
+  text.py          normalisation (NFKC, invisible characters removed) and shared parsers
+  online.py        the safe HTTP client: HTTPS only, public IPs only, same-site redirects, size and time caps
+  extract.py       text from PDFs (pypdf), in memory
+  cli.py           hireproof keys new | init | sign | verify | check
+  proof/
+    jws.py         compact JWS, EdDSA only; parse refuses bad headers and issuers before any fetch
+    domains.py     what counts as a plain domain; registrable domains (bundled public suffix list)
+    company.py     the hiring.json model; static and online sources with a 10-minute cache
+    verify.py      a code + a company file -> passed / warning / unverified, with the reason
+    keys.py        make, save and load Ed25519 keys; publish them as JWK
+    qr.py          verify links and QR codes (PNG and SVG, segno)
+  checks/
+    __init__.py    the registry and shared helpers (sentence quotes, scanning with negations)
+    proof.py       signature, claims_match, official_channels
+    signs.py       fee_request, payment_details, sensitive_request, free_mail_sender,
+                   pressure_language, chat_only_process, risky_links
+  data/            reviewed lists: free-mail domains, link shorteners, payment hosts
+  web/
+    app.py         FastAPI: pages, JSON API, the demo issuer
+    security.py    security headers, body-size cap, rate limit, proxy-aware client address
+    demo.py        "HireProof Demo Labs (fictional)": its key, hiring.json and two letters
+    templates/     Jinja pages; no inline script or style (strict CSP)
+    static/        app.css, app.js (progressive enhancement only), favicon
+eval/
+  seed/            20 synthetic samples (10 scam patterns, 10 genuine), each with meta.json
+  proof/           28 signed-letter fixtures and the test-only keys that made them
+  make_fixtures.py regenerates eval/proof (deterministic)
+  fixtures.py      loads fixtures and runs them against a fake company-file server
+  run.py           the harness: python -m eval.run
+tests/             unit, proof, CLI, web and seed tests
+docs/              scope, BRD, plans, the hiring.json spec and schema
+```
+
+## How a check runs
+
+```
+text or PDF  ->  normalise  ->  find a signed code (paste, link, or printed in the letter)
+                                        |
+                                        v
+                       jws.parse: header, size, issuer  (refusals happen here, before any fetch)
+                                        |
+                                        v
+           company file for iss  (the app's own demo file, the cache, or the safe fetch)
+                                        |
+                                        v
+                       verify: kid, key status, Ed25519 signature
+                                        |
+                                        v
+     checks, in order: signature, claims_match, official_channels, then the seven warning signs
+                                        |
+                                        v
+       Report: proof line + warning line + each check with quoted evidence + next steps
+```
+
+Each check is a pure function of a `Context` (the document, its normalised text, the verification outcome and the company file). Network access happens only in the engine, before the checks run, so every check can be tested without a network.
+
+## The web app
+
+- Server-rendered pages; every form works without JavaScript. `app.js` only reads the code from the verify link's `#fragment`, removes it from the address bar, and submits it in a POST body.
+- The app serves its own `/.well-known/hiring.json` for the demo company and answers for that domain from memory, so it never fetches itself.
+- Middleware order: body cap (5 MB), security headers, rate limit on POST (30 a minute per client by default).
+- Settings, all optional, from the environment:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `HIREPROOF_RATE_LIMIT` | `30` | POST requests per minute per client |
+| `HIREPROOF_TRUSTED_PROXIES` | `0` | Proxy hops to trust in `X-Forwarded-For` (Render: `1`) |
+| `HIREPROOF_PUBLIC_HOST` | Render's `RENDER_EXTERNAL_HOSTNAME`, else `demo.hireproof.test` | The demo company's domain |
+| `HIREPROOF_DEMO_KEY` | a new key at start | An Ed25519 PEM, so printed demo QR codes survive restarts |
+| `FORWARDED_ALLOW_IPS` | `127.0.0.1` | uvicorn: whose `X-Forwarded-Proto` to trust (Render: `*`) |

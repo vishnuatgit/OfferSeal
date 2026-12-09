@@ -2,15 +2,16 @@
 
 Proof that a job or internship offer is real. Companies publish `/.well-known/hiring.json` (signing keys and official hiring channels) and sign offer letters as a QR code; students verify. Offers with no proof get a warning-sign check that shows its evidence. It never calls a company a fraud. Built first for Indian students, freshers and small companies.
 
-## Status (8 Dec 2026)
+## Status (9 Dec 2026)
 
-Planning only; no code yet. A personal project for now (a placement-cell pilot may come later). Scope Draft 2 put proof first after a market check found free warning-sign checkers already exist.
+Phase one (the prototype) is built: steps 0–3, 6, 7 and 8 of the build plan, apart from the Render setup the author does. A personal project for now (a placement-cell pilot may come later). Scope Draft 2 put proof first after a market check found free warning-sign checkers already exist.
 - `docs/scope.md`: the problem, the four-part solution, the 22 checks, how the proof works, privacy, measurement, dated sources.
 - `docs/phase-1-plan.md`: phase one, the prototype (about 38 h by hand), step by step.
 - `docs/build-plan.md`: steps 0–10 with "done when" for each, grouped into phase one (the prototype) and phase two (the rest of v0.1).
 - `docs/data-plan.md`: how samples and signed-letter fixtures are made, labelled and kept.
+- `docs/brd.md`: business requirements and phase one acceptance; `docs/hiring-json.md`: the spec; `docs/architecture.md`: the code layout.
 
-**Next step:** phase one, starting with step 0 (setup and a 20-sample synthetic seed set). Build only when the author says so; the author decides pace.
+**Next step:** the author sets up Render (README, Deploy), then phase two (build-plan.md). Build only when the author says so; the author decides pace.
 
 ## Owner and context
 
@@ -37,7 +38,7 @@ Planning only; no code yet. A personal project for now (a placement-cell pilot m
 
 - **Branches:** work on a branch and merge through a pull request into `main`.
 - **Pushing:** push with `GIT_TERMINAL_PROMPT=0 git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push`.
-- **Commit messages** end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`; pull request descriptions end with `🤖 Generated with [Claude Code](https://claude.com/claude-code)`.
+- **Commit messages and pull requests** carry no Claude co-author trailer or "Generated with Claude Code" line (the author's choice, 9 Dec 2026). Keep history to few, clean commits.
 
 ## Environment
 

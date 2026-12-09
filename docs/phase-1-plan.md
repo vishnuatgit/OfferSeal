@@ -4,7 +4,9 @@ Phase one builds a working prototype of HireProof as a personal project. It show
 - a company signs an offer letter;
 - a student scans the QR code on it and sees who signed it and whether it was changed.
 
-It also includes the seven most common scam checks. Building starts when the author says so.
+It also includes the seven most common scam checks.
+
+**Status, 9 Dec 2026:** steps 0, 1, 2, 3, 6 and 7 are done, and step 8 is done except the Render setup, which needs the author (see the README). All of it is in one pull request. The [BRD](brd.md) section 11 tracks acceptance.
 
 Phase two is the rest of v0.1, then the beta and the public launch; it follows the steps in [build-plan.md](build-plan.md). What HireProof is and why is in [scope.md](scope.md).
 
@@ -37,7 +39,7 @@ The repository stays private. Nothing claims real-world accuracy, because every 
 
 Each step is one pull request. The step numbers match [build-plan.md](build-plan.md), and phase one takes all or part of steps 0, 1, 2, 3, 6, 7 and 8. Hours are for one person writing the code by hand.
 
-### Step 0. Setup and seed set (4 h)
+### Step 0. Setup and seed set (4 h): done
 
 - **Project:** `pyproject.toml` with a `src/hireproof` layout, Python 3.11 and 3.12, pinned dependencies; Ruff; pytest with coverage.
 - **CI:** lint, tests on 3.11 and 3.12, and `pip-audit`; Dependabot.
@@ -48,14 +50,14 @@ Each step is one pull request. The step numbers match [build-plan.md](build-plan
 
 **Done when:** the empty package installs, CI is green, and the 20 samples load.
 
-### Step 1. Result model and engine (4 h)
+### Step 1. Result model and engine (4 h): done
 
 - **Models:** `Document`, `CheckResult` and `Report` in pydantic. `Report` carries both the proof line and the warning line.
 - **Engine:** a registry of checks, each a pure function of the document.
 
 **Done when:** an empty registry produces a valid report, and the model has tests.
 
-### Step 2, core. The proof (13 h)
+### Step 2, core. The proof (13 h): done
 
 - **The spec (2 h):** `docs/hiring-json.md`, draft 0.1, with a JSON Schema and an example file.
 - **Signing and verifying (4 h):** a JWS module on `cryptography` that accepts EdDSA only.
@@ -89,7 +91,7 @@ Each step is one pull request. The step numbers match [build-plan.md](build-plan
 - a letter signed by the CLI verifies against a local test server;
 - a test shows that no request goes to a private or loopback address.
 
-### Step 3, part. Seven warning checks (6 h)
+### Step 3, part. Seven warning checks (6 h): done
 
 - **The checks:** `fee_request`, `payment_details`, `sensitive_request`, `free_mail_sender`, `pressure_language`, `chat_only_process`, `risky_links`.
 - **Tests for each check:**
@@ -103,7 +105,7 @@ Each step is one pull request. The step numbers match [build-plan.md](build-plan
 - no check fires on the 10 genuine seed samples;
 - every warning quotes its evidence.
 
-### Step 6, first cut. The web app (7 h)
+### Step 6, first cut. The web app (7 h): done
 
 - **Pages:**
   - the home page: paste, plus PDF upload if time allows;
@@ -123,7 +125,7 @@ Each step is one pull request. The step numbers match [build-plan.md](build-plan
 
 **Done when:** the page and API tests pass, and the pages work at phone width.
 
-### Step 7, part. The harness (1 h)
+### Step 7, part. The harness (1 h): done
 
 - **The command:** `python -m eval.run` prints:
   - the fixture results;
@@ -134,7 +136,7 @@ Each step is one pull request. The step numbers match [build-plan.md](build-plan
 
 **Done when:** the numbers print, and they are in the README, labelled synthetic.
 
-### Step 8, first cut. Deploy (3 h)
+### Step 8, first cut. Deploy (3 h): done, waiting on the Render setup
 
 - **Docker:** `python:3.11-slim` pinned by digest, a non-root user, a health check; no Tesseract yet.
 - **Render:** `render.yaml` for a free web service in Singapore.
