@@ -1,0 +1,11 @@
+{
+  "id": "proof-012",
+  "case": "company file over 64 KB",
+  "synthetic": true,
+  "expected": {
+    "signature": "unverified"
+  },
+  "server": {
+    "body_size": 70000
+  }
+}

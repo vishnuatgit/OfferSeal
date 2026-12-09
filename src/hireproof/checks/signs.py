@@ -1,0 +1,312 @@
+"""The seven warning-sign checks. Each quotes the sentence that triggered it."""
+
+from __future__ import annotations
+
+import re
+
+from hireproof.checks import Context, quote, register, result, scan, warn_or_pass
+from hireproof.data import load
+from hireproof.report import CheckResult, Evidence, Severity, Status
+from hireproof.text import AMOUNT, EMAIL, PHONE, host_of, links, sentence_at
+
+IC = re.IGNORECASE
+
+
+def rx(pattern: str, flags: int = IC) -> re.Pattern[str]:
+    return re.compile(pattern, flags)
+
+
+# ---- shared helpers -------------------------------------------------------------------------------
+
+CONTACT_WORDS = rx(
+    r"\b(?:from|reply|replies|contact|write|send|sent|mail us|email us|e-mail us|reach|submit|forward|revert|"
+    r"queries|questions|recruit\w*|hr|whatsapp|call|message|ping|sms|helpline|bhej\w*)\b"
+)
+HEADER_LINE = rx(r"^\s*(?:from|reply-to|sender)\s*:", IC | re.M)
+RECIPIENT_LINE = rx(r"^\s*(?:to|cc|bcc)\s*:", IC | re.M)
+
+
+def _line(text: str, pos: int) -> str:
+    start = text.rfind("\n", 0, pos) + 1
+    end = text.find("\n", pos)
+    return text[start : end if end != -1 else len(text)]
+
+
+def contact_matches(text: str, pattern: re.Pattern[str]) -> list[re.Match[str]]:
+    """Emails or numbers given as a way to reach the sender, not the candidate's own details."""
+    out = []
+    for m in pattern.finditer(text):
+        line = _line(text, m.start())
+        if RECIPIENT_LINE.match(line):
+            continue
+        s, e = sentence_at(text, m.start())
+        if HEADER_LINE.match(line) or CONTACT_WORDS.search(text[s:e]):
+            out.append(m)
+    return out
+
+
+def contact_emails(text: str) -> list[re.Match[str]]:
+    return contact_matches(text, EMAIL)
+
+
+def contact_phones(text: str) -> list[re.Match[str]]:
+    return contact_matches(text, PHONE)
+
+
+# ---- fee_request ----------------------------------------------------------------------------------
+
+PAY_VERB = r"(?:pay|paid|deposit|transfer|send|remit|jama|bhej\w*|bhar\w*|credit (?:it|the amount))"
+FEE_TERM = rx(r"\b(?:fees?|charges?|deposit|refundable|paise|paisa)\b")
+FEE_AMOUNT = rx(AMOUNT.pattern)
+FEE_PURPOSE = rx(
+    r"\b(?:registration|training|joining|onboarding|kit|verification|processing|security|laptop|uniform|"
+    r"id card|certificate|interview|confirmation|application|seat booking)\b[^.\n]{0,50}?(?:" + AMOUNT.pattern + r")"
+)
+FEE_NOT = rx(
+    r"\b(?:no|not|never|zero|nil|without|free of|nahi|nahin)\b[^.\n]{0,40}\b(?:fees?|charges?|cost|payment|"
+    r"deposit|money|amount|paise|pay)\b|\bfree of (?:cost|charge)\b|\b(?:do|does|will|shall) not (?:charge|ask)|"
+    r"\b(?:don't|won't|never) (?:charge|ask)|\bno need to pay\b|\bneed not pay\b|\breimburs\w*|\bstipend\b|\bsalary\b|"
+    r"\bctc\b|\ballowance\b|\bbonus\b|\bper (?:month|annum)\b|\bwe will pay\b|\byou will (?:receive|be paid)\b"
+)
+
+
+def fee_evidence(text: str) -> list[Evidence]:
+    also = rx(AMOUNT.pattern + "|" + r"\b" + PAY_VERB + r"\b")
+    return scan(text, [FEE_TERM], unless=FEE_NOT, also=also) + [
+        ev for ev in scan(text, [FEE_PURPOSE], unless=FEE_NOT) if not FEE_TERM.search(ev.quote)
+    ]
+
+
+@register
+def fee_request(ctx: Context) -> CheckResult:
+    return warn_or_pass(
+        "fee_request",
+        "Money asked of the candidate",
+        fee_evidence(ctx.text),
+        Severity.SERIOUS,
+        "Genuine employers do not charge candidates for registration, training, kits or deposits. "
+        "A fee, even a 'refundable' one, is the most common sign of a job scam in India.",
+        "No request for a fee or deposit found.",
+    )
+
+
+# ---- payment_details ------------------------------------------------------------------------------
+
+UPI_HANDLES = (
+    "okaxis|okhdfcbank|okicici|oksbi|ybl|ibl|axl|paytm|apl|upi|pthdfc|ptsbi|ptyes|ptaxis|yapl|ikwik|"
+    "freecharge|jupiteraxis|fbl|kotak|icici|sbi|hdfcbank|axisbank|axisb|pnb|boi|barodampay|unionbank|"
+    "idfcbank|indus|federal|timecosmos|waaxis|waicici|wahdfcbank|wasbi|abfspay|naviaxis|superyes"
+)
+PAYMENT = [
+    rx(r"\b[a-z0-9._-]{2,}@(?:" + UPI_HANDLES + r")\b(?!\.[a-z])"),
+    rx(r"\bupi\s*(?:id|address)?\s*[:\-]?\s*[a-z0-9._-]{2,}@[a-z]{2,}\b(?!\.[a-z])"),
+    rx(r"\b(?:a/?c|account)\s*(?:no\.?|number|#)?\s*[:\-]?\s*\d[\d \-]{7,20}\d\b"),
+    rx(r"\bupi://\S+"),
+    rx(r"\b(?:scan|use)\b[^.\n]{0,30}\bqr\b[^.\n]{0,40}\b(?:pay|payment|fees?|deposit|amount)\b"),
+]
+IFSC = re.compile(r"\b[A-Z]{4}0[A-Z0-9]{6}\b")
+BANK_WORDS = rx(r"\b(?:ifsc|bank|a/?c|account|beneficiary)\b")
+
+
+@register
+def payment_details(ctx: Context) -> CheckResult:
+    evidence = scan(ctx.text, PAYMENT) + scan(ctx.text, [IFSC], also=BANK_WORDS)
+    for m in links(ctx.text):
+        if host_of(m.group(0)) in load("payment_hosts"):
+            evidence.append(quote(ctx.text, m.start(), m.end(), "a payment-collection link"))
+    seen, unique = set(), []
+    for ev in sorted(evidence, key=lambda ev: ev.start or 0):
+        if ev.quote not in seen:
+            seen.add(ev.quote)
+            unique.append(ev)
+    return warn_or_pass(
+        "payment_details",
+        "Payment details inside an offer",
+        unique,
+        Severity.SERIOUS,
+        "An offer letter has no reason to carry a UPI ID, a bank account, an IFSC or a payment link. "
+        "These are where scammers ask for the money.",
+        "No UPI ID, bank account or payment link found.",
+    )
+
+
+# ---- sensitive_request ----------------------------------------------------------------------------
+
+ASK = (
+    r"(?:share|send|provide|tell|give|forward|enter|submit|upload|reply with|mention|bhej\w*|bata\w*|"
+    r"de do|dijiye|dena)"
+)
+# What scammers ask for: OTPs, PINs, passwords, card details.
+BANK_SECRETS = (
+    r"(?:otp|one[- ]time password|upi pin|atm pin|m-?pin|\bpin\b|cvv|passwords?|net ?banking (?:login|credentials|"
+    r"id|password)|login credentials|card (?:number|details))"
+)
+SECRET_ASK = rx(r"\b" + ASK + r"\b[^.\n]{0,50}" + BANK_SECRETS + r"|" + BANK_SECRETS + r"[^.\n]{0,40}\b" + ASK + r"\b")
+NEGATION = rx(r"\b(?:never|do not|don't|dont|not|mat|nahi|nahin|won't|will not|no one|nobody)\b")
+ID_ASK = [
+    rx(r"\b" + ASK + r"\b[^.\n]{0,60}\b(?:aadhaa?r|pan card|pan number|passport|voter id)\b"),
+    rx(r"\b(?:aadhaa?r|pan card|pan number|passport|voter id)\b[^.\n]{0,60}\b" + ASK + r"\b"),
+    re.compile(r"\b(?:send|share|upload|submit)\b[^.\n]{0,60}\bPAN\b"),
+]
+AFTER_JOINING = rx(
+    r"\b(?:on (?:your |the )?(?:date of |day of )?joining|joining day|first day|after (?:you )?join\w*|"
+    r"during onboarding|onboarding (?:formalities|process|documents)|post[- ]joining|background verification|"
+    r"joining formalities)\b"
+)
+
+
+@register
+def sensitive_request(ctx: Context) -> CheckResult:
+    title = "Asks for secrets or identity documents"
+    secrets = scan(ctx.text, [SECRET_ASK], unless=NEGATION)
+    if secrets:
+        return result(
+            "sensitive_request",
+            title,
+            Status.WARNING,
+            severity=Severity.SERIOUS,
+            why="No employer ever needs your OTP, PIN, CVV or banking password. Sharing one lets someone take "
+            "money from your account.",
+            evidence=secrets,
+        )
+    ids = [] if AFTER_JOINING.search(ctx.text) else scan(ctx.text, ID_ASK, unless=NEGATION)
+    return warn_or_pass(
+        "sensitive_request",
+        title,
+        ids,
+        Severity.CAUTION,
+        "Copies of Aadhaar or PAN are normally collected after you join, during onboarding. Asked for before "
+        "any interview, they can be misused for loans or SIM cards in your name.",
+        "No request for OTPs, PINs, passwords or early identity documents found.",
+    )
+
+
+# ---- free_mail_sender -----------------------------------------------------------------------------
+
+
+@register
+def free_mail_sender(ctx: Context) -> CheckResult:
+    free = load("free_mail")
+    evidence = [
+        quote(ctx.text, m.start(), m.end(), f"{m.group(1).lower()} is a free email service")
+        for m in contact_emails(ctx.text)
+        if m.group(1).lower() in free
+    ]
+    for c in ctx.doc.contacts:
+        if c.kind == "email" and c.value.rsplit("@", 1)[-1].lower() in free:
+            evidence.append(Evidence(quote=c.value, note="the address that contacted you is a free email service"))
+    return warn_or_pass(
+        "free_mail_sender",
+        "Sent from a free email address",
+        evidence,
+        Severity.CAUTION,
+        "Companies usually hire from an address on their own domain. Anyone can open a Gmail or Yahoo account "
+        "in a company's name. Some genuine startups do use Gmail, so treat this as a reason to check, not proof.",
+        "No offer contact on a free email service found.",
+    )
+
+
+# ---- pressure_language ----------------------------------------------------------------------------
+
+PRESSURE = [
+    rx(r"\bwithin\s+(?:the\s+next\s+)?(?:[1-9]|[1-6]\d|7[0-2])\s*(?:hours?|hrs?|minutes?|mins?)\b"),
+    rx(r"\bvalid\s+(?:only\s+)?(?:for\s+)?(?:[1-9]|[1-6]\d|7[0-2])\s*(?:hours?|hrs?)\b"),
+    rx(r"\b(?:today only|only today|today itself|by today|before (?:tonight|midnight)|aaj hi|abhi turant)\b"),
+    rx(
+        r"\b(?:pay|confirm|respond|reply|accept|deposit|send|join)\w*\b[^.\n]{0,25}\b(?:immediately|urgently|asap|"
+        r"right now|turant|jaldi)\b"
+    ),
+    rx(
+        r"\blimited\s+(?:seats?|slots?|positions?|vacanc\w+|openings?)\b|\bonly\s+\d+\s+(?:seats?|slots?)\s+"
+        r"(?:left|remaining)\b|\bseats? (?:are )?filling (?:up )?fast\b"
+    ),
+    rx(
+        r"\b(?:do not|don't|dont)\s+(?:share|tell|inform|disclose)\b[^.\n]{0,40}\b(?:anyone|anybody|friends|family|"
+        r"parents|college|placement cell)\b|\bkeep (?:this|it) (?:a )?secret\b|\bkisi ko (?:mat|na)\b"
+    ),
+    rx(r"\b(?:final|last)\s+(?:reminder|chance|warning|notice)\b"),
+    rx(r"\b(?:cancel\w*|withdraw\w*|forfeit\w*)\b[^.\n]{0,60}\b(?:pay|payment|fees?|deposit)\b"),
+]
+PRESSURE_NOT = rx(r"\b(?:terms|compensation|salary|ctc|remuneration|confidential)\b")
+
+
+@register
+def pressure_language(ctx: Context) -> CheckResult:
+    return warn_or_pass(
+        "pressure_language",
+        "Pressure to decide fast or keep it secret",
+        scan(ctx.text, PRESSURE, unless=PRESSURE_NOT),
+        Severity.CAUTION,
+        "A deadline of hours, 'limited seats' or 'do not tell anyone' leaves no time to check. Genuine offers "
+        "usually give days to accept and never ask you to hide them from family or your college.",
+        "No pressure or secrecy language found.",
+    )
+
+
+# ---- chat_only_process ----------------------------------------------------------------------------
+
+CHAT = [
+    rx(r"\b(?:no|without(?:\s+any)?|bina)\s+(?:an?\s+)?(?:interview|test|exam|assessment)\b"),
+    rx(r"\binterview\s+(?:ki\s+)?(?:zaroorat|jarurat)\s+nahi"),
+    rx(r"\bdirect(?:ly)?\s+(?:selection|selected|joining|hiring)\b"),
+    rx(r"\bselected\s+(?:directly|(?:on the basis of|based on) your (?:resume|cv|profile))\b"),
+    rx(r"\b(?:whatsapp|telegram)\s+(?:group|channel)\b|\bt\.me/\S+"),
+    rx(
+        r"\b(?:join\w*|onboarding|training|interview|induction|orientation|tasks?)\b[^.\n]{0,50}\b(?:on|via|through|"
+        r"over|in)\s+(?:our\s+)?(?:whatsapp|telegram)\b"
+    ),
+    rx(r"\b(?:only|sirf)\s+(?:on\s+|via\s+|through\s+)?(?:whatsapp|telegram)\b"),
+    rx(r"\b(?:join|contact|message|ping|add)\w*\b[^.\n]{0,30}\btelegram\b"),
+]
+
+
+@register
+def chat_only_process(ctx: Context) -> CheckResult:
+    return warn_or_pass(
+        "chat_only_process",
+        "Selected without an interview, or hired over chat",
+        scan(ctx.text, CHAT),
+        Severity.CAUTION,
+        "Real hiring has an interview or a test, and onboarding happens through company email and systems. "
+        "Selection with no interview, or joining only over WhatsApp or Telegram, is how most task and "
+        "'work from home' scams run.",
+        "No sign of a chat-only or interview-free process.",
+    )
+
+
+# ---- risky_links ----------------------------------------------------------------------------------
+
+APK = rx(r"\b[\w-]+\.apk\b")
+FORM_HOSTS = ("forms.gle", "docs.google.com")
+
+
+@register
+def risky_links(ctx: Context) -> CheckResult:
+    evidence: list[Evidence] = []
+    serious = False
+    for m in links(ctx.text):
+        link, host = m.group(0), host_of(m.group(0))
+        note = None
+        if link.lower().startswith("upi://") or host in load("payment_hosts"):
+            note, serious = "a payment link", True
+        elif ".apk" in link.lower():
+            note, serious = "a direct app download (.apk) from outside the Play Store", True
+        elif host in load("shorteners"):
+            note = "a link shortener hides where the link really goes"
+        elif host in FORM_HOSTS and (host == "forms.gle" or "/forms" in link):
+            note = "a Google Form used for 'registration'"
+        if note:
+            evidence.append(quote(ctx.text, m.start(), m.end(), note))
+    for m in APK.finditer(ctx.text):
+        if not any(ev.start is not None and ev.start <= m.start() < (ev.end or 0) for ev in evidence):
+            evidence.append(quote(ctx.text, m.start(), m.end(), "an app file (.apk) to install"))
+            serious = True
+    return warn_or_pass(
+        "risky_links",
+        "Risky links",
+        evidence,
+        Severity.SERIOUS if serious else Severity.CAUTION,
+        "Payment links and .apk files can take money or install apps that read your SMS and OTPs. Shortened "
+        "links and Google Forms hide who is really collecting your details.",
+        "No payment links, app downloads, shorteners or registration forms found.",
+    )

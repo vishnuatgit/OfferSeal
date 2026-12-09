@@ -1,0 +1,30 @@
+# Free email providers. A company offer sent from one of these gets a caution, never a serious warning.
+# Reviewed 2026-12-09. One domain per line.
+gmail.com
+googlemail.com
+yahoo.com
+yahoo.co.in
+yahoo.in
+ymail.com
+rocketmail.com
+outlook.com
+outlook.in
+hotmail.com
+hotmail.co.in
+live.com
+live.in
+msn.com
+rediffmail.com
+rediff.com
+icloud.com
+me.com
+aol.com
+protonmail.com
+proton.me
+zohomail.in
+zohomail.com
+gmx.com
+gmx.net
+yandex.com
+mail.com
+tutanota.com

@@ -1,0 +1,9 @@
+{
+  "id": "proof-025",
+  "case": "code over 4 KB",
+  "synthetic": true,
+  "expected": {
+    "signature": "unverified"
+  },
+  "fetches": 0
+}

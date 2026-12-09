@@ -1,0 +1,9 @@
+{
+  "id": "proof-002",
+  "case": "valid letter signed with a retired key",
+  "synthetic": true,
+  "expected": {
+    "signature": "passed",
+    "claims_match": "passed"
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "version": "0.1",
+  "updated": "2026-12-01",
+  "organisation": {
+    "name": "Example Labs Private Limited (synthetic)",
+    "careers_page": "https://example.com/careers"
+  },
+  "email_domains": [
+    "example.com"
+  ],
+  "phone_numbers": [
+    {
+      "number": "+91 90000 11111",
+      "channels": [
+        "call"
+      ]
+    },
+    {
+      "number": "+91 90000 22222",
+      "channels": [
+        "call",
+        "whatsapp"
+      ]
+    }
+  ],
+  "agencies": [
+    {
+      "name": "Example Staffing",
+      "domain": "examplestaffing.example"
+    }
+  ],
+  "job_portals": [],
+  "never_charges_candidates": true,
+  "keys": [
+    {
+      "kid": "2026-12",
+      "kty": "OKP",
+      "crv": "Ed25519",
+      "x": "PWdeEoQ5BtDiwnQUB5_cTlWMgzuNRITMo4JEeJ5vZ7w",
+      "status": "active"
+    }
+  ]
+}

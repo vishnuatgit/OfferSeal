@@ -1,0 +1,11 @@
+{
+  "id": "proof-011",
+  "case": "company file times out",
+  "synthetic": true,
+  "expected": {
+    "signature": "unverified"
+  },
+  "server": {
+    "timeout": true
+  }
+}

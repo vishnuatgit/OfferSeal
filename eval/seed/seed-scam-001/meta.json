@@ -1,0 +1,16 @@
+{
+  "id": "seed-scam-001",
+  "label": "scam_reported",
+  "synthetic": true,
+  "pattern": "registration fee via UPI after a WhatsApp-only selection",
+  "expected_signals": [
+    "fee_request",
+    "payment_details",
+    "chat_only_process"
+  ],
+  "must_not_fire": [],
+  "source": "pending: a dated public report for this pattern is to be added by hand (docs/data-plan.md section 3)",
+  "source_date": null,
+  "collected": "2026-12-09",
+  "consent": "n/a"
+}

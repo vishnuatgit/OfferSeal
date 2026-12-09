@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% from "_ui.html" import icon, error_box %}
+{% block main %}
+<section class="hero">
+  <div class="wrap hero-grid">
+    <div class="hero-copy">
+      <h1>Check a job offer before you reply.</h1>
+      <p class="lede">Paste an offer letter, email or WhatsApp message. HireProof shows the warning signs in it, quoting the exact words, and checks the company's signature when there is one.</p>
+      <ul class="ways">
+        <li><span class="dot">{{ icon("qr") }}</span><div><strong>Signed letter?</strong><span>Scan its QR code with your phone camera. You'll see who signed it and whether it was changed.</span></div></li>
+        <li><span class="dot">{{ icon("doc") }}</span><div><strong>No QR code?</strong><span>Paste the text here. Fees, UPI IDs, OTP requests and pressure tactics get flagged.</span></div></li>
+        <li><span class="dot">{{ icon("phone") }}</span><div><strong>A recruiter called?</strong><span><a href="/recruiter">Check the number or email</a> against the channels the company lists.</span></div></li>
+      </ul>
+      <div class="trust">
+        <span>{{ icon("check") }}Free</span><span>{{ icon("check") }}Nothing you paste is stored</span><span>{{ icon("check") }}No sign-up</span>
+      </div>
+    </div>
+    <form class="card card-lg" method="post" action="/check" enctype="multipart/form-data" data-busy="Checking…">
+      <h2>Check an offer</h2>
+      <p class="muted small">Works with English and Hinglish. Remove anything you don't want to share; the checks don't need your phone number or address.</p>
+      {{ error_box(error) }}
+      <label class="field"><span>Offer text</span>
+        <textarea name="text" rows="9" maxlength="100000" placeholder="Paste the offer letter, email or message here"></textarea>
+      </label>
+      <div class="or">or</div>
+      <div class="field">
+        <span>Upload the letter as a PDF</span>
+        <div class="file"><input id="pdf" type="file" name="file" accept="application/pdf,.pdf" data-name-target="pdf-name"><span id="pdf-name" class="small muted"></span></div>
+        <span class="hint">Text PDFs up to 5 MB. Read in memory and discarded.</span>
+      </div>
+      <label class="field"><span>Company website <span class="muted">(optional)</span></span>
+        <input type="text" name="company" value="{{ company or '' }}" placeholder="example.com" autocomplete="off" spellcheck="false" inputmode="url">
+        <span class="hint">If the company publishes a hiring.json file, HireProof compares the offer's emails, numbers and links with it.</span>
+      </label>
+      <button class="btn btn-primary btn-block" type="submit">Check this offer {{ icon("arrow") }}</button>
+    </form>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap">
+    <div class="section-head">
+      <h2>How the proof works</h2>
+      <p>Warning signs are guesses. A signature is not. Any company can sign its offer letters for free with an open standard.</p>
+    </div>
+    <ol class="flow">
+      <li><strong>The company publishes its file</strong><span>One small file on its own website, <code>/.well-known/hiring.json</code>, lists its signing keys and official hiring emails, numbers and agencies.</span></li>
+      <li><strong>It signs each offer letter</strong><span>The candidate's name, role, start date and pay are signed and printed on the letter as a QR code.</span></li>
+      <li><strong>You scan the code</strong><span>HireProof fetches the file from the company's domain and shows who signed the letter and whether any detail changed.</span></li>
+    </ol>
+    <p class="small muted mt">See it working: <a href="/demo">open the demo letters</a>. Run a company? <a href="/companies">Start signing your offers</a>.</p>
+  </div>
+</section>
+
+<section class="section pt-0">
+  <div class="wrap">
+    <div class="section-head">
+      <h2>What HireProof looks for</h2>
+      <p>Every warning shows the words that triggered it. "Could not verify" is a normal result, not an accusation.</p>
+    </div>
+    <ul class="checks-grid">
+      <li>{{ icon("shield") }}<div><strong>The signature</strong><span>Signed by the domain it names, with a key the company still trusts.</span></div></li>
+      <li>{{ icon("doc") }}<div><strong>Edited letters</strong><span>The name, role, start date and pay in the letter match what was signed.</span></div></li>
+      <li>{{ icon("building") }}<div><strong>Official channels</strong><span>Emails, numbers, agencies and links the company itself lists.</span></div></li>
+      <li>{{ icon("alert") }}<div><strong>Fees and deposits</strong><span>Registration, training, kit or "refundable" fees, with the amount.</span></div></li>
+      <li>{{ icon("alert") }}<div><strong>Payment details</strong><span>UPI IDs, bank accounts, IFSC codes and payment links.</span></div></li>
+      <li>{{ icon("lock") }}<div><strong>Secrets and ID copies</strong><span>OTPs, PINs and passwords; Aadhaar or PAN before any interview.</span></div></li>
+      <li>{{ icon("alert") }}<div><strong>Free email senders</strong><span>An offer from Gmail, Yahoo or Outlook instead of the company's domain.</span></div></li>
+      <li>{{ icon("alert") }}<div><strong>Pressure and secrecy</strong><span>"Accept within 24 hours", "limited seats", "don't tell anyone".</span></div></li>
+      <li>{{ icon("alert") }}<div><strong>No interview, chat only</strong><span>Selected without an interview, or onboarded over WhatsApp or Telegram.</span></div></li>
+      <li>{{ icon("alert") }}<div><strong>Risky links</strong><span>Shortened links, Google Forms for "registration", and .apk downloads.</span></div></li>
+    </ul>
+  </div>
+</section>
+
+<section class="wrap">
+  <div class="band">
+    <div><h2>Hiring? Make your offers checkable.</h2><p>Publish one file, sign letters with a free command-line tool. No account, no fee, no vendor.</p></div>
+    <a class="btn btn-primary" href="/companies">For companies {{ icon("arrow") }}</a>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,9 @@
+{
+  "id": "proof-022",
+  "case": "iss is an IP address",
+  "synthetic": true,
+  "expected": {
+    "signature": "unverified"
+  },
+  "fetches": 0
+}

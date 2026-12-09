@@ -1,0 +1,9 @@
+{
+  "id": "proof-026",
+  "case": "WhatsApp number the company does not list",
+  "synthetic": true,
+  "expected": {
+    "signature": "passed",
+    "official_channels": "warning"
+  }
+}

@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% from "_ui.html" import icon %}
+{% block title %}Demo · HireProof{% endblock %}
+{% block main %}
+<div class="wrap">
+  <div class="page-head">
+    <h1>Try it with two demo letters</h1>
+    <p>Both letters come from <strong>HireProof Demo Labs</strong>, a made-up company whose hiring file is served at <a href="/.well-known/hiring.json"><code>{{ domain }}/.well-known/hiring.json</code></a>. Both carry the same genuine QR code. One letter was edited after it was signed.</p>
+  </div>
+  <div class="letters">
+    <a class="card tile" href="/demo/letter/valid">
+      <div class="ic ic-ok">{{ icon("shield") }}</div>
+      <h3>The genuine letter</h3>
+      <p>Signed by the company. The stipend printed on it, INR 25,000, is what was signed.</p>
+      <span class="go">Open the letter →</span>
+    </a>
+    <a class="card tile" href="/demo/letter/edited">
+      <div class="ic ic-serious">{{ icon("doc") }}</div>
+      <h3>The edited letter</h3>
+      <p>Same QR code, but someone changed the stipend to INR 52,000. The signature still verifies; the text no longer matches it.</p>
+      <span class="go">Open the letter →</span>
+    </a>
+  </div>
+  <div class="card mt">
+    <h3>Three ways to test</h3>
+    <ol class="next mt-sm">
+      <li>Open a letter on your computer and scan its QR code with your phone's camera.</li>
+      <li>Press <strong>Check this letter</strong> under a letter to check its full text, signature included.</li>
+      <li>On <a href="/recruiter">Check a recruiter</a>, try <code>{{ domain }}</code> with <code>+91 90000 00000</code> (listed) and then any other number.</li>
+    </ol>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,20 @@
+{
+  "id": "seed-genuine-005",
+  "label": "genuine",
+  "synthetic": true,
+  "pattern": "onboarding email asking for documents after joining",
+  "expected_signals": [],
+  "must_not_fire": [
+    "fee_request",
+    "payment_details",
+    "sensitive_request",
+    "free_mail_sender",
+    "pressure_language",
+    "chat_only_process",
+    "risky_links"
+  ],
+  "source": null,
+  "source_date": null,
+  "collected": "2026-12-09",
+  "consent": "n/a"
+}

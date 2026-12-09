@@ -1,0 +1,16 @@
+{
+  "id": "seed-scam-010",
+  "label": "scam_reported",
+  "synthetic": true,
+  "pattern": "work-from-home task scam: like videos and earn",
+  "expected_signals": [
+    "chat_only_process",
+    "fee_request",
+    "payment_details"
+  ],
+  "must_not_fire": [],
+  "source": "pending: a dated public report for this pattern is to be added by hand (docs/data-plan.md section 3)",
+  "source_date": null,
+  "collected": "2026-12-09",
+  "consent": "n/a"
+}

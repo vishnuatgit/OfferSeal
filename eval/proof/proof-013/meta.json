@@ -1,0 +1,11 @@
+{
+  "id": "proof-013",
+  "case": "company file is not valid JSON",
+  "synthetic": true,
+  "expected": {
+    "signature": "unverified"
+  },
+  "server": {
+    "body": "<html>not json</html>"
+  }
+}

@@ -1,0 +1,109 @@
+"""The result model: a document in, a report with a proof line and a warning line out."""
+
+from __future__ import annotations
+
+from enum import StrEnum
+
+from pydantic import BaseModel, Field
+
+
+class Status(StrEnum):
+    WARNING = "warning"
+    PASSED = "passed"
+    NOT_APPLICABLE = "not_applicable"
+    UNVERIFIED = "unverified"
+
+
+class Severity(StrEnum):
+    SERIOUS = "serious"
+    CAUTION = "caution"
+
+
+class Contact(BaseModel):
+    """A channel the user says contacted them: an email, a phone number, an agency or a link."""
+
+    kind: str = Field(pattern="^(email|phone|agency|link)$")
+    value: str = Field(max_length=200)
+    channel: str | None = Field(default=None, pattern="^(call|whatsapp|sms|email|telegram)$")
+
+
+class Document(BaseModel):
+    """What the checks read. Held in memory only, never stored or logged."""
+
+    text: str = ""
+    code: str | None = None
+    company_domain: str | None = None
+    contacts: list[Contact] = Field(default_factory=list)
+    source: str = "paste"
+
+
+class Evidence(BaseModel):
+    quote: str
+    match: str | None = None
+    start: int | None = None
+    end: int | None = None
+    note: str | None = None
+
+
+class CheckResult(BaseModel):
+    id: str
+    title: str
+    status: Status
+    severity: Severity | None = None
+    why: str = ""
+    reason: str | None = None
+    evidence: list[Evidence] = Field(default_factory=list)
+    notes: list[str] = Field(default_factory=list)
+
+
+class SignedDetails(BaseModel):
+    iss: str
+    kid: str
+    key_status: str | None = None
+    jti: str | None = None
+    iat: int | None = None
+    doc: str | None = None
+    name: str | None = None
+    role: str | None = None
+    start: str | None = None
+    pay: str | None = None
+    organisation: str | None = None
+
+
+class Line(BaseModel):
+    kind: str
+    text: str
+
+
+class Report(BaseModel):
+    proof: Line
+    warnings: Line
+    signed: SignedDetails | None = None
+    checks: list[CheckResult]
+    next_steps: list[str] = Field(default_factory=list)
+    disclaimer: str = (
+        "HireProof reports signs it found in this document, with quotes. It is not a verdict about any "
+        "company. A valid signature proves who signed the letter, not that the employer is honest."
+    )
+
+    def by_id(self, check_id: str) -> CheckResult | None:
+        return next((c for c in self.checks if c.id == check_id), None)
+
+
+def proof_line(signature: CheckResult | None, iss: str | None) -> Line:
+    if signature is None or signature.status == Status.NOT_APPLICABLE:
+        return Line(kind="not_signed", text="Not signed")
+    if signature.status == Status.PASSED:
+        return Line(kind="signed", text=f"Signed by {iss}")
+    if signature.status == Status.WARNING:
+        return Line(kind="mismatch", text="Signature does not match")
+    return Line(kind="unverified", text="Could not verify")
+
+
+def warning_line(checks: list[CheckResult]) -> Line:
+    warnings = [c for c in checks if c.status == Status.WARNING]
+    if any(c.severity == Severity.SERIOUS for c in warnings):
+        return Line(kind="serious", text="Serious warning signs")
+    if warnings:
+        return Line(kind="caution", text="Some warning signs")
+    return Line(kind="none", text="No warning signs found. This does not prove the offer is real.")

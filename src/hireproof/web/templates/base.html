@@ -1,0 +1,42 @@
+{%- from "_ui.html" import icon -%}
+<!doctype html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}HireProof: check a job offer before you reply{% endblock %}</title>
+<meta name="description" content="Check whether a job or internship offer is real. Scan the signed QR code on an offer letter, or paste an offer to see its warning signs with the exact text that triggered them.">
+<meta name="theme-color" content="#1d3fbf">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/app.css?v={{ version }}">
+<script src="/static/app.js?v={{ version }}" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="/" aria-label="HireProof home">{{ icon("shield", "brand-mark") }}HireProof</a>
+    <nav class="nav" aria-label="Main">
+      {%- for key, href, label in [("check", "/", "Check an offer"), ("verify", "/v", "Verify a letter"), ("recruiter", "/recruiter", "Check a recruiter"), ("companies", "/companies", "For companies"), ("about", "/about", "About")] %}
+      <a href="{{ href }}"{% if nav == key %} aria-current="page"{% endif %}>{{ label }}</a>
+      {%- endfor %}
+    </nav>
+  </div>
+</header>
+<main id="main">
+{% block main %}{% endblock %}
+</main>
+<footer class="site-footer">
+  <div class="wrap">
+    <div>
+      <strong>HireProof</strong> · prototype {{ version }} · reports signs, never verdicts.<br>
+      Lost money to a job scam? Report it at <a href="https://cybercrime.gov.in" rel="noopener">cybercrime.gov.in</a> or call 1930.
+    </div>
+    <nav aria-label="Footer">
+      <a href="/demo">Demo</a><a href="/about#privacy">Privacy</a><a href="/companies">hiring.json</a><a href="/about">About</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>

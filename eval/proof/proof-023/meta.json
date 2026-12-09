@@ -1,0 +1,9 @@
+{
+  "id": "proof-023",
+  "case": "iss is localhost",
+  "synthetic": true,
+  "expected": {
+    "signature": "unverified"
+  },
+  "fetches": 0
+}

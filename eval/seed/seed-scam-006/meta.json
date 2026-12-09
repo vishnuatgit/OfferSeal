@@ -1,0 +1,14 @@
+{
+  "id": "seed-scam-006",
+  "label": "scam_reported",
+  "synthetic": true,
+  "pattern": "accept within 24 hours, limited seats, do not tell anyone",
+  "expected_signals": [
+    "pressure_language"
+  ],
+  "must_not_fire": [],
+  "source": "pending: a dated public report for this pattern is to be added by hand (docs/data-plan.md section 3)",
+  "source_date": null,
+  "collected": "2026-12-09",
+  "consent": "n/a"
+}

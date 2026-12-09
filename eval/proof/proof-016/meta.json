@@ -1,0 +1,9 @@
+{
+  "id": "proof-016",
+  "case": "alg none",
+  "synthetic": true,
+  "expected": {
+    "signature": "warning"
+  },
+  "fetches": 0
+}
