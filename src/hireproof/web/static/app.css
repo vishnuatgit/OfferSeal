@@ -525,3 +525,45 @@ details[open] > :not(summary) { animation: expand-in .28s var(--ease-out); }
 .page-head + .try, .narrow > .try { margin-top: 1.25rem; }
 .report-side .actions > .btn-primary { flex-basis: 100%; }
 .report-side .actions > .btn-ghost { flex: 1 1 auto; }
+
+/* Phones: a bottom tab bar within thumb reach (Fitts); the top bar keeps the logo and the theme switch. */
+.tabbar { display: none; }
+@media (max-width: 720px) {
+  .site-header .nav { display: none; }
+  .site-header .wrap { flex-wrap: nowrap; height: 60px; padding-top: 0; padding-bottom: 0; }
+  .tabbar { display: grid; grid-template-columns: repeat(4, 1fr); gap: .25rem; position: fixed; left: 0; right: 0; bottom: 0; z-index: 6;
+    padding: .35rem .5rem calc(.35rem + env(safe-area-inset-bottom)); background: color-mix(in srgb, var(--bg) 88%, transparent);
+    -webkit-backdrop-filter: saturate(180%) blur(16px); backdrop-filter: saturate(180%) blur(16px); border-top: 1px solid var(--line);
+    transition: transform .25s var(--ease-out); }
+  .tabbar a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .2rem; min-height: 54px; border-radius: 14px;
+    color: var(--muted); text-decoration: none; font-size: .72rem; font-weight: 600; transition: transform .12s var(--ease-out); }
+  .tabbar a svg { width: 22px; height: 22px; }
+  .tabbar a[aria-current="page"] { color: var(--link); background: var(--brand-soft); }
+  .tabbar a:active { transform: scale(.94); }
+  body { padding-bottom: calc(74px + env(safe-area-inset-bottom)); }
+  /* While typing, the bar steps aside so the keyboard and the text box have the room. */
+  body:has(:is(textarea, select, input[type="text"]):focus) .tabbar { transform: translateY(110%); }
+}
+@media print { .tabbar { display: none !important; } }
+
+/* Results: "What to do next" sits right under the summary on narrow screens, and in the side column on wide ones. */
+.only-narrow { margin-top: 1.25rem; }
+.only-wide { display: none; }
+@media (min-width: 940px) { .only-narrow { display: none; } .only-wide { display: block; } }
+
+/* Paste button and a text box that grows with what is pasted. */
+.textwrap { position: relative; display: block; border-radius: 10px; }
+.paste-btn { position: absolute; right: 1.25rem; bottom: .75rem; }
+.paste-btn svg { width: 16px; height: 16px; }
+textarea[data-grow] { max-height: 60vh; }
+.kbd-hint { display: none; }
+@media (pointer: fine) { .js .kbd-hint { display: inline; } }
+
+/* A marked phrase links to its explanation, which pulses when it arrives. */
+.hl-link { color: inherit; text-decoration: none; }
+.hl-link:hover mark, .hl-link:focus-visible mark { box-shadow: inset 0 -3px 0 currentColor; }
+.finding { position: relative; scroll-margin-top: 84px; }
+.finding:target::after { content: ""; position: absolute; inset: -4px; border-radius: inherit; border: 2px solid var(--brand); pointer-events: none;
+  animation: pulse 1s var(--ease-out) forwards; }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+@media (prefers-reduced-motion: reduce) { .finding:target::after { animation: none; opacity: 0; } }

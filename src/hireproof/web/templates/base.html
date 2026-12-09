@@ -3,7 +3,7 @@
 <html lang="en-IN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>{% block title %}HireProof: check a job offer before you reply{% endblock %}</title>
 <meta name="description" content="Check whether a job or internship offer is real. Scan the signed QR code on an offer letter, or paste an offer to see its warning signs with the exact text that triggered them.">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -20,6 +20,8 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="referrer" content="no-referrer">
 <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="/static/manifest.json">
+<link rel="apple-touch-icon" href="/static/icon-180.png">
 <script src="/static/theme.js?v={{ asset_v }}"></script>
 <link rel="stylesheet" href="/static/app.css?v={{ asset_v }}">
 <script src="/static/app.js?v={{ asset_v }}" defer></script>
@@ -40,6 +42,11 @@
 <main id="main">
 {% block main %}{% endblock %}
 </main>
+<nav class="tabbar" aria-label="Main">
+  {%- for key, href, label, ic in [("check", "/", "Check offer", "doc"), ("verify", "/v", "Verify", "qr"), ("recruiter", "/recruiter", "Recruiter", "phone"), ("companies", "/companies", "Companies", "building")] %}
+  <a href="{{ href }}"{% if nav == key %} aria-current="page"{% endif %}>{{ icon(ic) }}<span>{{ label }}</span></a>
+  {%- endfor %}
+</nav>
 <footer class="site-footer">
   <div class="wrap">
     <div>

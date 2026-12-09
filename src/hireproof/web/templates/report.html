@@ -44,6 +44,9 @@
     </div>
   </section>
 
+  {% set next_card %}<section class="card"><h2 class="h-xs">What to do next</h2><ol class="next">{% for step in report.next_steps %}<li>{{ step }}</li>{% endfor %}</ol></section>{% endset %}
+  <div class="only-narrow">{{ next_card }}</div>
+
   <div class="report-grid">
     <div class="stack stage">
       {% if report.signed %}
@@ -79,7 +82,7 @@
       {% endif %}
 
       {% for c in warnings %}
-      <section class="card finding sev-{{ c.severity }}">
+      <section class="card finding sev-{{ c.severity }}" id="f-{{ c.id }}">
         <div class="finding-head">
           <span class="chip chip-{{ c.severity }}">{{ c.severity | capitalize }}</span>
           <h3>{{ c.title }}</h3>
@@ -96,8 +99,8 @@
           <h2 class="h-sm">Your text, with what was found</h2>
           <span class="legend"><mark class="sev-serious">serious</mark><mark class="sev-caution">caution</mark></span>
         </div>
-        <div class="hl">{% for part, sev in segments %}{% if sev %}<mark class="sev-{{ sev }}">{{ part }}</mark>{% else %}{{ part }}{% endif %}{% endfor %}</div>
-        <p class="small muted">Shown only to you, and not kept.</p>
+        <div class="hl">{% for part, sev, cid in segments %}{% if sev %}<a class="hl-link" href="#f-{{ cid }}"><mark class="sev-{{ sev }}">{{ part }}</mark></a>{% else %}{{ part }}{% endif %}{% endfor %}</div>
+        <p class="small muted">Tap a marked phrase to see why it was flagged. Shown only to you, and not kept.</p>
       </section>
       {% endif %}
 
@@ -125,10 +128,7 @@
     </div>
 
     <aside class="report-side stack">
-      <section class="card">
-        <h2 class="h-xs">What to do next</h2>
-        <ol class="next">{% for step in report.next_steps %}<li>{{ step }}</li>{% endfor %}</ol>
-      </section>
+      <div class="only-wide">{{ next_card }}</div>
       <div class="actions no-print">
         <a class="btn btn-primary" href="/">Check another offer</a>
         {% if mode != "verify" %}<a class="btn btn-ghost" href="/v">Verify a letter</a>{% endif %}
