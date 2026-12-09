@@ -24,13 +24,16 @@ src/hireproof/
     proof.py       signature, claims_match, official_channels
     signs.py       fee_request, payment_details, sensitive_request, free_mail_sender,
                    pressure_language, chat_only_process, risky_links
-  data/            reviewed lists: free-mail domains, link shorteners, payment hosts
+  data/            reviewed lists (free-mail domains, link shorteners, payment hosts) and
+                   samples.json, the synthetic example offers shown at /examples
   web/
     app.py         FastAPI: pages, JSON API, the demo issuer
     security.py    security headers, body-size cap, rate limit, proxy-aware client address
     demo.py        "HireProof Demo Labs (fictional)": its key, hiring.json and two letters
     templates/     Jinja pages; no inline script or style (strict CSP)
-    static/        app.css, app.js (progressive enhancement only), favicon
+    static/        app.css (60/30/10 colour: paper, ink navy, indigo accent; light and dark),
+                   theme.js (applies a saved theme before paint), app.js (progressive enhancement
+                   only), favicon, og.png (link-preview image)
 eval/
   seed/            20 synthetic samples (10 scam patterns, 10 genuine), each with meta.json
   proof/           28 signed-letter fixtures and the test-only keys that made them

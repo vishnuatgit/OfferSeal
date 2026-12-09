@@ -1,0 +1,97 @@
+{
+  "note": "Synthetic examples, written to match publicly reported patterns. Every name, company, number and link is made up. Copied from eval/seed.",
+  "samples": [
+    {
+      "id": "fee-upi",
+      "kind": "scam",
+      "title": "Registration fee over UPI",
+      "blurb": "Selected from a résumé, asked to pay a fee to a UPI ID, onboarding only on WhatsApp.",
+      "expected": [
+        "fee_request",
+        "payment_details",
+        "chat_only_process"
+      ],
+      "text": "Dear Candidate,\nCongratulations! You have been selected for the post of Data Entry Executive (Work From Home) based on your resume.\nTo confirm your joining, pay the registration fee of Rs. 1,850 to UPI ID careersdesk.hr@ybl.\nAfter payment, send the screenshot on WhatsApp. Your training and onboarding will happen only on WhatsApp.\nRegards, HR Team"
+    },
+    {
+      "id": "laptop-deposit",
+      "kind": "scam",
+      "title": "Refundable laptop deposit",
+      "blurb": "A paid internship that needs a 'refundable' deposit within 24 hours.",
+      "expected": [
+        "fee_request",
+        "pressure_language"
+      ],
+      "text": "Offer of Internship - Software Developer Intern\nWe are happy to offer you a paid internship with a stipend of 18,000 per month.\nBefore joining, a refundable security deposit of INR 4,999 for the company laptop must be transferred.\nThe deposit is fully refundable after 3 months. Please complete the payment within 24 hours, otherwise the offer will be cancelled."
+    },
+    {
+      "id": "otp-hinglish",
+      "kind": "scam",
+      "title": "OTP request, in Hinglish",
+      "blurb": "A delivery job that asks for the OTP sent to your phone.",
+      "expected": [
+        "sensitive_request"
+      ],
+      "text": "Hello, aapka selection ho gaya hai Amazon delivery partner job ke liye (synthetic).\nVerification ke liye aapke number par ek OTP aayega. Jo OTP aaya hai wo hume WhatsApp par bhej do.\nOTP bhejne ke baad aapka joining letter mil jayega."
+    },
+    {
+      "id": "apk-task-app",
+      "kind": "scam",
+      "title": "Task app with an APK link",
+      "blurb": "Earn daily from home: install an app from a shortened link.",
+      "expected": [
+        "risky_links",
+        "chat_only_process"
+      ],
+      "text": "Earn Rs 3,000 daily from home! No interview needed.\nDownload our task app from http://bit.ly/earn-app-26 or install taskpay-v2.apk directly.\nAfter installing, message our Telegram support to activate your account."
+    },
+    {
+      "id": "telegram-tasks",
+      "kind": "scam",
+      "title": "Like videos and earn",
+      "blurb": "A Telegram task job that asks for a deposit to unlock 'VIP' tasks.",
+      "expected": [
+        "chat_only_process",
+        "fee_request",
+        "payment_details"
+      ],
+      "text": "Part-time job: like YouTube videos and earn Rs 50 per like. Selection without any interview.\nJoin our Telegram channel to get daily tasks. To unlock VIP tasks, deposit Rs 1,000 to pay.taskdesk@okaxis.\nHigher deposit gives higher commission."
+    },
+    {
+      "id": "pressure",
+      "kind": "scam",
+      "title": "24 hours, limited seats, don't tell anyone",
+      "blurb": "Pressure and secrecy, with no other warning sign.",
+      "expected": [
+        "pressure_language"
+      ],
+      "text": "Dear Selected Candidate,\nOnly 3 seats left for the Graduate Trainee batch. Limited seats are available.\nYou must confirm within 24 hours or your seat will be given to the next candidate.\nDo not share this offer with your friends or college placement cell until you join. This is your final reminder."
+    },
+    {
+      "id": "genuine-internship",
+      "kind": "genuine",
+      "title": "Genuine internship offer",
+      "blurb": "A stipend internship after an interview, with 'no fee at any stage'.",
+      "expected": [],
+      "text": "Internship Offer - Research Intern\nDear Sana,\nAfter your interview with our research team, we are glad to offer you a three-month internship with a stipend of Rs. 15,000 per month.\nNo fee is charged at any stage of our hiring or internship. We will never ask you for money, an OTP or your bank password.\nPlease reply to internships@quanta.example to accept."
+    },
+    {
+      "id": "genuine-onboarding",
+      "kind": "genuine",
+      "title": "Genuine onboarding email",
+      "blurb": "Asks for Aadhaar and PAN on the joining day, which is normal.",
+      "expected": [],
+      "text": "Subject: Welcome aboard - joining formalities\nHi Rohan,\nWelcome to Brightpath (synthetic)! On your joining day, please bring the following for background verification and payroll:\n- Aadhaar card and PAN card (originals and one copy)\n- Your bank account number and IFSC for salary credit\n- Degree certificates\nPlease upload scanned copies of your Aadhaar and PAN on the HR portal during onboarding. Write to people@brightpath.example if anything is unclear."
+    },
+    {
+      "id": "genuine-gmail-startup",
+      "kind": "genuine",
+      "title": "Genuine startup on Gmail",
+      "blurb": "A real three-person startup with no company email yet. Shows a caution, honestly.",
+      "expected": [
+        "free_mail_sender"
+      ],
+      "text": "Hi Priya,\nIt was great speaking with you in yesterday's interview. We're a small three-person startup and don't have company email yet, so I'm writing from my own account.\nWe'd like to offer you a paid summer internship as a Product Design Intern at a stipend of INR 12,000 per month, starting 1 May 2027.\nReply to founders.tinkerlab@gmail.com to accept, and we'll send a formal letter with our registration details.\nNo fees of any kind are involved."
+    }
+  ]
+}

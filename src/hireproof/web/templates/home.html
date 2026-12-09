@@ -14,6 +14,13 @@
       <div class="trust">
         <span>{{ icon("check") }}Free</span><span>{{ icon("check") }}Nothing you paste is stored</span><span>{{ icon("check") }}No sign-up</span>
       </div>
+      <div class="try" aria-label="Try an example">
+        <span class="small muted">Try an example:</span>
+        {%- for s in samples if s.id in ("fee-upi", "otp-hinglish", "genuine-internship") %}
+        <form method="post" action="/check"><input type="hidden" name="sample" value="{{ s.id }}"><button class="pill" type="submit"><span class="{{ 'dot-g' if s.kind == 'genuine' else 'dot-s' }}"></span>{{ s.title }}</button></form>
+        {%- endfor %}
+        <a class="pill" href="/examples">All examples →</a>
+      </div>
     </div>
     <form class="card card-lg" method="post" action="/check" enctype="multipart/form-data" data-busy="Checking…">
       <h2>Check an offer</h2>
@@ -37,7 +44,7 @@
   </div>
 </section>
 
-<section class="section">
+<section class="section section-dark">
   <div class="wrap">
     <div class="section-head">
       <h2>How the proof works</h2>
