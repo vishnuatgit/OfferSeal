@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import os
 from collections import Counter
@@ -59,6 +60,14 @@ class CheckIn(BaseModel):
 class VerifyIn(BaseModel):
     code: str = Field(max_length=8192)
     letter_text: str = Field(default="", max_length=MAX_TEXT)
+
+
+def _asset_version() -> str:
+    """A fingerprint of the static files, so browsers fetch them again whenever they change."""
+    digest = hashlib.sha256()
+    for name in ("app.css", "app.js", "theme.js"):
+        digest.update((HERE / "static" / name).read_bytes())
+    return digest.hexdigest()[:10]
 
 
 def _skip_summary(checks) -> str:
@@ -128,7 +137,11 @@ def create_app(files=None, demo: Demo | None = None) -> FastAPI:
     templates.env.filters["nice_date"] = _nice_date
     templates.env.filters["skip_summary"] = _skip_summary
     templates.env.globals.update(
-        version=__version__, titles=CHECK_TITLES, demo_domain=demo.domain, samples=all_samples()
+        version=__version__,
+        asset_v=_asset_version(),
+        titles=CHECK_TITLES,
+        demo_domain=demo.domain,
+        samples=all_samples(),
     )
 
     def page(request: Request, name: str, status: int = 200, **ctx) -> HTMLResponse:
@@ -174,9 +187,15 @@ def create_app(files=None, demo: Demo | None = None) -> FastAPI:
         text: str = Form(""),
         company: str = Form(""),
         sample: str = Form(""),
+        mode: str = Form(""),
         file: UploadFile | None = File(None),
     ):
         error = None
+        # The form's switch shows either the text box or the upload area; use only the one that was showing.
+        if mode == "text":
+            file = None
+        elif mode == "pdf":
+            text = ""
         example = find_sample(sample) if sample and not text.strip() else None
         if example:
             text = example["text"]
@@ -197,7 +216,7 @@ def create_app(files=None, demo: Demo | None = None) -> FastAPI:
         if not error and len(text) > MAX_TEXT:
             error = "That is too long. Paste the offer itself (up to 100,000 characters)."
         if error:
-            return page(request, "home.html", 400, nav="check", error=error, company=company[:253])
+            return page(request, "home.html", 400, nav="check", error=error, company=company[:253], mode=mode)
         report = engine.run(Document(text=text, company_domain=company or None), files)
         return page(
             request,

@@ -199,3 +199,19 @@ def test_link_preview_and_theme_assets(client):
     assert 'src="/static/theme.js' in html and "data-theme-toggle" in html
     png = client.get("/static/og.png")
     assert png.status_code == 200 and png.content.startswith(b"\x89PNG")
+
+
+def test_static_files_are_fingerprinted(client):
+    from hireproof.web.app import _asset_version
+
+    html = client.get("/").text
+    assert f"/static/app.css?v={_asset_version()}" in html
+    assert "?v=0.1" not in html
+
+
+def test_switch_uses_only_the_visible_input(client):
+    text = "Pay the registration fee of Rs. 1,850 to UPI ID careersdesk.hr@ybl to confirm."
+    junk = {"file": ("x.pdf", b"not a pdf", "application/pdf")}
+    assert client.post("/check", data={"mode": "text", "text": text}, files=junk).status_code == 200
+    r = client.post("/check", data={"mode": "pdf", "text": text}, files=junk)
+    assert r.status_code == 400 and 'id="mode-pdf" value="pdf" checked' in r.text

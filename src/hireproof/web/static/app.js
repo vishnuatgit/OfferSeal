@@ -24,6 +24,26 @@
     });
   }
 
+  // Upload area: show the chosen file, and accept a PDF dropped onto it.
+  for (const drop of document.querySelectorAll("[data-drop]")) {
+    const input = document.getElementById(drop.htmlFor);
+    if (!input) continue;
+    const show = () => drop.classList.toggle("has-file", Boolean(input.files && input.files.length));
+    input.addEventListener("change", show);
+    for (const type of ["dragenter", "dragover"]) {
+      drop.addEventListener(type, (event) => { event.preventDefault(); drop.classList.add("is-over"); });
+    }
+    for (const type of ["dragleave", "drop"]) drop.addEventListener(type, () => drop.classList.remove("is-over"));
+    drop.addEventListener("drop", (event) => {
+      event.preventDefault();
+      if (event.dataTransfer && event.dataTransfer.files.length) {
+        input.files = event.dataTransfer.files;
+        input.dispatchEvent(new Event("change"));
+      }
+    });
+    show();
+  }
+
   // A busy label while the server works; restored if the user comes back with the Back button.
   for (const form of document.querySelectorAll("form[data-busy]")) {
     form.addEventListener("submit", () => {
