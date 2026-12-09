@@ -1,31 +1,416 @@
-"""Text out of uploads, in memory only. Phase one: text PDFs (pypdf). OCR and email files come later."""
+"""Text and signed codes out of uploads, in memory only: PDFs (text or scanned), images, email files.
+
+Nothing here writes to disk or logs content. Every reader has a limit: upload size (in the web app),
+pages, pixels, images per file, and OCR time, so one file cannot stall or exhaust the server.
+"""
 
 from __future__ import annotations
 
 import io
+import re
+import time
+import warnings
+from dataclasses import dataclass, field
+from datetime import datetime
+from email import policy
+from email.message import EmailMessage
+from email.parser import BytesParser
+from email.utils import parseaddr
+from html.parser import HTMLParser
 
 from pypdf import PdfReader
 from pypdf.errors import PdfReadError
 
-MAX_PAGES = 20
+from hireproof.proof.jws import find_code
+from hireproof.report import Contact, Document, EmailInfo, PdfInfo
+
+MAX_PAGES = 30
 MAX_CHARS = 100_000
+MAX_PIXELS = 40_000_000  # a 40-megapixel photo; anything larger is refused before it is decoded
+OCR_SIDE = 3000  # longer images are scaled down before OCR: enough for text, kinder to memory
+MAX_IMAGES = 6  # page images or attachments read from one file
+OCR_SECONDS = 15  # per image
+BUDGET_SECONDS = 40  # for one whole file
+MAX_PARTS = 20  # email parts looked at
+
+IMAGE_MAGIC = (b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff", b"GIF87a", b"GIF89a", b"BM", b"II*\x00", b"MM\x00*")
+_HEADER_LINE = re.compile(r"^([A-Za-z][A-Za-z0-9-]{1,40}):", re.MULTILINE)
+_TRACE_HEADERS = ("received", "return-path", "authentication-results", "dkim-signature", "message-id", "arc-seal")
 
 
 class ExtractError(ValueError):
     pass
 
 
-def pdf_text(data: bytes) -> str:
+class NothingFound(ExtractError):
+    """The file was read, but it held no text and no signed code."""
+
+
+class OcrUnavailable(RuntimeError):
+    pass
+
+
+@dataclass
+class Extracted:
+    text: str = ""
+    kind: str = "paste"  # pdf, scan, image, email
+    codes: list[str] = field(default_factory=list)
+    ocr: bool = False
+    pdf: PdfInfo | None = None
+    email: EmailInfo | None = None
+    notes: list[str] = field(default_factory=list)
+
+    @property
+    def code(self) -> str | None:
+        return self.codes[0] if self.codes else None
+
+
+class _Deadline:
+    def __init__(self, seconds: float):
+        self.end = time.monotonic() + seconds
+
+    def left(self) -> float:
+        return self.end - time.monotonic()
+
+
+# ---- what kind of file is it --------------------------------------------------------------------
+
+
+def is_image(data: bytes) -> bool:
+    return data.startswith(IMAGE_MAGIC) or (data[:4] == b"RIFF" and data[8:12] == b"WEBP")
+
+
+def looks_like_email(text: str) -> bool:
+    """Raw email source or pasted full headers: a block of `Name: value` lines with mail-server traces."""
+    head = text.lstrip()[:20_000].split("\n\n", 1)[0].split("\r\n\r\n", 1)[0]
+    if not _HEADER_LINE.match(head):
+        return False
+    names = {m.group(1).lower() for m in _HEADER_LINE.finditer(head)}
+    return "from" in names and any(n in names for n in _TRACE_HEADERS)
+
+
+def sniff(data: bytes, filename: str = "") -> str:
+    name = filename.lower()
+    if data.startswith(b"%PDF-"):
+        return "pdf"
+    if is_image(data):
+        return "image"
+    if name.endswith(".eml") or looks_like_email(data[:20_000].decode("utf-8", "replace")):
+        return "email"
+    return "unknown"
+
+
+def extract(data: bytes, filename: str = "") -> Extracted:
+    """Read any supported upload. Raises ExtractError with a message meant for the person uploading."""
+    kind = sniff(data, filename)
+    deadline = _Deadline(BUDGET_SECONDS)
+    if kind == "pdf":
+        out = read_pdf(data, deadline)
+    elif kind == "image":
+        out = read_image(data, deadline)
+    elif kind == "email":
+        out = read_email(data, deadline)
+    else:
+        raise ExtractError("That file type isn't supported. Upload a PDF, a screenshot or photo, or an email (.eml).")
+    out.text = out.text.strip()[:MAX_CHARS]
+    if not out.text and not out.codes:
+        raise NothingFound(_nothing_found(out))
+    return out
+
+
+def _nothing_found(out: Extracted) -> str:
+    if any("OCR" in n for n in out.notes):
+        return "No text could be read from this file here. Paste the offer's text instead."
+    if out.kind in ("image", "scan"):
+        return "No text or HireProof QR code could be read from this file. Try a clearer screenshot, or paste the text."
+    return "No text could be found in this file. Paste the offer's text instead."
+
+
+# ---- images -------------------------------------------------------------------------------------
+
+
+def _open_image(data: bytes):
+    from PIL import Image, UnidentifiedImageError
+
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", Image.DecompressionBombWarning)
+            img = Image.open(io.BytesIO(data))
+            if img.width * img.height > MAX_PIXELS:
+                raise ExtractError("The image is too large. Take a screenshot of the offer instead.")
+            img.load()
+    except ExtractError:
+        raise
+    except (UnidentifiedImageError, OSError, ValueError, SyntaxError, Image.DecompressionBombError,
+            Image.DecompressionBombWarning) as exc:  # fmt: skip
+        raise ExtractError("The image could not be read.") from exc
+    return img
+
+
+def _qr_codes(img) -> list[str]:
+    """Signed codes in any QR code on the image (verify links or bare codes)."""
+    import zxingcpp
+
+    found = []
+    try:
+        results = zxingcpp.read_barcodes(img, formats=zxingcpp.BarcodeFormat.QRCode)
+    except (ValueError, RuntimeError):
+        return []
+    for r in results:
+        code = find_code(r.text or "")
+        if code and code not in found:
+            found.append(code)
+    return found
+
+
+def _ocr(img, seconds: float) -> str:
+    """English OCR through Tesseract. Raises OcrUnavailable if Tesseract is missing or too slow."""
+    import pytesseract
+
+    try:
+        return pytesseract.image_to_string(img, lang="eng", timeout=max(1.0, seconds))
+    except pytesseract.TesseractNotFoundError as exc:
+        raise OcrUnavailable("OCR is not installed on this server") from exc
+    except (RuntimeError, pytesseract.TesseractError) as exc:
+        raise OcrUnavailable("reading the image took too long or failed") from exc
+
+
+def _prepare(img):
+    """Greyscale, small screenshots upscaled, huge photos scaled down."""
+    from PIL import Image, ImageOps
+
+    img = ImageOps.exif_transpose(img).convert("L")
+    side = max(img.size)
+    if side < 1200:
+        factor = 2 if side >= 600 else 3
+        img = img.resize((img.width * factor, img.height * factor), Image.Resampling.LANCZOS)
+    elif side > OCR_SIDE:
+        img.thumbnail((OCR_SIDE, OCR_SIDE), Image.Resampling.LANCZOS)
+    return img
+
+
+def _read_img(img, out: Extracted, deadline: _Deadline) -> str:
+    for code in _qr_codes(img):
+        if code not in out.codes:
+            out.codes.append(code)
+    if deadline.left() <= 1:
+        _note(out, "Stopped reading early: the file took too long.")
+        return ""
+    try:
+        text = _ocr(_prepare(img), min(OCR_SECONDS, deadline.left()))
+    except OcrUnavailable as exc:
+        _note(out, f"Could not read text from the image: {exc}.")
+        return ""
+    out.ocr = True
+    return text
+
+
+def _note(out: Extracted, note: str) -> None:
+    if note not in out.notes:
+        out.notes.append(note)
+
+
+def read_image(data: bytes, deadline: _Deadline) -> Extracted:
+    out = Extracted(kind="image")
+    out.text = _read_img(_open_image(data), out, deadline)
+    return out
+
+
+# ---- PDFs ---------------------------------------------------------------------------------------
+
+
+def _pdf_info(reader: PdfReader) -> PdfInfo | None:
+    try:
+        meta = reader.metadata
+    except (PdfReadError, ValueError, KeyError, TypeError):
+        return None
+    if not meta:
+        return None
+
+    def when(attr: str) -> datetime | None:
+        try:
+            return getattr(meta, attr)
+        except (ValueError, TypeError, KeyError):
+            return None
+
+    def plain(value) -> str | None:
+        return str(value).strip()[:200] or None if value else None
+
+    return PdfInfo(
+        producer=plain(meta.producer),
+        creator=plain(meta.creator),
+        created=when("creation_date"),
+        modified=when("modification_date"),
+    )
+
+
+def read_pdf(data: bytes, deadline: _Deadline) -> Extracted:
+    out = Extracted(kind="pdf")
     try:
         reader = PdfReader(io.BytesIO(data))
         if reader.is_encrypted:
             raise ExtractError("The PDF is password-protected.")
-        parts = [(page.extract_text() or "") for page in reader.pages[:MAX_PAGES]]
-    except (PdfReadError, ValueError, KeyError, TypeError) as exc:
-        if isinstance(exc, ExtractError):
-            raise
+        pages = reader.pages[:MAX_PAGES]
+        texts = [(page.extract_text() or "") for page in pages]
+        out.pdf = _pdf_info(reader)
+        if len(reader.pages) > MAX_PAGES:
+            _note(out, f"Only the first {MAX_PAGES} pages were read.")
+        scanned = not "".join(texts).strip()
+        images = 0
+        scanned_texts = []
+        for page in pages:
+            if images >= MAX_IMAGES or deadline.left() <= 1:
+                break
+            for image in page.images:
+                if images >= MAX_IMAGES:
+                    break
+                images += 1
+                try:
+                    img = _open_image(image.data)
+                except ExtractError:
+                    continue
+                if scanned:
+                    scanned_texts.append(_read_img(img, out, deadline))
+                else:
+                    out.codes.extend(c for c in _qr_codes(img) if c not in out.codes)
+    except ExtractError:
+        raise
+    except (PdfReadError, ValueError, KeyError, TypeError, AttributeError, RecursionError, OSError) as exc:
         raise ExtractError("The PDF could not be read.") from exc
-    text = "\n".join(parts).strip()
-    if not text:
-        raise ExtractError("The PDF has no text layer (it may be a scan). Paste the text instead.")
-    return text[:MAX_CHARS]
+    if scanned:
+        out.kind = "scan"
+        out.text = "\n".join(t for t in scanned_texts if t.strip())
+    else:
+        out.text = "\n".join(texts)
+    for code in [find_code(out.text)]:
+        if code and code not in out.codes:
+            out.codes.append(code)
+    return out
+
+
+def pdf_text(data: bytes) -> str:
+    """Text from a PDF (kept for callers that only want the text)."""
+    return extract(data, "upload.pdf").text
+
+
+# ---- email --------------------------------------------------------------------------------------
+
+
+class _HtmlText(HTMLParser):
+    BLOCK = {"p", "div", "br", "tr", "li", "h1", "h2", "h3", "h4", "table", "section"}
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.parts: list[str] = []
+        self.skip = 0
+
+    def handle_starttag(self, tag, attrs):
+        if tag in ("script", "style", "head"):
+            self.skip += 1
+        elif tag in self.BLOCK:
+            self.parts.append("\n")
+        if tag == "a":
+            href = dict(attrs).get("href") or ""
+            if href.startswith(("http://", "https://")):
+                self.parts.append(f" {href} ")
+
+    def handle_endtag(self, tag):
+        if tag in ("script", "style", "head") and self.skip:
+            self.skip -= 1
+        elif tag in self.BLOCK:
+            self.parts.append("\n")
+
+    def handle_data(self, data):
+        if not self.skip:
+            self.parts.append(data)
+
+
+def html_text(markup: str) -> str:
+    parser = _HtmlText()
+    parser.feed(markup[: MAX_CHARS * 3])
+    parser.close()
+    return re.sub(r"\n\s*\n+", "\n\n", "".join(parser.parts))
+
+
+def _address(value) -> str | None:
+    address = parseaddr(str(value or ""))[1].strip().lower()
+    return address if "@" in address and len(address) <= 200 else None
+
+
+def read_email(data: bytes, deadline: _Deadline) -> Extracted:
+    out = Extracted(kind="email")
+    try:
+        msg: EmailMessage = BytesParser(policy=policy.default).parsebytes(data)  # type: ignore[assignment]
+        auth = msg.get_all("Authentication-Results") or []
+        out.email = EmailInfo(
+            sender=_address(msg.get("From")),
+            reply_to=_address(msg.get("Reply-To")),
+            return_path=_address(msg.get("Return-Path")),
+            subject=str(msg.get("Subject") or "")[:300] or None,
+            # The topmost header is the one the receiving server added; lower ones can be forged by a sender.
+            auth_results=str(auth[0]).strip()[:2000] if auth else None,
+        )
+        body = msg.get_body(preferencelist=("plain", "html"))
+        texts = []
+        if body is not None:
+            content = body.get_content()
+            texts.append(html_text(content) if body.get_content_subtype() == "html" else content)
+        parts = 0
+        for part in msg.iter_attachments():
+            parts += 1
+            if parts > MAX_PARTS or deadline.left() <= 1:
+                break
+            payload = part.get_payload(decode=True) or b""
+            if not payload or part.get_content_maintype() == "multipart":
+                continue
+            kind = "pdf" if payload.startswith(b"%PDF-") else "image" if is_image(payload) else None
+            if kind is None:
+                continue
+            try:
+                inner = read_pdf(payload, deadline) if kind == "pdf" else read_image(payload, deadline)
+            except ExtractError:
+                _note(out, "An attachment could not be read.")
+                continue
+            texts.append(inner.text)
+            out.codes.extend(c for c in inner.codes if c not in out.codes)
+            out.ocr = out.ocr or inner.ocr
+            out.pdf = out.pdf or inner.pdf
+            for note in inner.notes:
+                _note(out, note)
+    except (ValueError, TypeError, LookupError, AttributeError, IndexError) as exc:
+        raise ExtractError("The email file could not be read.") from exc
+    out.text = "\n\n".join(t.strip() for t in texts if t and t.strip())
+    code = find_code(out.text)
+    if code and code not in out.codes:
+        out.codes.append(code)
+    return out
+
+
+def to_document(out: Extracted, company_domain: str | None = None) -> Document:
+    """A Document for the engine. An email's sender and reply-to address count as the contacts that wrote."""
+    contacts: list[Contact] = []
+    if out.email:
+        for address in (out.email.sender, out.email.reply_to):
+            if address and all(c.value != address for c in contacts):
+                contacts.append(Contact(kind="email", value=address, channel="email"))
+    return Document(
+        text=out.text,
+        code=out.code,
+        company_domain=company_domain,
+        contacts=contacts,
+        source=out.kind,
+        ocr=out.ocr,
+        pdf=out.pdf,
+        email=out.email,
+        notes=out.notes,
+    )
+
+
+def email_from_paste(text: str) -> Extracted | None:
+    """Pasted raw email source (headers and all) is read like an .eml file."""
+    if not looks_like_email(text):
+        return None
+    try:
+        return read_email(text.encode("utf-8", "replace"), _Deadline(BUDGET_SECONDS))
+    except ExtractError:
+        return None

@@ -10,11 +10,18 @@
   <div class="card card-lg verifying" role="status" aria-live="polite">
     <span class="spinner"></span><div><strong>Checking the letter…</strong><div class="small muted">Getting the company's file from its website and comparing.</div></div>
   </div>
-  <form class="card card-lg verify-form vt-offer" method="post" action="/v" data-verify-form data-busy="Checking…">
+  <form class="card card-lg verify-form vt-offer" method="post" action="/v" enctype="multipart/form-data" data-verify-form data-busy="Checking…">
     {{ error_box(error) }}
     <label class="field"><span>Code or link from the QR code</span>
       <textarea class="code-input" name="code" rows="4" maxlength="8192" spellcheck="false" autocomplete="off" placeholder="https://…/v#eyJhbGciOiJFZERTQSIs…"></textarea>
     </label>
+    <details class="more">
+      <summary>Or upload the letter, or a screenshot of its QR code</summary>
+      <label class="field"><span class="sr">Letter or screenshot</span>
+        <input type="file" name="file" accept="application/pdf,.pdf,image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp">
+        <span class="hint">Useful when the letter is on this phone and you can't scan it. PDF or image, up to 5 MB. Not stored.</span>
+      </label>
+    </details>
     <details class="more">
       <summary>Also compare the letter's text <span class="muted">(optional)</span></summary>
       <label class="field"><span class="sr">Letter text</span>

@@ -10,6 +10,7 @@ from datetime import date
 from pathlib import Path
 
 from fastapi import FastAPI, File, Form, Request, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -20,7 +21,7 @@ from starlette.formparsers import MultiPartParser
 from hireproof import __version__, engine
 from hireproof.data import sample as find_sample
 from hireproof.data import samples as all_samples
-from hireproof.extract import ExtractError, pdf_text
+from hireproof.extract import ExtractError, NothingFound, email_from_paste, extract, to_document
 from hireproof.proof import qr
 from hireproof.proof.company import OnlineCompanyFiles
 from hireproof.proof.domains import plain_domain
@@ -177,6 +178,18 @@ def create_app(files=None, demo: Demo | None = None) -> FastAPI:
 
     # ---- pages ----------------------------------------------------------------------------------
 
+    async def read_upload(file: UploadFile):
+        """An upload's text and codes, read in a worker thread. Returns (extracted, problem)."""
+        data = await file.read(MAX_UPLOAD + 1)
+        if len(data) > MAX_UPLOAD:
+            return None, ExtractError("The file is over 5 MB.")
+        try:
+            return await run_in_threadpool(extract, data, file.filename or ""), None
+        except ExtractError as exc:
+            return None, exc
+        finally:
+            del data
+
     @app.get("/", response_class=HTMLResponse)
     def home(request: Request):
         return page(request, "home.html", nav="check")
@@ -199,31 +212,30 @@ def create_app(files=None, demo: Demo | None = None) -> FastAPI:
         example = find_sample(sample) if sample and not text.strip() else None
         if example:
             text = example["text"]
+        extracted = None
         if file is not None and file.filename:
-            data = await file.read(MAX_UPLOAD + 1)
-            if len(data) > MAX_UPLOAD:
-                error = "The file is over 5 MB."
-            elif not data.startswith(b"%PDF-"):
-                error = "Only PDF files can be uploaded for now. Paste other text instead."
-            else:
-                try:
-                    text = pdf_text(data)
-                except ExtractError as exc:
-                    error = str(exc)
-            del data
-        if not error and not text.strip():
-            error = "Paste the offer's text, or upload a PDF."
-        if not error and len(text) > MAX_TEXT:
+            extracted, problem = await read_upload(file)
+            error = str(problem) if problem else None
+        elif not error and len(text) > MAX_TEXT:
             error = "That is too long. Paste the offer itself (up to 100,000 characters)."
+        elif text.strip():
+            extracted = await run_in_threadpool(email_from_paste, text)  # pasted raw email source
+        if not error and extracted is None and not text.strip():
+            error = "Paste the offer's text, or upload a file."
         if error:
             return page(request, "home.html", 400, nav="check", error=error, company=company[:253], mode=mode)
-        report = engine.run(Document(text=text, company_domain=company or None), files)
+        company_domain = company or None
+        doc = (
+            to_document(extracted, company_domain) if extracted else Document(text=text, company_domain=company_domain)
+        )
+        report = engine.run(doc, files)
         return page(
             request,
             "report.html",
             report=report,
             mode="check",
-            segments=highlight(normalise(text), report),
+            segments=highlight(normalise(doc.text), report),
+            read_text=normalise(doc.text) if doc.ocr else None,
             sample_title=example["title"] if example else None,
         )
 
@@ -232,7 +244,22 @@ def create_app(files=None, demo: Demo | None = None) -> FastAPI:
         return page(request, "verify.html", nav="verify")
 
     @app.post("/v", response_class=HTMLResponse)
-    def verify_post(request: Request, code: str = Form(""), letter: str = Form("")):
+    async def verify_post(
+        request: Request, code: str = Form(""), letter: str = Form(""), file: UploadFile | None = File(None)
+    ):
+        if not code.strip() and file is not None and file.filename:
+            extracted, problem = await read_upload(file)
+            if problem and not isinstance(problem, NothingFound):
+                return page(request, "verify.html", 400, nav="verify", error=str(problem))
+            if extracted is None or not extracted.code:
+                return page(
+                    request,
+                    "verify.html",
+                    400,
+                    nav="verify",
+                    error="No HireProof QR code was found in that file. Try a sharper screenshot of the QR code.",
+                )
+            code, letter = extracted.code, letter or extracted.text
         if not code.strip():
             return page(request, "verify.html", 400, nav="verify", error="Paste the code or the verify link.")
         if len(code) > 8192 or len(letter) > MAX_TEXT:

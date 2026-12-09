@@ -38,7 +38,7 @@ hireproof sign --key hiring-key.pem --kid 2026-12 --iss example.com \
   --name "Ananya Rao" --role "Software Engineering Intern" --start 2027-01-11 \
   --pay "INR 25,000 per month" --out-dir signed/
 hireproof verify @signed/link.txt --key-file hiring.json     # offline
-hireproof check offer.pdf                                     # warning signs in a text PDF
+hireproof check offer.pdf                                     # warning signs in a PDF, screenshot or .eml file
 ```
 
 `verify` and `check` exit with 0 (signed, no serious warnings), 1 (signature mismatch or serious warnings) or 2 (could not verify, or bad input).

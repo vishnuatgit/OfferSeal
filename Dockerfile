@@ -7,11 +7,14 @@ COPY src ./src
 RUN pip wheel --no-cache-dir --wheel-dir /wheels -r requirements.txt \
     && pip wheel --no-cache-dir --no-deps --wheel-dir /wheels .
 
-# Stage 2: the runtime image. No compilers, no Tesseract yet (phase two), a non-root user.
+# Stage 2: the runtime image. No compilers; Tesseract with English for OCR; a non-root user.
 FROM python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PIP_NO_CACHE_DIR=1
 COPY --from=build /wheels /wheels
-RUN pip install --no-index /wheels/* && rm -rf /wheels \
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng \
+    && rm -rf /var/lib/apt/lists/* \
+    && pip install --no-index /wheels/* && rm -rf /wheels \
     && useradd --create-home --uid 1000 app
 USER app
 WORKDIR /home/app
