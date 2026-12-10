@@ -81,7 +81,7 @@ python scripts/smoke.py http://127.0.0.1:8000   # end-to-end test of a running c
 
 `scripts/smoke.py` uses only the standard library. It opens every page, checks the security headers, runs example offers, verifies both demo letters, uploads a photo of a QR code and an email file, and calls the API. CI runs it inside the Docker image and against the live site after each deploy.
 
-**Harness results, 10 Dec 2026. All samples are synthetic: these numbers show the checks are wired correctly, not how well they work on real offers.** The seed samples were written alongside the rules, so they are not a fair test. A real, consented set is the next step (see the [data plan](docs/data-plan.md)).
+**Harness results, 10 Dec 2026. All samples are synthetic: these numbers show the checks are wired correctly, not how well they work on real offers.** The seed samples were written alongside the rules, so they are not a fair test. A real, consented set is the next step (see the [data plan](https://github.com/vishnuatgit/HireProof/blob/main/docs/data-plan.md)).
 
 | Set | Result |
 |---|---|
@@ -104,12 +104,12 @@ After that, every push to `main` that passes CI deploys. CI then waits until `/h
 
 ## Documents
 
-- [Business requirements (BRD)](docs/brd.md): the problem, the solution, requirements and phase one acceptance.
-- [Scope](docs/scope.md): the full design, the 22 checks, privacy, measurement and the dated market check.
-- [hiring.json spec, draft 0.1](docs/hiring-json.md), with a [JSON Schema](docs/hiring.schema.json) and an [example](docs/examples/hiring.json).
-- [Architecture](docs/architecture.md): the code layout and how a check runs.
-- [Phase one plan](docs/phase-1-plan.md) and [build plan](docs/build-plan.md): what is done and what comes next.
-- [Data plan](docs/data-plan.md): how samples and fixtures are made, labelled and kept private.
-- [Security](SECURITY.md).
+- [Business requirements (BRD)](https://github.com/vishnuatgit/HireProof/blob/main/docs/brd.md): the problem, the solution, requirements and phase one acceptance.
+- [Scope](https://github.com/vishnuatgit/HireProof/blob/main/docs/scope.md): the full design, the 22 checks, privacy, measurement and the dated market check.
+- [hiring.json spec, draft 0.1](https://github.com/vishnuatgit/HireProof/blob/main/docs/hiring-json.md), with a [JSON Schema](https://github.com/vishnuatgit/HireProof/blob/main/docs/hiring.schema.json) and an [example](https://github.com/vishnuatgit/HireProof/blob/main/docs/examples/hiring.json).
+- [Architecture](https://github.com/vishnuatgit/HireProof/blob/main/docs/architecture.md): the code layout and how a check runs.
+- [Phase one plan](https://github.com/vishnuatgit/HireProof/blob/main/docs/phase-1-plan.md) and [build plan](https://github.com/vishnuatgit/HireProof/blob/main/docs/build-plan.md): what is done and what comes next.
+- [Data plan](https://github.com/vishnuatgit/HireProof/blob/main/docs/data-plan.md): how samples and fixtures are made, labelled and kept private.
+- [Security](https://github.com/vishnuatgit/HireProof/blob/main/SECURITY.md).
 
 Built for Indian students, freshers and small companies first. MIT licence.
