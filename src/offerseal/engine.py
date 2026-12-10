@@ -271,6 +271,7 @@ def run(
             iss=proof.iss,
             kid=proof.kid or "",
             key_status=proof.key_status,
+            key_holder=proof.key_holder,
             organisation=company.organisation.name if company else None,
             **{k: c.get(k) for k in ("jti", "iat", "doc", "name", "role", "start", "pay")},
         )

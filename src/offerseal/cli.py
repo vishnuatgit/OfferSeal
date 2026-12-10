@@ -87,6 +87,14 @@ def cmd_keys_new(a) -> int:
     return 0
 
 
+def _role(entry: dict, a) -> dict:
+    if a.holder:
+        entry["holder"] = a.holder
+    if a.may_sign and set(a.may_sign) != {"offer", "interview"}:
+        entry["docs"] = list(dict.fromkeys(a.may_sign))
+    return entry
+
+
 def cmd_init(a) -> int:
     domain = plain_domain(a.domain)
     if not domain:
@@ -109,7 +117,7 @@ def cmd_init(a) -> int:
         "agencies": agencies,
         "job_portals": a.portal or [],
         "never_charges_candidates": not a.charges_fee,
-        "keys": [keys.jwk_entry(key, a.kid, start=date.today().isoformat())],
+        "keys": [_role(keys.jwk_entry(key, a.kid, start=date.today().isoformat()), a)],
     }
     HiringFile.model_validate(data)
     Path(a.out).write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
@@ -130,7 +138,7 @@ def cmd_sign(a) -> int:
         "iss": iss,
         "jti": a.jti or uuid.uuid4().hex[:16],
         "iat": int(time.time()),
-        "doc": "offer",
+        "doc": a.doc,
         "name": a.name,
         "role": a.role,
         "start": a.start,
@@ -194,6 +202,8 @@ def build_parser() -> argparse.ArgumentParser:
     i.add_argument("--domain", required=True)
     i.add_argument("--name", required=True, help="the organisation's legal name")
     i.add_argument("--key", required=True, help="the private key file from `keys new`")
+    i.add_argument("--holder", help="who holds this key, shown to candidates (e.g. 'HR team' or an agency's name)")
+    i.add_argument("--may-sign", nargs="+", choices=["offer", "interview"], help="limit the key to these documents")
     i.add_argument("--kid", default=date.today().strftime("%Y-%m"))
     i.add_argument("--email-domain", action="append", help="repeat for each hiring email domain")
     i.add_argument("--phone", action="append", help="NUMBER or NUMBER:call,whatsapp; repeatable")
@@ -208,6 +218,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--key", required=True)
     s.add_argument("--kid", required=True)
     s.add_argument("--iss", required=True, help="your domain, where hiring.json is published")
+    s.add_argument("--doc", choices=["offer", "interview"], default="offer", help="what is signed (default: offer)")
     s.add_argument("--name", required=True)
     s.add_argument("--role", required=True)
     s.add_argument("--start", required=True, help="YYYY-MM-DD")

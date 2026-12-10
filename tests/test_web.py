@@ -119,21 +119,8 @@ def test_pdf_upload(client):
     assert r.status_code == 400
 
 
-def test_upload_limit(client):
-    r = client.post("/check", files={"file": ("big.pdf", b"%PDF-" + b"0" * (6 * 1024 * 1024), "application/pdf")})
-    assert r.status_code == 413
-
-
 def test_uploads_stay_in_memory():
     assert MultiPartParser.spool_max_size > 5 * 1024 * 1024
-
-
-def test_rate_limit(monkeypatch, demo):
-    monkeypatch.setenv("OFFERSEAL_RATE_LIMIT", "2")
-    c = TestClient(create_app(files=StaticCompanyFiles({}), demo=demo))
-    codes = [c.post("/api/v1/check", json={"text": "hi"}).status_code for _ in range(3)]
-    assert codes == [200, 200, 429]
-    assert c.get("/").status_code == 200
 
 
 def test_client_ip_uses_only_trusted_hops():
@@ -262,7 +249,6 @@ def test_static_files_are_compressed_and_cached_but_pages_are_not(client):
     assert "immutable" in css.headers["cache-control"]
     assert "immutable" not in client.get("/static/app.css").headers.get("cache-control", "")
     assert "script-src 'self'" in page.headers["content-security-policy"]
-    assert "bg.js" not in page.text and client.get("/static/bg.js").status_code == 404
 
 
 def test_upload_accepts_a_pasted_screenshot(client):

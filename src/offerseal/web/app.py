@@ -414,6 +414,7 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
 
     def screen_form(request: Request, status: int = 200, **ctx) -> HTMLResponse:
         ctx.setdefault("req", screen.Requirements())
+        ctx.setdefault("blind", True)  # the default effect: the fairer first read unless the person turns it off
         return page(request, "screen.html", status, nav="screen", limits=SCREEN_LIMITS, **ctx)
 
     async def read_form(request: Request):
@@ -528,12 +529,27 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
             reading.release()
         return JSONResponse(result.model_dump())
 
-    COMPANY_FIELDS = ("name", "domain", "cin", "careers", "emails", "phones", "agencies", "portals", "key", "kid")
+    COMPANY_FIELDS = (
+        "name",
+        "domain",
+        "cin",
+        "careers",
+        "emails",
+        "phones",
+        "agencies",
+        "portals",
+        "key",
+        "kid",
+        "holder",
+        "roles",
+        "may_offer",
+        "may_interview",
+    )
 
     @app.get("/companies", response_class=HTMLResponse)
     def companies(request: Request, key: str = "", kid: str = ""):
         """`key` and `kid` come from the sign page: the public key it just made, to put in hiring.json."""
-        form = {"never_charges": "on", "key": key[:64], "kid": kid[:64]}
+        form = {"never_charges": "on", "key": key[:64], "kid": kid[:64], "may_offer": "on", "may_interview": "on"}
         return page(request, "companies.html", nav="companies", demo_domain=demo.domain, form=form)
 
     @app.get("/sign", response_class=HTMLResponse)

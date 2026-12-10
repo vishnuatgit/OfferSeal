@@ -59,7 +59,8 @@
         <h2 class="h-sm">What the company signed</h2>
         <dl class="signed-list">
           {% if report.signed.organisation %}<dt>Company</dt><dd>{{ report.signed.organisation }}</dd>{% endif %}
-          {% for label, value in [("Name", report.signed.name), ("Role", report.signed.role), ("Start date", report.signed.start | nice_date), ("Pay", report.signed.pay)] %}
+          {% if report.signed.doc and report.signed.doc != "offer" %}<dt>Document</dt><dd>{{ {"interview": "Interview invitation", "certificate": "Certificate"}.get(report.signed.doc, report.signed.doc) }}</dd>{% endif %}
+          {% for label, value in [("Name", report.signed.name), ("Role", report.signed.role), (report.signed.doc == "interview" and "Interview date" or "Start date", report.signed.start | nice_date), ("Pay", report.signed.pay)] %}
             {% if value %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endif %}
           {% endfor %}
         </dl>
@@ -67,7 +68,7 @@
           <summary>Technical details</summary>
           <dl class="signed-list">
             {% if report.signed.jti %}<dt>Letter ID</dt><dd class="mono fw-normal">{{ report.signed.jti }}</dd>{% endif %}
-            <dt>Signing key</dt><dd class="mono fw-normal">{{ report.signed.kid }}{% if report.signed.key_status %} ({{ report.signed.key_status }}){% endif %}</dd>
+            <dt>Signing key</dt><dd class="mono fw-normal">{{ report.signed.kid }}{% if report.signed.key_status %} ({{ report.signed.key_status }}){% endif %}{% if report.signed.key_holder %}<span class="fw-normal">, held by {{ report.signed.key_holder }}</span>{% endif %}</dd>
           </dl>
         </details>
         {% if report.proof.kind == "signed" %}
@@ -172,10 +173,11 @@
       <div class="only-wide">{{ next_card }}</div>
       <div class="actions no-print">
         <a class="btn btn-primary" href="/">Check another offer</a>
-        {% if mode != "verify" %}<a class="btn btn-ghost" href="/v">Verify a letter</a>{% endif %}
-        <button class="btn btn-ghost" type="button" data-copy="share-summary" hidden>Copy summary</button>
-        <button class="btn btn-ghost" type="button" data-print hidden>Print or save as PDF</button>
-        <button class="btn btn-ghost" type="button" data-share-site hidden>{{ icon("arrow") }}<span>Send OfferSeal to a friend</span></button>
+        <div class="actions-more">
+          <button class="btn btn-ghost btn-sm" type="button" data-copy="share-summary" hidden>Copy summary</button>
+          <button class="btn btn-ghost btn-sm" type="button" data-print hidden>Print or save as PDF</button>
+          <button class="btn btn-ghost btn-sm" type="button" data-share-site hidden><span>Send OfferSeal to a friend</span></button>
+        </div>
       </div>
       <pre id="share-summary" hidden>OfferSeal check: {% if mode == "recruiter" %}recruiter{% else %}{{ report.proof.text }}{% endif %}. {{ wk == "none" and "No warning signs found" or report.warnings.text }}.
 {% for c in warnings %}- {{ titles.get(c.id, c.title) }}: {{ c.status == "warning" and (c.severity == "serious" and "serious" or "caution") }}

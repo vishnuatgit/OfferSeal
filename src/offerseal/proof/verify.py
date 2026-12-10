@@ -17,6 +17,7 @@ class Outcome:
     claims: dict[str, Any] = field(default_factory=dict)
     kid: str | None = None
     key_status: str | None = None
+    key_holder: str | None = None
     company: HiringFile | None = None
     company_error: CompanyFileError | None = None
 
@@ -49,6 +50,7 @@ def verify_code(text: str, files: CompanyFiles) -> Outcome:
         out.reason = f"The key {parsed.kid!r} is not listed in {parsed.iss}'s company file."
         return out
     out.key_status = key.status
+    out.key_holder = key.holder
     if key.status == "revoked":
         out.reason = (
             f"{parsed.iss} has revoked the key this letter was signed with, so its signature can no longer "
@@ -67,15 +69,36 @@ def verify_code(text: str, files: CompanyFiles) -> Outcome:
             "signing, or it was signed with a different key."
         )
         return out
-    outside = _outside_key_dates(parsed.claims.get("iat"), key)
+    outside = _outside_key_dates(parsed.claims.get("iat"), key) or _not_allowed(
+        parsed.claims.get("doc"), key, parsed.iss
+    )
     if outside:
         out.status = Status.WARNING
         out.reason = outside
         return out
     out.status = Status.PASSED
     retired = " (a retired key: still valid for letters issued while it was in use)" if key.status == "retired" else ""
-    out.reason = f"Signed by {parsed.iss} with key {parsed.kid!r}{retired}."
+    held = f", held by {key.holder}" if key.holder else ""
+    out.reason = f"Signed by {parsed.iss} with key {parsed.kid!r}{held}{retired}."
     return out
+
+
+DOC_NAMES = {"offer": "offer letters", "interview": "interview invitations", "certificate": "certificates"}
+
+
+def _not_allowed(doc, key, iss: str) -> str | None:
+    """A key used for a kind of document its company doesn't allow it to sign (its `docs`)."""
+    if not key.docs:
+        return None
+    kind = doc if isinstance(doc, str) and doc else "offer"
+    if kind in key.docs:
+        return None
+    allowed = " and ".join(DOC_NAMES[d] for d in key.docs)
+    holder = f", held by {key.holder}," if key.holder else ""
+    return (
+        f"{iss}'s company file allows key {key.kid!r}{holder} to sign only {allowed}, not "
+        f"{DOC_NAMES.get(kind, 'this kind of document')}. Confirm with the company directly."
+    )
 
 
 def _outside_key_dates(iat, key) -> str | None:

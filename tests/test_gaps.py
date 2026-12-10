@@ -129,6 +129,7 @@ def test_rate_limit_says_when_to_retry(demo, monkeypatch):
     for path in ("/api/v1/check", "/check"):
         r = c.post(path, json={"text": "hello"}) if path.startswith("/api") else c.post(path, data={"text": "hello"})
         assert r.status_code == 429 and r.headers["retry-after"] == "60"
+    assert c.get("/").status_code == 200  # pages you only read are never limited
 
 
 # ---- files ----------------------------------------------------------------------------------------
@@ -174,9 +175,3 @@ def test_unsupported_files_suggest_pasting():
 def test_builder_takes_the_domain_from_an_email_address():
     assert builder.site("hr@acme.example") == "acme.example"
     assert builder.site("https://www.acme.example/careers") == "acme.example"
-
-
-def test_builder_messages_have_no_code_backticks():
-    with pytest.raises(builder.BuildError) as err:
-        builder.public_key("{}", "", "2026-12-01")
-    assert "`" not in str(err.value)

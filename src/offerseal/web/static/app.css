@@ -827,3 +827,8 @@ form.is-file-over { outline: 3px dashed color-mix(in srgb, var(--brand) 70%, tra
 [data-sign-result] { scroll-margin-top: 6rem; }
 .sealed [data-link] { max-height: 6.5em; overflow: auto; padding: .5rem .7rem; border: 1px solid var(--line); border-radius: var(--radius-sm);
   background: var(--surface-2); font-size: .78rem; }
+/* The headline's accent is one calm colour: the brand blue (lighter in the dark theme), not a gradient. */
+.hero h1 .soft { background: none; color: var(--link); -webkit-text-fill-color: currentColor; }
+/* Hick's law: one main next step; the others are smaller and grouped, so the choice is quick. */
+.actions-more { display: flex; flex-wrap: wrap; gap: .5rem; }
+.actions-more:not(:has(:not([hidden]))) { display: none; }
