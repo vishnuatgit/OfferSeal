@@ -44,8 +44,6 @@ src/hireproof/
                    and black),
                    theme.js (applies a saved theme before paint), app.js (progressive enhancement
                    only), favicon, og.png (link-preview image)
-frontend/          builds static/bg.js, the animated background: three.js (MIT), tree-shaken by esbuild;
-                   `npm ci --ignore-scripts && npm run build`; CI checks the committed bg.js matches
 eval/
   seed/            40 synthetic samples (20 scam patterns, 20 genuine; text or .eml), each with meta.json
   proof/           28 signed-letter fixtures and the test-only keys that made them

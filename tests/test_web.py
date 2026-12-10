@@ -254,16 +254,15 @@ def test_health_reports_the_deployed_commit(monkeypatch):
     assert j["status"] == "ok" and j["commit"] == "0123456789ab"
 
 
-def test_background_is_optional_compressed_and_cached(client):
+def test_static_files_are_compressed_and_cached_but_pages_are_not(client):
     page = client.get("/")
-    assert 'data-backdrop="/static/bg.js?v=' in page.text and 'data-bg="hero"' in page.text
-    assert 'data-bg="quiet"' in client.get("/about").text
     assert "content-encoding" not in page.headers  # pages are never compressed (BREACH)
-    js = client.get("/static/bg.js?v=1", headers={"Accept-Encoding": "gzip"})
-    assert js.status_code == 200 and js.headers["content-encoding"] == "gzip"
-    assert "immutable" in js.headers["cache-control"] and "Three.js Authors" in js.text  # its MIT notice ships with it
-    assert "immutable" not in client.get("/static/bg.js").headers.get("cache-control", "")
+    css = client.get("/static/app.css?v=1", headers={"Accept-Encoding": "gzip"})
+    assert css.status_code == 200 and css.headers["content-encoding"] == "gzip"
+    assert "immutable" in css.headers["cache-control"]
+    assert "immutable" not in client.get("/static/app.css").headers.get("cache-control", "")
     assert "script-src 'self'" in page.headers["content-security-policy"]
+    assert "bg.js" not in page.text and client.get("/static/bg.js").status_code == 404
 
 
 def test_upload_accepts_a_pasted_screenshot(client):

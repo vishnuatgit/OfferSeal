@@ -92,14 +92,6 @@ python scripts/smoke.py http://127.0.0.1:8000   # end-to-end test of a running c
 
 CI fails if a fixture fails or if these results get worse than the recorded baseline (`eval/baseline.json`). After a change that improves them, record the new baseline with `python -m eval.run --update-baseline`.
 
-## The background
-
-The animated background (`src/hireproof/web/static/bg.js`) is built from `frontend/src/background.js` with three.js (MIT) and esbuild. It is decoration only: it loads after the page is ready, skips Save-Data and very low-memory phones, pauses in hidden tabs, and shows one still frame for "reduce motion". Without it, a CSS glow and dot grid remain. After changing the source:
-
-```bash
-cd frontend && npm ci --ignore-scripts && npm run build   # then commit src/hireproof/web/static/bg.js
-```
-
 ## Deploy (Render, free)
 
 `render.yaml` describes a free Docker web service in Singapore. One-time setup by the owner:

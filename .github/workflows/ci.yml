@@ -56,21 +56,6 @@ jobs:
       - name: Accuracy gate (synthetic samples)
         run: python -m eval.run --gate
 
-  frontend:
-    name: frontend (the built background matches its source)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      # The runner's own Node; exact versions and checksums come from package-lock.json; no install scripts run.
-      - run: npm ci --ignore-scripts --no-audit --no-fund
-        working-directory: frontend
-      - run: npm run build
-        working-directory: frontend
-      - name: bg.js is the build of frontend/src (rebuild with `npm run build` in frontend/ and commit)
-        run: git diff --exit-code -- src/hireproof/web/static/bg.js
-
   docker:
     runs-on: ubuntu-latest
     steps:
@@ -113,7 +98,7 @@ jobs:
     # RENDER_DEPLOY_HOOK_URL repository secret; without it the job skips. If the RENDER_SERVICE_URL
     # repository variable is set, it then waits for the live /health to answer.
     name: Deploy to Render
-    needs: [lint, audit, test, frontend, docker]
+    needs: [lint, audit, test, docker]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:

@@ -100,7 +100,7 @@ class Smoke:
             ("/health", '"status":"ok"'),
             ("/.well-known/hiring.json", '"kty":"OKP"'),
             ("/static/manifest.json", '"HireProof"'),
-            ("/static/bg.js", "Three.js Authors"),
+            ("/screen", "Screen CVs against your job description"),
             ("/robots.txt", "User-agent"),
         ]:
             self.page(path, marker)
