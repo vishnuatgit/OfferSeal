@@ -1,6 +1,6 @@
 # HireProof: how it is built
 
-Phase one, 9 Dec 2026. The design decisions and their reasons are in [scope.md](scope.md) sections 3 and 8.
+Phase one, 9 Dec 2026; phase two inputs and checks, 10 Dec 2026. The design decisions and their reasons are in [scope.md](scope.md) sections 3 and 8.
 
 ## Repository layout
 
@@ -10,6 +10,7 @@ src/hireproof/
   engine.py        verifies any signed code, loads the company file, runs every check, builds the report
   text.py          normalisation (NFKC, invisible characters removed) and shared parsers
   online.py        the safe HTTP client: HTTPS only, public IPs only, same-site redirects, size and time caps
+  lookups.py       the online lookups: registration dates (RDAP via the IANA bootstrap) and the company website
   extract.py       text and QR codes from PDFs, scans, images (Tesseract OCR, zxing-cpp) and email files, in memory
   cli.py           hireproof keys new | init | sign | verify | check
   proof/
@@ -24,8 +25,12 @@ src/hireproof/
     proof.py       signature, claims_match, official_channels
     signs.py       fee_request, payment_details, sensitive_request, free_mail_sender,
                    pressure_language, chat_only_process, risky_links
-  data/            reviewed lists (free-mail domains, link shorteners, payment hosts) and
-                   samples.json, the synthetic example offers shown at /examples
+    more.py        brand_impersonation, lookalike_domain, company_ids (python-stdnum), government_claim,
+                   missing_identity, pdf_metadata (information only), email_auth
+    network.py     domain_age, website: they read the lookups' results, never the network
+  data/            reviewed lists (free-mail domains, link shorteners, payment hosts), brands.json
+                   (big employers' hiring domains, each with a dated source) and samples.json,
+                   the synthetic example offers shown at /examples
   web/
     app.py         FastAPI: pages, JSON API, the demo issuer
     security.py    security headers, body-size cap, rate limit, proxy-aware client address
@@ -60,13 +65,16 @@ text or PDF  ->  normalise  ->  find a signed code (paste, link, or printed in t
                        verify: kid, key status, Ed25519 signature
                                         |
                                         v
-     checks, in order: signature, claims_match, official_channels, then the seven warning signs
+  online lookups (web, or the CLI with --online): domain ages and the website, in parallel, 9 s at most
+                                        |
+                                        v
+     checks, in order: the three proof checks, then the sixteen warning-sign checks
                                         |
                                         v
        Report: proof line + warning line + each check with quoted evidence + next steps
 ```
 
-Each check is a pure function of a `Context` (the document, its normalised text, the verification outcome and the company file). Network access happens only in the engine, before the checks run, so every check can be tested without a network.
+Each check is a pure function of a `Context` (the document, its normalised text, the verification outcome, the company file and the lookup results). Network access happens only in the engine, before the checks run, so every check can be tested without a network. A lookup that fails or runs late becomes an "unverified" result, never an error.
 
 ## The web app
 

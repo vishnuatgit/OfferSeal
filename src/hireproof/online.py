@@ -82,7 +82,10 @@ class HttpcoreOpener:
             with self.pool.stream(
                 "GET",
                 url,
-                headers=[(b"User-Agent", USER_AGENT), (b"Accept", b"application/json")],
+                headers=[
+                    (b"User-Agent", USER_AGENT),
+                    (b"Accept", b"application/json, application/rdap+json, text/html;q=0.9, */*;q=0.5"),
+                ],
                 extensions={"timeout": limits},
             ) as response:
                 headers = {k.decode("latin-1").lower(): v.decode("latin-1") for k, v in response.headers}
@@ -130,7 +133,7 @@ class SafeFetcher:
         for _ in range(self.max_redirects + 1):
             host = self._check_url(url)
             if self.strict and registrable(host) != site:
-                raise FetchError("the company file redirects to another site")
+                raise FetchError("it redirects to another site")
             remaining = deadline - time.monotonic()
             if remaining <= 0:
                 raise FetchError("the request timed out")
@@ -145,12 +148,12 @@ class SafeFetcher:
                     raise FetchError(f"the server answered HTTP {status}", status=status)
                 length = headers.get("content-length", "")
                 if length.isdigit() and int(length) > self.max_bytes:
-                    raise FetchError("the file is larger than 64 KB")
+                    raise FetchError(f"the file is larger than {self.max_bytes // 1024} KB")
                 body = bytearray()
                 for chunk in chunks:
                     body += chunk
                     if len(body) > self.max_bytes:
-                        raise FetchError("the file is larger than 64 KB")
+                        raise FetchError(f"the file is larger than {self.max_bytes // 1024} KB")
                     if time.monotonic() > deadline:
                         raise FetchError("the request timed out")
                 return bytes(body)

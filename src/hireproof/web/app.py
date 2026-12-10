@@ -22,6 +22,7 @@ from hireproof import __version__, engine
 from hireproof.data import sample as find_sample
 from hireproof.data import samples as all_samples
 from hireproof.extract import ExtractError, NothingFound, email_from_paste, extract, to_document
+from hireproof.lookups import Lookups, OnlineLookups
 from hireproof.proof import qr
 from hireproof.proof.company import OnlineCompanyFiles
 from hireproof.proof.domains import plain_domain
@@ -124,9 +125,13 @@ def _demo_domain() -> str:
     return "demo.hireproof.test"
 
 
-def create_app(files=None, demo: Demo | None = None) -> FastAPI:
+def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = None) -> FastAPI:
+    """The web app. With no arguments it is the live service: real company-file fetches and online checks.
+    Tests pass their own `files` (and `lookups` when they want the online checks)."""
     demo = demo or make_demo(_demo_domain(), os.environ.get("HIREPROOF_DEMO_KEY"))
-    files = files or OnlineCompanyFiles(local={demo.domain: demo.file})
+    if files is None:
+        files = OnlineCompanyFiles(local={demo.domain: demo.file})
+        lookups = lookups or OnlineLookups(skip={demo.domain})
     limiter = RateLimiter(int(os.environ.get("HIREPROOF_RATE_LIMIT", "30")), 60)
     trusted = int(os.environ.get("HIREPROOF_TRUSTED_PROXIES", "0"))
 
@@ -228,7 +233,7 @@ def create_app(files=None, demo: Demo | None = None) -> FastAPI:
         doc = (
             to_document(extracted, company_domain) if extracted else Document(text=text, company_domain=company_domain)
         )
-        report = engine.run(doc, files)
+        report = await run_in_threadpool(engine.run, doc, files, None, lookups)
         return page(
             request,
             "report.html",
@@ -264,7 +269,9 @@ def create_app(files=None, demo: Demo | None = None) -> FastAPI:
             return page(request, "verify.html", 400, nav="verify", error="Paste the code or the verify link.")
         if len(code) > 8192 or len(letter) > MAX_TEXT:
             return page(request, "verify.html", 400, nav="verify", error="That is too long to be a HireProof code.")
-        report = engine.run(Document(text=letter, code=code, source="code"), files)
+        report = await run_in_threadpool(
+            engine.run, Document(text=letter, code=code, source="code"), files, None, lookups
+        )
         return show(request, report, "verify")
 
     @app.get("/recruiter", response_class=HTMLResponse)
@@ -309,7 +316,7 @@ def create_app(files=None, demo: Demo | None = None) -> FastAPI:
         doc = Document(
             company_domain=company, contacts=[Contact(kind=kind, value=contact, channel=channel)], source="recruiter"
         )
-        return show(request, engine.run(doc, files), "recruiter")
+        return show(request, engine.run(doc, files, lookups=lookups), "recruiter")
 
     @app.get("/companies", response_class=HTMLResponse)
     def companies(request: Request):
@@ -371,11 +378,11 @@ def create_app(files=None, demo: Demo | None = None) -> FastAPI:
         doc = Document(
             text=body.text, company_domain=body.company_domain, code=body.code, contacts=body.contacts, source="api"
         )
-        return engine.run(doc, files)
+        return engine.run(doc, files, lookups=lookups)
 
     @app.post("/api/v1/verify")
     def api_verify(body: VerifyIn) -> Report:
-        return engine.run(Document(text=body.letter_text, code=body.code, source="code"), files)
+        return engine.run(Document(text=body.letter_text, code=body.code, source="code"), files, lookups=lookups)
 
     @app.get("/robots.txt")
     def robots():

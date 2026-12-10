@@ -1,0 +1,19 @@
+{
+  "about": "Big employers that fake offers often name, with the domains each one uses for hiring. Every domain comes from the page in 'source', read on the date in 'checked'. A company is listed only when its own page names the domain. TCS and Infosys are not listed yet: their pages refused automated reads, so they need checking by hand.",
+  "checked": "2026-12-09",
+  "brands": [
+    {"name": "Wipro", "aliases": ["Wipro"], "domains": ["wipro.com"], "source": "https://careers.wipro.com/", "source_kind": "careers site"},
+    {"name": "HCLTech", "aliases": ["HCLTech", "HCL Technologies"], "domains": ["hcltech.com"], "source": "https://freshers.hcltech.com/", "source_kind": "fraud notice"},
+    {"name": "Tech Mahindra", "aliases": ["Tech Mahindra", "TechM"], "domains": ["techmahindra.com"], "source": "https://careers.techmahindra.com/images/IT_Fraud/Recruitment_Fraud.pdf", "source_kind": "fraud notice"},
+    {"name": "Accenture", "aliases": ["Accenture"], "domains": ["accenture.com"], "source": "https://www.accenture.com/in-en/careers/support/important-notice", "source_kind": "fraud notice"},
+    {"name": "Cognizant", "aliases": ["Cognizant", "Cognizant Technology Solutions"], "domains": ["cognizant.com"], "source": "https://careers.cognizant.com/india-en/notices/", "source_kind": "careers site"},
+    {"name": "Capgemini", "aliases": ["Capgemini"], "domains": ["capgemini.com"], "source": "https://www.capgemini.com/in-en/careers/recruitment-disclaimer/", "source_kind": "careers site"},
+    {"name": "Deloitte", "aliases": ["Deloitte", "Deloitte India"], "domains": ["deloitte.com"], "source": "https://www.deloitte.com/in/en/careers/explore-your-fit/students/advisory-for-career-aspirants.html", "source_kind": "fraud notice"},
+    {"name": "Amazon", "aliases": ["Amazon", "Amazon India"], "domains": ["amazon.com", "amazon.jobs"], "source": "https://www.aboutamazon.in/news/amazon-india-news/identifying-and-protecting-against-recruitment-fraud", "source_kind": "fraud notice"},
+    {"name": "Google", "aliases": ["Google"], "domains": ["google.com"], "source": "https://support.google.com/faqs/answer/10122524?hl=en", "source_kind": "fraud notice"},
+    {"name": "Microsoft", "aliases": ["Microsoft"], "domains": ["microsoft.com"], "source": "https://careers.microsoft.com", "source_kind": "careers site"},
+    {"name": "IBM", "aliases": ["IBM"], "domains": ["ibm.com"], "source": "https://www.ibm.com/careers/phishing-scams", "source_kind": "fraud notice"},
+    {"name": "Reliance Industries", "aliases": ["Reliance Industries"], "domains": ["ril.com", "jiobp.com"], "source": "https://www.ril.com/careers/search-apply/fraud-alert", "source_kind": "fraud notice"},
+    {"name": "Genpact", "aliases": ["Genpact"], "domains": ["genpact.com"], "source": "https://www.genpact.com/careers", "source_kind": "careers site"}
+  ]
+}
