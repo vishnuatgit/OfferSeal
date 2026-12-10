@@ -225,6 +225,9 @@ details > summary { cursor: pointer; font-weight: 600; font-size: .925rem; color
 .signed-list { display: grid; grid-template-columns: max-content 1fr; gap: .55rem 1.25rem; margin: .75rem 0 1rem; }
 .signed-list dt { color: var(--muted); font-size: .875rem; padding-top: .1rem; }
 .signed-list dd { margin: 0; font-weight: 600; word-break: break-word; }
+.signed-list dd .block { display: block; font-weight: 400; margin-top: .2rem; }
+.company-card .notice { margin: 0 0 1rem; }
+.company-card > p { margin: 0 0 1rem; }
 .chip { display: inline-flex; align-items: center; gap: .3rem; font-size: .75rem; font-weight: 700;
   padding: .2rem .55rem; border-radius: 999px; }
 .chip-serious { background: var(--serious-soft); color: var(--serious); }

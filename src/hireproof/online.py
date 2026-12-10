@@ -67,7 +67,8 @@ class Opener(Protocol):
 
 
 class HttpcoreOpener:
-    def __init__(self, *, public_only: bool = True):
+    def __init__(self, *, public_only: bool = True, user_agent: bytes = USER_AGENT):
+        self.user_agent = user_agent
         self.pool = httpcore.ConnectionPool(
             ssl_context=ssl.create_default_context(cafile=certifi.where()),
             network_backend=PublicOnlyBackend() if public_only else None,
@@ -83,7 +84,7 @@ class HttpcoreOpener:
                 "GET",
                 url,
                 headers=[
-                    (b"User-Agent", USER_AGENT),
+                    (b"User-Agent", self.user_agent),
                     (b"Accept", b"application/json, application/rdap+json, text/html;q=0.9, */*;q=0.5"),
                 ],
                 extensions={"timeout": limits},

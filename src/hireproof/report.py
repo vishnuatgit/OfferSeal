@@ -99,10 +99,33 @@ class Line(BaseModel):
     text: str
 
 
+class CompanyMatch(BaseModel):
+    """The company an offer names, and its official website if HireProof found one. Never a verdict."""
+
+    named: str
+    quote: str | None = None
+    label: str | None = None
+    description: str | None = None
+    website: str | None = None
+    domain: str | None = None
+    domains: list[str] = Field(default_factory=list)
+    source: str | None = None
+    source_url: str | None = None
+    confidence: str = "none"  # listed, strong, possible or none
+    offer_domains: list[str] = Field(default_factory=list)
+    # same: on the official domain; similar: same name, other ending; differs: another domain; none: no address
+    agrees: str = "none"
+    free_mail: list[str] = Field(default_factory=list)
+    looked_up: bool = False
+    error: str | None = None
+    search_url: str = ""
+
+
 class Report(BaseModel):
     proof: Line
     warnings: Line
     signed: SignedDetails | None = None
+    company: CompanyMatch | None = None
     checks: list[CheckResult]
     next_steps: list[str] = Field(default_factory=list)
     notes: list[str] = Field(default_factory=list)

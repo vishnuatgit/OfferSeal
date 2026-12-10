@@ -10,7 +10,9 @@ src/hireproof/
   engine.py        verifies any signed code, loads the company file, runs every check, builds the report
   text.py          normalisation (NFKC, invisible characters removed) and shared parsers
   online.py        the safe HTTP client: HTTPS only, public IPs only, same-site redirects, size and time caps
-  lookups.py       the online lookups: registration dates (RDAP via the IANA bootstrap) and the company website
+  lookups.py       the online lookups: registration dates (RDAP via the IANA bootstrap), the company website, and a
+                   named company's official website (DuckDuckGo Instant Answer; Wikidata if HIREPROOF_CONTACT is set)
+  employer.py      finds the company an offer names and compares the offer's addresses with its official website
   extract.py       text and QR codes from PDFs, scans, images (Tesseract OCR, zxing-cpp) and email files, in memory
   api.py           the library: check_text, check_file, verify (also importable as hireproof.check_text, ...)
   cli.py           hireproof keys new | init | sign | verify | check

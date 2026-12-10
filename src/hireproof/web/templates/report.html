@@ -86,6 +86,33 @@
       </section>
       {% endif %}
 
+      {% if report.company %}{% set co = report.company %}{% set co_name = co.label or co.named %}
+      <section class="card company-card" aria-labelledby="company-h">
+        <h2 class="h-sm" id="company-h">The company in this offer</h2>
+        <dl class="signed-list">
+          <dt>{{ co.website and "Best match" or "Named" }}</dt><dd>{{ co_name }}{% if co.description %}<span class="small muted block">{{ co.description | truncate(150) }}</span>{% endif %}</dd>
+          {% if co.label and co.label | lower != co.named | lower %}<dt>The offer says</dt><dd>{{ co.named }}</dd>{% endif %}
+          {% if co.website %}<dt>Official website</dt><dd><a href="{{ co.website }}" target="_blank" rel="noopener noreferrer" data-no-prefetch>{{ co.domain }}</a> <span class="small muted">({% if co.source_url %}<a href="{{ co.source_url }}" target="_blank" rel="noopener noreferrer" data-no-prefetch>{{ co.source }}</a>{% else %}{{ co.source }}{% endif %}{% if co.confidence == "possible" %}, a possible match: check the name{% endif %})</span></dd>{% endif %}
+        </dl>
+        {% if co.website %}
+          {% if co.agrees == "same" %}
+          <div class="notice notice-info">{{ icon("check") }}<div><p>The offer's email and links are on {{ co.domain }}, the company's own website. A good sign, though not proof on its own.</p></div></div>
+          {% elif co.agrees == "similar" %}
+          <div class="notice notice-caution">{{ icon("question") }}<div><p>The offer uses {{ co.offer_domains | join(", ") }}, not {{ co.domain }}. It has the same name, so it may be theirs: check on {{ co.domain }} before you reply.</p></div></div>
+          {% elif co.agrees == "differs" %}
+          <div class="notice notice-caution">{{ icon("alert") }}<div><p>The offer uses {{ co.offer_domains | join(", ") }}, which isn't {{ co.domain }}.{% if co.free_mail %} {{ co.free_mail | join(", ") }} is free email that anyone can sign up for.{% endif %} Contact {{ co_name }} through {{ co.domain }} instead, and ask whether this offer is theirs.</p></div></div>
+          {% else %}
+          <p class="small muted">The offer gives no email or link to compare with {{ co.domain }}. Contact {{ co_name }} through its website to confirm the offer.</p>
+          {% endif %}
+        {% elif co.looked_up %}
+          <p>HireProof couldn't find an official website for "{{ co.named }}"{% if co.error %} ({{ co.error }}){% endif %}. Small companies are often missing from public sources, so this alone isn't a warning. Search for it yourself, and be careful if you find nothing at all.</p>
+        {% else %}
+          <p>Search for "{{ co.named }}" yourself and use contact details from its own website, not from this offer.</p>
+        {% endif %}
+        <a class="btn btn-ghost btn-sm" href="{{ co.search_url }}" target="_blank" rel="noopener noreferrer" data-no-prefetch>{{ icon("eye") }} Search the web for {{ co_name | truncate(40) }}</a>
+      </section>
+      {% endif %}
+
       {% for c in warnings %}
       <section class="card finding sev-{{ c.severity }}" id="f-{{ c.id }}">
         <div class="finding-head">

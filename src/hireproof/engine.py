@@ -8,14 +8,26 @@ import re
 import time
 from concurrent.futures import ThreadPoolExecutor, wait
 
+from hireproof import employer
 from hireproof.checks import REGISTRY, Check, Context
+from hireproof.checks.more import brands_named, offer_domains
 from hireproof.checks.network import age_domains, site_domain
-from hireproof.lookups import AgeResult, Lookups, SiteResult
+from hireproof.lookups import AgeResult, CompanyResult, Lookups, SiteResult
 from hireproof.proof import jws
 from hireproof.proof.company import CompanyFileError, CompanyFiles, HiringFile
 from hireproof.proof.domains import plain_domain
 from hireproof.proof.verify import Outcome, verify_code
-from hireproof.report import CheckResult, Document, Line, Report, SignedDetails, Status, proof_line, warning_line
+from hireproof.report import (
+    CheckResult,
+    CompanyMatch,
+    Document,
+    Line,
+    Report,
+    SignedDetails,
+    Status,
+    proof_line,
+    warning_line,
+)
 from hireproof.text import host_of, normalise
 
 log = logging.getLogger("hireproof.engine")
@@ -115,10 +127,18 @@ def _next_steps(report: Report, source: str = "") -> list[str]:
         )
         if report.by_id("claims_match") and report.by_id("claims_match").status == Status.NOT_APPLICABLE:
             steps.append("Check that the signed name, role, start date and pay are exactly what your letter says.")
-    steps.append(
-        "Confirm the offer through contact details you find yourself on the company's official website, "
-        "not a number or link from this message."
-    )
+    company = report.company
+    if company and company.website:
+        name = company.label or company.named
+        steps.append(
+            f"Confirm the offer with {name} through contact details on its official website, {company.website}, "
+            "not a number or link from this message."
+        )
+    else:
+        steps.append(
+            "Confirm the offer through contact details you find yourself on the company's official website, "
+            "not a number or link from this message."
+        )
     if ids & {"brand_impersonation", "lookalike_domain"}:
         steps.append(
             "Find the company's careers page yourself (search for it, don't use links from the message) and check "
@@ -134,6 +154,18 @@ def _next_steps(report: Report, source: str = "") -> list[str]:
     return steps
 
 
+def _company(ctx: Context, named: list) -> CompanyMatch | None:
+    """The company the offer names, its official website when one is known, and whether the offer's addresses
+    are on it. A signed letter already names its company, so this is for offers without proof."""
+    if ctx.proof and ctx.proof.iss:
+        return None
+    found = {ctx.found.name: ctx.found} if ctx.found else {}
+    match = employer.best_match(named, found, ctx.online)
+    if match is None:
+        return None
+    return employer.compare(match, [s.host for s in offer_domains(ctx)])
+
+
 def _warning_line(checks: list[CheckResult], text: str) -> Line:
     """The warnings headline. "No warning signs" is only said when there was enough text to look at."""
     line = warning_line([c for c in checks if c.id != "signature"])
@@ -146,14 +178,16 @@ def _warning_line(checks: list[CheckResult], text: str) -> Line:
     return line
 
 
-def _look_up(ctx: Context, lookups: Lookups) -> Context:
-    """Registration dates and the website, fetched in parallel within LOOKUP_SECONDS; late ones become errors."""
+def _look_up(ctx: Context, lookups: Lookups, name: str | None = None) -> Context:
+    """Registration dates, the website and the named company's official site, fetched in parallel within
+    LOOKUP_SECONDS; late ones become errors."""
     domains, site = age_domains(ctx), site_domain(ctx)
-    pool = ThreadPoolExecutor(max_workers=5, thread_name_prefix="lookup")
+    pool = ThreadPoolExecutor(max_workers=6, thread_name_prefix="lookup")
     try:
         ages = {d: pool.submit(lookups.domain_age, d) for d in domains}
         web = pool.submit(lookups.website, site) if site else None
-        wait([*ages.values(), *([web] if web else [])], timeout=LOOKUP_SECONDS)
+        who = pool.submit(lookups.company, name) if name and hasattr(lookups, "company") else None
+        wait([*ages.values(), *([web] if web else []), *([who] if who else [])], timeout=LOOKUP_SECONDS)
 
         def done(future, fallback):
             try:
@@ -166,6 +200,7 @@ def _look_up(ctx: Context, lookups: Lookups) -> Context:
             online=True,
             ages={d: done(f, AgeResult(d, error="the lookup took too long")) for d, f in ages.items()},
             site=done(web, SiteResult(site, error="the website took too long")) if web else None,
+            found=done(who, CompanyResult(name or "", error="the search took too long")) if who else None,
         )
     finally:
         pool.shutdown(wait=False, cancel_futures=True)
@@ -196,8 +231,10 @@ def run(
             except CompanyFileError as exc:
                 error = exc
     ctx = Context(doc=doc, text=text, proof=proof, company_domain=domain, company=company, company_error=error)
+    named = employer.names(text, brands_named(text)) if text else []
+    search = named[0].name if named and named[0].brand is None else None
     if lookups is not None:
-        ctx = _look_up(ctx, lookups)
+        ctx = _look_up(ctx, lookups, search)
     names = [n for n in ORDER if n in registry] + [n for n in registry if n not in ORDER]
     has_email = any(c.kind == "email" for c in doc.contacts)
     checks = [
@@ -221,6 +258,7 @@ def run(
         proof=proof_line(sig, proof.iss if proof else None, next((c for c in checks if c.id == "claims_match"), None)),
         warnings=_warning_line(checks, text),
         signed=signed,
+        company=_company(ctx, named),
         checks=checks,
     )
     report.next_steps = _next_steps(report, doc.source)

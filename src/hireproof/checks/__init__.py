@@ -6,7 +6,7 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from hireproof.lookups import AgeResult, SiteResult
+from hireproof.lookups import AgeResult, CompanyResult, SiteResult
 from hireproof.proof.company import CompanyFileError, HiringFile
 from hireproof.proof.verify import Outcome
 from hireproof.report import CheckResult, Document, Evidence, Severity, Status
@@ -24,6 +24,7 @@ class Context:
     online: bool = False
     ages: dict[str, AgeResult] = field(default_factory=dict)
     site: SiteResult | None = None
+    found: CompanyResult | None = None  # the named company's official website, if looked up
 
 
 Check = Callable[[Context], CheckResult]
