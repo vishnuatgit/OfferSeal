@@ -1,9 +1,9 @@
 import json
 
-from hireproof import cli, engine
-from hireproof.online import HttpcoreOpener, SafeFetcher
-from hireproof.proof.company import OnlineCompanyFiles
-from hireproof.report import Document
+from offerseal import cli, engine
+from offerseal.online import HttpcoreOpener, SafeFetcher
+from offerseal.proof.company import OnlineCompanyFiles
+from offerseal.report import Document
 
 
 def _setup(tmp_path):

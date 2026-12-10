@@ -1,4 +1,4 @@
-"""End-to-end smoke test for a running HireProof.
+"""End-to-end smoke test for a running OfferSeal.
 
     python scripts/smoke.py http://127.0.0.1:8000
     python scripts/smoke.py https://your-service.onrender.com
@@ -43,7 +43,7 @@ class Smoke:
 
     def request(self, method: str, path: str, data: bytes | None = None, headers: dict | None = None):
         req = urllib.request.Request(self.base + path, data=data, method=method, headers=headers or {})  # noqa: S310 (http/https only, checked in __init__)
-        req.add_header("User-Agent", "HireProof-smoke")
+        req.add_header("User-Agent", "OfferSeal-smoke")
         try:
             with urllib.request.urlopen(req, timeout=self.timeout) as r:  # noqa: S310
                 return r.status, dict(r.headers), r.read().decode("utf-8", "replace")
@@ -85,7 +85,7 @@ class Smoke:
         return headers, body
 
     def run(self) -> int:
-        print(f"HireProof smoke test: {self.base}\n")
+        print(f"OfferSeal smoke test: {self.base}\n")
         started = time.monotonic()
 
         print("Pages")
@@ -95,16 +95,16 @@ class Smoke:
             ("/recruiter", "Is this recruiter official?"),
             ("/companies", "Make your offer letters checkable"),
             ("/examples", "Try it with example offers"),
-            ("/about", "About HireProof"),
+            ("/about", "About OfferSeal"),
             ("/demo", "Try it with two demo letters"),
             ("/health", '"status":"ok"'),
             ("/.well-known/hiring.json", '"kty":"OKP"'),
-            ("/static/manifest.json", '"HireProof"'),
-            ("/static/bg.js", "Three.js Authors"),
+            ("/static/manifest.json", '"OfferSeal"'),
+            ("/screen", "Screen CVs against your job description"),
             ("/robots.txt", "User-agent"),
         ]:
             self.page(path, marker)
-        self.page("/no-such-page", "HireProof", status=404)
+        self.page("/no-such-page", "OfferSeal", status=404)
 
         print("\nSecurity headers")
         low = {k.lower(): v for k, v in headers.items()}
@@ -130,7 +130,7 @@ class Smoke:
 
         print("\nThe proof")
         for variant, want in (("valid", "Signed by"), ("edited", "The code is real, but this letter")):
-            _, letter = self.page(f"/demo/letter/{variant}", "HireProof Demo Labs")
+            _, letter = self.page(f"/demo/letter/{variant}", "OfferSeal Demo Labs")
             found = re.search(r'name="text" value="([^"]*)"', letter)
             if self.expect(f"the {variant} demo letter carries its text", bool(found)):
                 code, _, body = self.form("/check", {"text": html.unescape(found.group(1))})
@@ -174,7 +174,7 @@ class Smoke:
         return 1 if self.failures else 0
 
     def _bytes(self, path: str):
-        req = urllib.request.Request(self.base + path, headers={"User-Agent": "HireProof-smoke"})  # noqa: S310
+        req = urllib.request.Request(self.base + path, headers={"User-Agent": "OfferSeal-smoke"})  # noqa: S310
         try:
             with urllib.request.urlopen(req, timeout=self.timeout) as r:  # noqa: S310
                 return r.status, dict(r.headers), r.read()

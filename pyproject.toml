@@ -3,17 +3,33 @@ requires = ["setuptools>=75", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "hireproof"
-version = "0.1.0.dev0"
+name = "offerseal"
+version = "0.1.0"
 description = "Proof that a job or internship offer is real: signed offer letters, a company hiring file, and warning signs with evidence."
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11"
 authors = [{ name = "vishnuatgit" }]
+keywords = ["job scam", "offer letter", "fake job offer", "internship", "india", "verification", "ed25519", "qr code"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Web Environment",
+    "Framework :: FastAPI",
+    "Intended Audience :: End Users/Desktop",
+    "Intended Audience :: Human Resources",
+    "Natural Language :: English",
+    "Natural Language :: Hindi",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Office/Business",
+    "Topic :: Security",
+]
 dependencies = [
     "certifi==2026.11.20",
     "cryptography==51.0.1",
-    "fastapi==0.166.0",
+    "fastapi==0.167.0",
     "httpcore==1.0.9",
     "jinja2==3.1.6",
     "pillow==13.0.0",
@@ -25,20 +41,26 @@ dependencies = [
     "segno==1.6.6",
     "tldextract==5.4.0",
     "uvicorn==0.56.0",
-    "zxing-cpp==3.2.1",
+    "zxing-cpp==3.2.2",
 ]
+
+[project.urls]
+Homepage = "https://github.com/vishnuatgit/OfferSeal"
+Source = "https://github.com/vishnuatgit/OfferSeal"
+Issues = "https://github.com/vishnuatgit/OfferSeal/issues"
+Changelog = "https://github.com/vishnuatgit/OfferSeal/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
 dev = ["httpx==0.29.0", "pytest==9.2.0", "pytest-cov==7.1.0", "ruff==0.17.6"]
 
 [project.scripts]
-hireproof = "hireproof.cli:main"
+offerseal = "offerseal.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-hireproof = ["data/*.txt", "data/*.json", "web/templates/*.html", "web/static/*"]
+offerseal = ["data/*.txt", "data/*.json", "web/templates/*.html", "web/static/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -46,7 +68,7 @@ pythonpath = ["."]
 addopts = "-q"
 
 [tool.coverage.run]
-source = ["hireproof"]
+source = ["offerseal"]
 
 [tool.ruff]
 line-length = 120

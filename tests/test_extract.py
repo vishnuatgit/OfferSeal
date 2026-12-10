@@ -12,9 +12,9 @@ from email.message import EmailMessage
 import pytest
 from PIL import Image
 
-from hireproof import extract as ex
-from hireproof.cli import main
-from hireproof.proof import qr
+from offerseal import extract as ex
+from offerseal.cli import main
+from offerseal.proof import qr
 
 FEE = "To confirm your joining, pay the registration fee of Rs. 1,850 to UPI ID careersdesk.hr@ybl."
 
@@ -52,7 +52,7 @@ def ocr(monkeypatch):
 
 
 def link_for(demo) -> str:
-    return qr.verify_link("https://hireproof.example", demo.code)
+    return qr.verify_link("https://offerseal.example", demo.code)
 
 
 # ---- images -------------------------------------------------------------------------------------
@@ -120,7 +120,7 @@ def test_verify_page_reads_a_qr_screenshot(client, demo):
     r = client.post("/v", data={"code": ""}, files={"file": ("qr.png", qr_png(link_for(demo)), "image/png")})
     assert r.status_code == 200 and "Signed by" in r.text
     r = client.post("/v", data={"code": ""}, files={"file": ("x.png", qr_png("plain"), "image/png")})
-    assert r.status_code == 400 and "No HireProof QR code" in r.text
+    assert r.status_code == 400 and "No OfferSeal QR code" in r.text
 
 
 # ---- PDFs ---------------------------------------------------------------------------------------

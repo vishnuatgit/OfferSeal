@@ -11,7 +11,7 @@ import json
 import shutil
 from pathlib import Path
 
-from hireproof.proof import jws, keys
+from offerseal.proof import jws, keys
 
 ROOT = Path(__file__).parent / "proof"
 KEYS = ROOT / "keys"

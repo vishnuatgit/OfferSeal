@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% from "_ui.html" import icon, error_box %}
+{% block title %}For companies: sign your offer letters · OfferSeal{% endblock %}
+{% block main %}
+<div class="wrap">
+  <div class="page-head">
+    <h1>Make your offer letters checkable</h1>
+    <p>Scammers copy company names, logos and letterheads, and candidates can't tell the difference. Publish one file and sign your letters, and any candidate can check an offer in seconds. It's free, and there's no account to make anywhere.</p>
+  </div>
+  <ol class="flow">
+    <li><strong>Make a signing key</strong><span>It's made on your own computer. OfferSeal never sees it.</span></li>
+    <li><strong>Publish hiring.json</strong><span>A small file at <code>https://yourdomain/.well-known/hiring.json</code> with your public key and your official hiring emails, numbers and agencies.</span></li>
+    <li><strong>Sign each letter</strong><span>Print the QR code on the letter. Candidates scan it and see your website's name.</span></li>
+  </ol>
+  <div class="cta-row">
+    <a class="btn btn-primary" href="/sign">{{ icon("key") }}Seal a letter in your browser</a>
+    <a class="btn btn-ghost" href="#build">Make your hiring.json</a>
+    <a class="btn btn-ghost" href="/screen">Screen CVs</a>
+  </div>
+  <div class="prose">
+    <h2>Set it up</h2>
+    <p>No installing needed: <a href="/sign">seal letters in your browser</a> (the key is made there and never leaves your computer), and fill in <a href="#build">the form below</a> for hiring.json. For many letters at once, the command-line tool does the same. It needs Python 3.11 or later.</p>
+    <div class="code-block">
+<pre><code id="setup">pip install offerseal
+
+# 1. A private key. Keep it off shared drives and out of git.
+offerseal keys new --out hiring-key.pem --kid 2026-12
+
+# 2. Your company file
+offerseal init --domain example.com --name "Example Labs Private Limited" \
+  --key hiring-key.pem --kid 2026-12 \
+  --phone "+91 90000 00000:call,whatsapp" --agency "Example Staffing=examplestaffing.example" \
+  --careers https://example.com/careers --out hiring.json
+
+# 3. Sign a letter: writes the code, a PNG and an SVG QR code
+offerseal sign --key hiring-key.pem --kid 2026-12 --iss example.com \
+  --name "Ananya Rao" --role "Software Engineering Intern" \
+  --start 2027-01-11 --pay "INR 25,000 per month" --out-dir letters/ananya</code></pre>
+      <button class="btn btn-ghost btn-sm copy" type="button" data-copy="setup" hidden>Copy</button>
+    </div>
+    <p>Upload <code>hiring.json</code> to the <code>/.well-known/</code> folder on your website and print the QR code on the letter. Then check it yourself with <code>offerseal verify @letters/ananya/link.txt</code>.</p>
+
+    <h2 id="build">Or fill in a form to make hiring.json</h2>
+    <p>Make your key on the <a href="/sign">sign page</a> (or with <code>offerseal keys new</code>) and paste only its public part here. Nothing you type is stored.</p>
+  </div>
+  {% if built %}
+  <section class="card card-lg built" aria-labelledby="built-title">
+    <h3 id="built-title" class="h-md">Your hiring.json is ready</h3>
+    <p>Publish it at <code>{{ publish_url }}</code>, then sign a letter and check it here.</p>
+    <div class="code-block">
+<pre><code id="built-json">{{ built }}</code></pre>
+      <button class="btn btn-ghost btn-sm copy" type="button" data-copy="built-json" hidden>Copy</button>
+    </div>
+  </section>
+  {% endif %}
+  <form class="card card-lg company-form" method="post" action="/companies#build" data-key-guard>
+    {{ error_box(error) }}
+    <div class="notice notice-error" role="alert" data-key-warning hidden>{{ icon("alert") }}<p>That is a private key. Never paste it anywhere, including here. Paste only the public part <code>offerseal keys new</code> printed.</p></div>
+    <div class="grid-2">
+      <label class="field"><span>Company name</span>
+        <input type="text" name="name" required maxlength="200" value="{{ form.name or '' }}" placeholder="Example Labs Private Limited" autocomplete="organization">
+      </label>
+      <label class="field"><span>Website</span>
+        <input type="text" name="domain" required maxlength="253" value="{{ form.domain or '' }}" placeholder="example.com" autocomplete="off" spellcheck="false" inputmode="url">
+      </label>
+    </div>
+    <label class="field"><span>Public key</span>
+      <textarea class="code-input" name="key" required spellcheck="false" autocomplete="off" placeholder='{ "kid": "2026-12", "kty": "OKP", "crv": "Ed25519", "x": "…" }'>{{ form.key or '' }}</textarea>
+      <span class="hint">What <code>offerseal keys new</code> printed. Never the private key file.</span>
+    </label>
+    <label class="field"><span>Email domains your recruiters write from</span>
+      <input type="text" name="emails" maxlength="2000" value="{{ form.emails or '' }}" placeholder="Your website's domain if empty" autocomplete="off" spellcheck="false">
+      <span class="hint">Separate several with commas. Subdomains count too.</span>
+    </label>
+    <label class="field"><span>Hiring phone numbers <span class="muted">(optional)</span></span>
+      <textarea name="phones" rows="2" spellcheck="false" placeholder="+91 90000 00000 (call, WhatsApp)">{{ form.phones or '' }}</textarea>
+      <span class="hint">One per line. Shared hiring numbers only, never a staff member's own: this file is public.</span>
+    </label>
+    <label class="check"><input type="checkbox" name="never_charges"{% if form.never_charges %} checked{% endif %}> <span>We never charge candidates any fee. Offers that ask for one will be flagged.</span></label>
+    <details class="more"{% if form.agencies or form.careers or form.portals or form.cin or form.kid %} open{% endif %}>
+      <summary>More details <span class="muted">(optional)</span></summary>
+      <label class="field"><span>Recruitment agencies you work with</span>
+        <textarea name="agencies" rows="2" spellcheck="false" placeholder="Example Staffing, examplestaffing.com">{{ form.agencies or '' }}</textarea>
+        <span class="hint">One per line: the name, then a comma and its website.</span>
+      </label>
+      <div class="grid-2">
+        <label class="field"><span>Careers page</span>
+          <input type="url" name="careers" maxlength="500" value="{{ form.careers or '' }}" placeholder="https://example.com/careers" spellcheck="false">
+        </label>
+        <label class="field"><span>CIN</span>
+          <input type="text" name="cin" maxlength="21" value="{{ form.cin or '' }}" placeholder="U72900KA2020PTC123456" autocomplete="off" spellcheck="false">
+        </label>
+      </div>
+      <label class="field"><span>Your pages on job portals</span>
+        <textarea name="portals" rows="2" spellcheck="false" placeholder="https://www.naukri.com/…">{{ form.portals or '' }}</textarea>
+        <span class="hint">One web address per line.</span>
+      </label>
+      <label class="field"><span>Key name (kid)</span>
+        <input type="text" name="kid" maxlength="64" value="{{ form.kid or '' }}" placeholder="Taken from the key, or this month" autocomplete="off" spellcheck="false">
+      </label>
+    </details>
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit" name="action" value="preview">Make hiring.json {{ icon("arrow") }}</button>
+      <button class="btn btn-ghost" type="submit" name="action" value="download">Download it</button>
+    </div>
+  </form>
+  <div class="prose">
+
+    <h2>What goes in the file</h2>
+    <table class="table">
+      <thead><tr><th>Field</th><th>What it's for</th></tr></thead>
+      <tbody>
+        <tr><td><code>keys</code></td><td>Your public signing keys. Each one is <code>active</code>, <code>retired</code> (old letters still check out) or <code>revoked</code> (the key leaked, so its letters show "could not verify").</td></tr>
+        <tr><td><code>email_domains</code></td><td>The email domains your recruiters write from. An offer from any other address gets flagged.</td></tr>
+        <tr><td><code>phone_numbers</code></td><td>Shared hiring numbers, and whether they take calls or WhatsApp. Never a staff member's personal number, because this file is public.</td></tr>
+        <tr><td><code>agencies</code></td><td>Recruitment agencies you really work with.</td></tr>
+        <tr><td><code>never_charges_candidates</code></td><td>Your promise that you never charge candidates a fee. Offers asking for one get flagged.</td></tr>
+      </tbody>
+    </table>
+    <p>See a real example: <a href="/.well-known/hiring.json">the demo company's file</a>. The full format is in the repository's <code>docs/hiring-json.md</code> (draft 0.1).</p>
+
+    <h2>What a signature proves, and what it doesn't</h2>
+    <ul>
+      <li>It proves the letter was signed with a key listed on your website, and that the signed details weren't changed.</li>
+      <li>It doesn't prove your company is honest. That's why OfferSeal always shows your website's name in large type and still runs the warning-sign checks.</li>
+      <li>The QR code holds only details already printed on the letter, so it reveals nothing new.</li>
+    </ul>
+    <h2>If a key leaks</h2>
+    <p>Set its <code>status</code> to <code>revoked</code> in your file and make a new key. Every letter signed with the old key will then say "could not verify; confirm with the company".</p>
+  </div>
+</div>
+{% endblock %}

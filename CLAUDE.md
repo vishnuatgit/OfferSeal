@@ -1,17 +1,17 @@
-# HireProof
+# OfferSeal
 
 Proof that a job or internship offer is real. Companies publish `/.well-known/hiring.json` (signing keys and official hiring channels) and sign offer letters as a QR code; students verify. Offers with no proof get a warning-sign check that shows its evidence. It never calls a company a fraud. Built first for Indian students, freshers and small companies.
 
-## Status (10 Dec 2026)
+## Status (11 Dec 2026)
 
-Phase one (the prototype) is built: steps 0–3, 6, 7 and 8 of the build plan, apart from the Render setup the author does. Phase two is under way: new inputs (screenshots, scans, email files, QR codes from photos), the nine new checks, test and deploy readiness (scripts/smoke.py), the companies hiring.json form, the Python library, 40 samples and the CI accuracy gate are done. A personal project for now (a placement-cell pilot may come later). Scope Draft 2 put proof first after a market check found free warning-sign checkers already exist.
+Phase one (the prototype) is built: steps 0–3, 6, 7 and 8 of the build plan, apart from the Render setup the author does. Phase two is nearly done: new inputs (screenshots, scans, email files, QR codes from photos), the nine new checks, test and deploy readiness (scripts/smoke.py), the companies hiring.json form, the Python library, 40 samples, the CI accuracy gate, the security review, release setup (PyPI workflow, docs/releasing.md), the company lookup (official website of the company an offer names), the CV screener (`/screen`) and browser signing (`/sign`) are done. Named HireProof until 10 Dec 2026; the GitHub repository is still vishnuatgit/HireProof. A personal project for now (a placement-cell pilot may come later). Scope Draft 2 put proof first after a market check found free warning-sign checkers already exist.
 - `docs/scope.md`: the problem, the four-part solution, the 22 checks, how the proof works, privacy, measurement, dated sources.
 - `docs/phase-1-plan.md`: phase one, the prototype (about 38 h by hand), step by step.
 - `docs/build-plan.md`: steps 0–10 with "done when" for each, grouped into phase one (the prototype) and phase two (the rest of v0.1).
 - `docs/data-plan.md`: how samples and signed-letter fixtures are made, labelled and kept.
 - `docs/brd.md`: business requirements and phase one acceptance; `docs/hiring-json.md`: the spec; `docs/architecture.md`: the code layout.
 
-**Next step:** the author sets up Render (README, Deploy). Phase two continues with the security review, release setup and docs (milestone 4). Build only when the author says so; the author decides pace.
+**Next step:** the author sets up Render (README, Deploy), tests on a phone and finds beta users; then the repository goes public and v0.1.0 is published (docs/releasing.md). Build only when the author says so; the author decides pace.
 
 ## Owner and context
 
@@ -43,5 +43,5 @@ Phase one (the prototype) is built: steps 0–3, 6, 7 and 8 of the build plan, a
 ## Environment
 
 - Windows 11, Git Bash and PowerShell, Python 3.11.9.
-- Tesseract is **not** installed locally, so OCR tests must mock it or skip cleanly; the Docker image installs it.
+- Tesseract is installed locally (`C:\Program Files\Tesseract-OCR`, found automatically) but not in CI's test job, so OCR tests must mock it or skip cleanly; the Docker image installs it.
 - Create the project's virtual environment as `.venv`.

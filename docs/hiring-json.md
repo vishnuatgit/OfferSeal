@@ -1,6 +1,6 @@
 # hiring.json and signed hiring documents
 
-Specification, draft 0.1, 9 Dec 2026. MIT licence. Anyone may implement it; HireProof is one verifier among any number.
+Specification, draft 0.1, 9 Dec 2026. MIT licence. Anyone may implement it; OfferSeal is one verifier among any number.
 
 The key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
 
@@ -43,7 +43,7 @@ Each key is an Ed25519 public key as a JWK (RFC 7517, RFC 8037) with two extra m
 | `status` | Meaning for verifiers |
 |---|---|
 | `active` | In use. Letters verify. |
-| `retired` | No new letters are signed with it. Letters signed earlier still verify. |
+| `retired` | No new letters are signed with it. Letters signed earlier still verify. Add `"until": "YYYY-MM-DD"`, its last signing day, and verifiers then refuse letters dated later. |
 | `revoked` | The key leaked. Every letter signed with it MUST show "could not verify; confirm with the company", whatever its date, because a leaked key can sign any date. |
 
 `kid` is at most 64 characters and unique within the file. A file SHOULD list at most 20 keys.

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/vishnuatgit/HireProof/docs/hiring.schema.json",
+  "$id": "https://github.com/vishnuatgit/OfferSeal/docs/hiring.schema.json",
   "title": "hiring.json, draft 0.1",
   "description": "A company's hiring keys and official hiring channels, served at https://<domain>/.well-known/hiring.json. Unknown fields are ignored by verifiers.",
   "type": "object",

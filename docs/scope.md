@@ -1,4 +1,4 @@
-# HireProof: project scope
+# OfferSeal: project scope
 
 Draft 2, 8 Dec 2026. Draft 1 planned a warning-sign checker for offers. A market check the same day found many free checkers that already do that (section 15). So Draft 2 puts **proof** first, and the checker becomes the fallback for offers that carry no proof. Draft 1 is in the git history; it built on the 5 Nov proposal (`saas-market-research/docs/plan/flagship-offer-verifier.md`).
 
@@ -32,7 +32,7 @@ Colleges face the same gap from the other side: they can't confirm a student's i
    - It puts the result on the letter as a QR code.
    - The QR code holds the signed details: the company's domain, the candidate's name, the role, the start date and the date of issue.
 3. **Anyone can check.**
-   - **A signed letter:** the student scans the QR code with a phone camera or uploads the letter. HireProof fetches the company's file and shows one of three answers:
+   - **A signed letter:** the student scans the QR code with a phone camera or uploads the letter. OfferSeal fetches the company's file and shows one of three answers:
      - "Signed by example.com on 5 Jan for [name], [role]; unchanged since";
      - "The signature does not match: the letter was changed, or the code was not made by example.com";
      - "Could not verify", with the reason (for example, the file could not be fetched or the key was revoked).
@@ -49,11 +49,11 @@ Colleges face the same gap from the other side: they can't confirm a student's i
 |---|---|---|
 | Core idea | Proof first; warning signs as the fallback | Free warning-sign checkers already exist (section 15). The 8 Dec searches found no free, self-serve way for a small company to prove its offers. |
 | The company file | `/.well-known/hiring.json`, an open spec kept in this repository under MIT like the code. The name is product-neutral, so any tool can read the file | Well-known URIs are defined in RFC 8615. The IANA registry has no hiring entry (checked 8 Dec). |
-| Signature format | JWS (RFC 7515) using EdDSA with Ed25519 keys (RFC 8037). Keys are published as JWK (RFC 7517). Only EdDSA is accepted, in a small implementation of our own built on `cryptography` | Open standards with free libraries in every language, so other tools can verify letters without HireProof. Accepting a single algorithm rules out the usual JWS algorithm-confusion attacks. |
-| Trust anchor | The company's own domain over HTTPS. HireProof keeps no registry, approves no one and issues no "verified" badge | Nothing to sell and nothing to fake, with no accounts and no database |
-| Private keys | Each company makes and keeps its own key on its own computer; HireProof never sees it | A key on our server would make HireProof the target |
+| Signature format | JWS (RFC 7515) using EdDSA with Ed25519 keys (RFC 8037). Keys are published as JWK (RFC 7517). Only EdDSA is accepted, in a small implementation of our own built on `cryptography` | Open standards with free libraries in every language, so other tools can verify letters without OfferSeal. Accepting a single algorithm rules out the usual JWS algorithm-confusion attacks. |
+| Trust anchor | The company's own domain over HTTPS. OfferSeal keeps no registry, approves no one and issues no "verified" badge | Nothing to sell and nothing to fake, with no accounts and no database |
+| Private keys | Each company makes and keeps its own key on its own computer; OfferSeal never sees it | A key on our server would make OfferSeal the target |
 | Verification | Done on the server in v0.1. The signed code travels in the URL fragment (`#…`), so it never reaches access logs. The CLI can verify offline | Simple, and private enough; checking in the browser comes later |
-| Name | HireProof (`hireproof` is free on PyPI, checked 8 Dec) | Proof before you accept a hire. It sits alongside ArchLens, DeepBell and SupplyTrace |
+| Name | OfferSeal (`offerseal` is free on PyPI, checked 8 Dec) | Proof before you accept a hire. It sits alongside ArchLens, DeepBell and SupplyTrace |
 | Repository | Private on GitHub until v0.1 is ready, then public under the MIT licence | The author asked for a private repo while it is being built |
 | Cost | Free tools only: open-source libraries, the Render free tier, no paid APIs | A standing rule for portfolio projects |
 | Language and stack | Python 3.11+, FastAPI, server-rendered pages with a strict CSP | The same proven stack as the other three projects |
@@ -85,7 +85,7 @@ User stories for v0.1:
 
 **Developers**
 
-9. I run `hireproof check offer.pdf` or `hireproof verify` offline, so nothing leaves my laptop. I can also read `hiring.json` and verify a signature in any language from the spec alone.
+9. I run `offerseal check offer.pdf` or `offerseal verify` offline, so nothing leaves my laptop. I can also read `hiring.json` and verify a signature in any language from the spec alone.
 
 ## 5. Scope by version
 
@@ -94,15 +94,15 @@ User stories for v0.1:
   - the `hiring.json` spec (draft 0.1), with a JSON Schema and examples;
   - the signed-letter format and its QR code;
   - a CLI:
-    - `hireproof keys new` makes a key pair;
-    - `hireproof init` writes `hiring.json`;
-    - `hireproof sign` outputs the QR code as PNG and SVG;
-    - `hireproof verify` checks a letter or a code;
+    - `offerseal keys new` makes a key pair;
+    - `offerseal init` writes `hiring.json`;
+    - `offerseal sign` outputs the QR code as PNG and SVG;
+    - `offerseal verify` checks a letter or a code;
   - web pages:
     - a verify page, which the QR code opens;
     - a "check a recruiter" form;
     - a page for companies that builds `hiring.json` from a form (no keys involved);
-  - a demo issuer: the deployed app publishes its own `hiring.json` for a fictional "HireProof Demo Labs" and signs sample letters, all labelled as demos.
+  - a demo issuer: the deployed app publishes its own `hiring.json` for a fictional "OfferSeal Demo Labs" and signs sample letters, all labelled as demos.
 - **Inputs:**
   - pasted text;
   - text PDFs;
@@ -114,7 +114,7 @@ User stories for v0.1:
   - a web page;
   - a JSON API (`POST /api/v1/check` and `POST /api/v1/verify`);
   - a CLI;
-  - a Python library (`hireproof.check_text`, `hireproof.verify`).
+  - a Python library (`offerseal.check_text`, `offerseal.verify`).
 - **Quality:**
   - tests;
   - signed-letter fixtures covering every way we know to tamper with a letter;
@@ -150,7 +150,7 @@ User stories for v0.1:
 - A bulk mode for placement cells.
 
 **Never**
-- **Labels:** calling a company a fraud; publishing lists of "fake companies"; a paid or approved "verified by HireProof" badge.
+- **Labels:** calling a company a fraud; publishing lists of "fake companies"; a paid or approved "verified by OfferSeal" badge.
 - **Data:** storing documents by default; crowd-sourced accusations; holding anyone's private key.
 - **Sources:** scraping sites behind captchas (such as the MCA portal); paid APIs.
 - **Channels:** a WhatsApp bot (the WhatsApp Business API costs money).
@@ -247,7 +247,7 @@ That is 22 checks: 19 in v0.1 and 3 in v0.2.
 - **Signed details:** `iss` (the company domain), `jti` (the letter's own ID), `iat` (the date of issue), `doc` (`offer` now; `certificate` in v0.2), `name`, `role`, `start` and, optionally, `pay`.
 - **The QR code** holds `https://<verifier>/v#<signed code>`.
   - **It stays out of logs.** The code sits after the `#`, so the browser never sends it in the request line and it never reaches server access logs. The page's script sends it to `/api/v1/verify` in the request body instead.
-  - **It doesn't depend on HireProof.** Any verifier can read the code: the CLI, another deployment, or someone who pastes it in.
+  - **It doesn't depend on OfferSeal.** Any verifier can read the code: the CLI, another deployment, or someone who pastes it in.
 - **Size:** the signature is 64 bytes. With the header, the details and the address, the code is roughly 500 characters, which fits a QR code a few centimetres wide. Step 2 of the build plan tests real print sizes.
 - **The QR code reveals nothing new.** The signed details are the ones already printed on the letter.
 
@@ -255,7 +255,7 @@ That is 22 checks: 19 in v0.1 and 3 in v0.2.
 
 1. **Read the code:** from a camera scan, a photo, a PDF or a paste. Anything over 4 KB is refused.
 2. **Check the header:** refuse anything but `alg: EdDSA`. Also refuse `jku`, `jwk`, `x5u` and `x5c` headers, so a key is never taken from the letter itself.
-3. **Fetch the company file:** `iss` must be a plain domain name. HireProof fetches `https://<iss>/.well-known/hiring.json` with these limits:
+3. **Fetch the company file:** `iss` must be a plain domain name. OfferSeal fetches `https://<iss>/.well-known/hiring.json` with these limits:
    - HTTPS only;
    - public IP addresses only;
    - redirects only within the same registrable domain, at most 3;
@@ -271,7 +271,7 @@ That is 22 checks: 19 in v0.1 and 3 in v0.2.
 | Attack | Answer |
 |---|---|
 | Signing from a look-alike domain | The domain is shown in large type with its age and the look-alike checks; a signature never hides a warning |
-| A fake QR code that opens a look-alike "verifier" page that always says "signed" | Students are told to open HireProof themselves; the home page also accepts a photo of the QR code or a pasted code |
+| A fake QR code that opens a look-alike "verifier" page that always says "signed" | Students are told to open OfferSeal themselves; the home page also accepts a photo of the QR code or a pasted code |
 | A real QR code copied from someone else's letter | The verify page shows the signed name and asks "Is this your name?"; `claims_match` catches it when the letter is uploaded |
 | A leaked key | The company revokes it in the file; letters signed with it then show "could not verify" |
 | An edited letter with the original QR code | `claims_match` compares the text with the signed details |
@@ -279,7 +279,7 @@ That is 22 checks: 19 in v0.1 and 3 in v0.2.
 ## 8. How it is built
 
 ```
-src/hireproof/
+src/offerseal/
   extract/      text from paste, PDF (pypdf), image (Tesseract), email (stdlib email)
   proof/        hiring.json model and fetch, JWS sign and verify (EdDSA only), QR make and read
   checks/       one module per group of checks; each check is a pure function of the extracted document
@@ -287,7 +287,7 @@ src/hireproof/
   engine.py     runs the checks, builds the report
   report.py     result model (pydantic), proof line, warning line, next steps
   online.py     safe HTTP client shared by the company-file fetch, RDAP and website checks
-  cli.py        hireproof check | verify | sign | keys | init
+  cli.py        offerseal check | verify | sign | keys | init
   web/          FastAPI app, Jinja templates, static CSS and JS
 eval/           labelled samples, signed-letter fixtures, harness, results
 tests/          unit tests per check, proof, engine, API, CLI, the eval gate
@@ -312,9 +312,9 @@ tests/          unit tests per check, proof, engine, API, CLI, the eval gate
 
 - **Uploads** are read in memory, size-limited (5 MB) and dropped after the response. Logs record the check IDs and timings, never document text or signed details.
 - **The signed code** travels in the URL fragment and the request body, never in the query string.
-- **The company file** is fetched by HireProof's server, so the company sees HireProof's address, not the student's.
+- **The company file** is fetched by OfferSeal's server, so the company sees OfferSeal's address, not the student's.
 - **Private keys:**
-  - HireProof never holds one.
+  - OfferSeal never holds one.
   - Companies get short instructions: keep the key off shared drives, and here is how to revoke it.
 - **Rate limits:** results are rate-limited per client, with the same proxy-aware client address as ArchLens.
 - **No verdicts about companies.** Every warning is about the text in front of the user, with the quote shown. A valid signature is a fact about the document, not about the company.
@@ -356,7 +356,7 @@ tests/          unit tests per check, proof, engine, API, CLI, the eval gate
 
 ## 12. Timeline
 
-Building starts when the author says so. HireProof is a personal project for now.
+Building starts when the author says so. OfferSeal is a personal project for now.
 
 | Phase | Work | Size |
 |---|---|---|
@@ -374,7 +374,7 @@ Building starts when the author says so. HireProof is a personal project for now
 |---|---|
 | No company adopts the file | Start with 2 or 3 pilots the author knows. The app hosts a demo issuer. The warning-sign checker works with no adoption at all. |
 | A scammer signs from a look-alike domain | The signature proves only who controls the domain. The domain is shown in large type with its age and the look-alike checks, and a signature never hides a warning. |
-| A fake QR code points to a fake verifier page | Tell students to open HireProof themselves; accept a photo of the QR code or a pasted code on the home page. |
+| A fake QR code points to a fake verifier page | Tell students to open OfferSeal themselves; accept a photo of the QR code or a pasted code on the home page. |
 | A company loses or leaks its key | Key rotation and revocation in the file; a revoked key gives "could not verify". |
 | A small company's site builder can't serve `/.well-known/` files | Test the pilots' hosts; a DNS TXT record for the key comes in v0.2. |
 | The free Render address in printed QR codes changes | The signed code works in any verifier: the CLI, any deployment, or a paste. |
@@ -414,7 +414,7 @@ Building starts when the author says so. HireProof is a personal project for now
 - **Files on a company's own domain:**
   - **No hiring entry yet:** the [IANA well-known URI registry](https://www.iana.org/assignments/well-known-uris/well-known-uris.xhtml) has 116 entries and no hiring, jobs or careers entry (CSV checked 8 Dec).
   - **The nearest, `ojobpub.json`** ([oJobPub](https://docs.letsemploy.org/ojobpub/specification/), letsemploy.org, Switzerland; registered as provisional in May 2026; spec still a draft): a job-listings feed with no contacts or keys. Its [FAQ](https://docs.letsemploy.org/faq/) leaves contact data out on purpose.
-  - **The general idea is not new:** [DIF's `did-configuration.json`](https://identity.foundation/.well-known/resources/did-configuration) links a domain to signing identities, and DKIM and `security.txt` (RFC 9116) publish keys and contacts on a domain. HireProof applies the idea to hiring, with a file a small company can write in minutes.
+  - **The general idea is not new:** [DIF's `did-configuration.json`](https://identity.foundation/.well-known/resources/did-configuration) links a domain to signing identities, and DKIM and `security.txt` (RFC 9116) publish keys and contacts on a domain. OfferSeal applies the idea to hiring, with a file a small company can write in minutes.
 - **Withdrawn offers in 2026:**
   - Oracle withdrew [IIT and NIT offers](https://www.businesstoday.in/technology/story/oracle-revokes-placement-offers-iit-kanpur-fresher-says-he-hit-rock-bottom-right-at-the-finish-line-531658-2026-05-15) and withdrew one developer's offer [twice](https://businesstoday.in/technology/news/story/oracle-revokes-software-developers-job-offer-again-just-5-days-before-joining-date-549817-2026-08-18);
   - over [1,000 freshers](https://www.freepressjournal.in/tech/over-1000-freshers-left-in-limbo-as-tech-mahindra-reportedly-stalls-onboarding) waited on Tech Mahindra.
@@ -425,7 +425,7 @@ Building starts when the author says so. HireProof is a personal project for now
 - **Datasets:** public sets cover [job posts](https://huggingface.co/datasets/Aioshi/smolified-fakejob) and [scam calls](https://www.ijcai.org/proceedings/2026/786); none of Indian offer letters was found.
 
 **For the phase-two checks, read 9 Dec 2026**
-- **Big employers' hiring domains** (`src/hireproof/data/brands.json`, each entry with its page):
+- **Big employers' hiring domains** (`src/offerseal/data/brands.json`, each entry with its page):
   - **fraud notices:** HCLTech ("We only send emails from @hcltech.com"), Tech Mahindra (a 2017 PDF), Accenture, Deloitte, Amazon India ("always comes from an @amazon.com email address"), Google, IBM, Reliance Industries;
   - **careers sites only:** Wipro, Cognizant, Capgemini, Microsoft, Genpact.
   - **Left out:** TCS and Infosys (their pages refused automated reads, so check them by hand), and Flipkart, Airtel and LTIMindtree (their email domains weren't confirmed).

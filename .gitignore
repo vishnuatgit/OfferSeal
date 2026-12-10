@@ -21,5 +21,3 @@ samples-private/
 # CLI output
 signed/
 
-# the background build (frontend/): dependencies are installed, never committed
-frontend/node_modules/

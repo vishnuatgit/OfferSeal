@@ -11,10 +11,10 @@ import pytest
 from stdnum.in_ import gstin
 
 from eval.fixtures import seed_dirs, seed_report
-from hireproof import engine
-from hireproof.lookups import AgeResult, OnlineLookups, SiteResult
-from hireproof.online import FetchError
-from hireproof.report import Document, EmailInfo, PdfInfo, Severity, Status
+from offerseal import engine
+from offerseal.lookups import AgeResult, OnlineLookups, SiteResult
+from offerseal.online import FetchError
+from offerseal.report import Document, EmailInfo, PdfInfo, Severity, Status
 
 NEW = {
     "brand_impersonation",
@@ -307,7 +307,7 @@ def test_no_new_check_fires_on_a_genuine_sample(folder):
 
 def test_the_sender_of_an_email_file_counts_as_company_identity():
     """An offer uploaded as .eml: the From address is a contact, not text, but still says who the company is."""
-    from hireproof.report import Contact
+    from offerseal.report import Contact
 
     text = "Offer letter. We are happy to offer you the role of Analyst. Reply to accept."
     alone = engine.run(Document(text=text)).by_id("missing_identity")

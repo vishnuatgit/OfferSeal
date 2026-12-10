@@ -13,7 +13,7 @@ FROM python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f44
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PIP_NO_CACHE_DIR=1 OMP_THREAD_LIMIT=1
 COPY --from=build /wheels /wheels
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng \
+    && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng tesseract-ocr-hin \
     && rm -rf /var/lib/apt/lists/* \
     && pip install --no-index /wheels/* && rm -rf /wheels \
     && useradd --create-home --uid 1000 app
@@ -26,4 +26,4 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
 # PORT is set by hosts such as Render. `exec` lets uvicorn receive SIGTERM directly.
 # No access log: it would record every visitor's IP address, and the privacy page promises only check names
 # and timing are logged.
-CMD ["sh", "-c", "exec uvicorn hireproof.web.app:app --host 0.0.0.0 --port ${PORT:-8000} --no-server-header --no-access-log"]
+CMD ["sh", "-c", "exec uvicorn offerseal.web.app:app --host 0.0.0.0 --port ${PORT:-8000} --no-server-header --no-access-log"]

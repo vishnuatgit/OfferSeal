@@ -1,4 +1,4 @@
-# HireProof: sample data plan
+# OfferSeal: sample data plan
 
 How the test data is collected, labelled and kept, so the benchmark is honest and nobody's personal data leaks. It goes with [scope.md](scope.md) section 10 and [build-plan.md](build-plan.md) steps 0, 2 and 7.
 

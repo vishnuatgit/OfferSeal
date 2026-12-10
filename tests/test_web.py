@@ -7,11 +7,11 @@ import pytest
 from fastapi.testclient import TestClient
 from starlette.formparsers import MultiPartParser
 
-from hireproof.proof.company import StaticCompanyFiles
-from hireproof.web.app import create_app
-from hireproof.web.security import client_ip
+from offerseal.proof.company import StaticCompanyFiles
+from offerseal.web.app import create_app
+from offerseal.web.security import client_ip
 
-TEMPLATES = Path(__file__).parents[1] / "src/hireproof/web/templates"
+TEMPLATES = Path(__file__).parents[1] / "src/offerseal/web/templates"
 CANARY = "Zebra-Canary-7731"
 
 
@@ -129,7 +129,7 @@ def test_uploads_stay_in_memory():
 
 
 def test_rate_limit(monkeypatch, demo):
-    monkeypatch.setenv("HIREPROOF_RATE_LIMIT", "2")
+    monkeypatch.setenv("OFFERSEAL_RATE_LIMIT", "2")
     c = TestClient(create_app(files=StaticCompanyFiles({}), demo=demo))
     codes = [c.post("/api/v1/check", json={"text": "hi"}).status_code for _ in range(3)]
     assert codes == [200, 200, 429]
@@ -157,7 +157,7 @@ def test_no_document_text_or_signed_details_in_logs(client, demo, caplog):
 
 
 def test_examples_page_lists_every_sample(client):
-    from hireproof.data import samples
+    from offerseal.data import samples
 
     r = client.get("/examples")
     assert r.status_code == 200
@@ -165,11 +165,11 @@ def test_examples_page_lists_every_sample(client):
         assert s["title"] in r.text.replace("&#39;", "'")
 
 
-@pytest.mark.parametrize("sample_id", [s["id"] for s in __import__("hireproof.data").data.samples()])
+@pytest.mark.parametrize("sample_id", [s["id"] for s in __import__("offerseal.data").data.samples()])
 def test_each_example_gives_its_expected_result(client, sample_id):
-    from hireproof import engine
-    from hireproof.data import sample
-    from hireproof.report import Document, Status
+    from offerseal import engine
+    from offerseal.data import sample
+    from offerseal.report import Document, Status
 
     s = sample(sample_id)
     fired = {c.id for c in engine.run(Document(text=s["text"])).checks if c.status == Status.WARNING}
@@ -206,7 +206,7 @@ def test_link_preview_and_theme_assets(client):
 
 
 def test_static_files_are_fingerprinted(client):
-    from hireproof.web.app import _asset_version
+    from offerseal.web.app import _asset_version
 
     html = client.get("/").text
     assert f"/static/app.css?v={_asset_version()}" in html
@@ -239,10 +239,10 @@ def test_api_errors_never_echo_the_submitted_text(client):
 
 def test_uploads_wait_their_turn(client, monkeypatch):
     """With every reading slot taken, an upload gets a clear 'busy' message instead of piling up."""
-    import hireproof.web.app as web
+    import offerseal.web.app as web
 
     monkeypatch.setattr(web, "READ_QUEUE_SECONDS", 0.05)
-    monkeypatch.setenv("HIREPROOF_READ_SLOTS", "0")
+    monkeypatch.setenv("OFFERSEAL_READ_SLOTS", "0")
     busy = TestClient(web.create_app(files=StaticCompanyFiles({})))
     r = busy.post("/check", files={"file": ("x.pdf", b"%PDF-1.4 x", "application/pdf")})
     assert r.status_code == 400 and "busy" in r.text
@@ -254,16 +254,15 @@ def test_health_reports_the_deployed_commit(monkeypatch):
     assert j["status"] == "ok" and j["commit"] == "0123456789ab"
 
 
-def test_background_is_optional_compressed_and_cached(client):
+def test_static_files_are_compressed_and_cached_but_pages_are_not(client):
     page = client.get("/")
-    assert 'data-backdrop="/static/bg.js?v=' in page.text and 'data-bg="hero"' in page.text
-    assert 'data-bg="quiet"' in client.get("/about").text
     assert "content-encoding" not in page.headers  # pages are never compressed (BREACH)
-    js = client.get("/static/bg.js?v=1", headers={"Accept-Encoding": "gzip"})
-    assert js.status_code == 200 and js.headers["content-encoding"] == "gzip"
-    assert "immutable" in js.headers["cache-control"] and "Three.js Authors" in js.text  # its MIT notice ships with it
-    assert "immutable" not in client.get("/static/bg.js").headers.get("cache-control", "")
+    css = client.get("/static/app.css?v=1", headers={"Accept-Encoding": "gzip"})
+    assert css.status_code == 200 and css.headers["content-encoding"] == "gzip"
+    assert "immutable" in css.headers["cache-control"]
+    assert "immutable" not in client.get("/static/app.css").headers.get("cache-control", "")
     assert "script-src 'self'" in page.headers["content-security-policy"]
+    assert "bg.js" not in page.text and client.get("/static/bg.js").status_code == 404
 
 
 def test_upload_accepts_a_pasted_screenshot(client):

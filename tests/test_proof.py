@@ -1,11 +1,11 @@
 import pytest
 
 from eval.fixtures import fixture_dirs, run_fixture
-from hireproof import engine
-from hireproof.checks.proof import _date_found, _pay_found
-from hireproof.proof.company import StaticCompanyFiles
-from hireproof.report import Contact, Document, Status
-from hireproof.text import fold
+from offerseal import engine
+from offerseal.checks.proof import _date_found, _pay_found
+from offerseal.proof.company import StaticCompanyFiles
+from offerseal.report import Contact, Document, Status
+from offerseal.text import fold
 
 
 @pytest.mark.parametrize("folder", fixture_dirs(), ids=lambda p: p.name)
@@ -50,7 +50,7 @@ def test_demo_letters(demo):
         (Contact(kind="phone", value="+91 90000 00000", channel="whatsapp"), True),
         (Contact(kind="phone", value="9000000000"), True),
         (Contact(kind="phone", value="+91 98765 43210", channel="whatsapp"), False),
-        (Contact(kind="email", value="careers@demo.hireproof.test"), True),
+        (Contact(kind="email", value="careers@demo.offerseal.test"), True),
         (Contact(kind="email", value="demo.labs.hr@gmail.com"), False),
         (Contact(kind="agency", value="Example Staffing (fictional)"), True),
         (Contact(kind="agency", value="Quick Jobs Consultancy"), False),

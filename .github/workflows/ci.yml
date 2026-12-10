@@ -51,25 +51,10 @@ jobs:
           python-version: ${{ matrix.python-version }}
           cache: pip
       - run: pip install -r requirements.txt -e ".[dev]"
-      - run: pytest --cov=hireproof --cov-report=term-missing --cov-fail-under=92
+      - run: pytest --cov=offerseal --cov-report=term-missing --cov-fail-under=92
       # The accuracy gate: fails if a fixture fails or the (synthetic) seed results get worse than eval/baseline.json.
       - name: Accuracy gate (synthetic samples)
         run: python -m eval.run --gate
-
-  frontend:
-    name: frontend (the built background matches its source)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      # The runner's own Node; exact versions and checksums come from package-lock.json; no install scripts run.
-      - run: npm ci --ignore-scripts --no-audit --no-fund
-        working-directory: frontend
-      - run: npm run build
-        working-directory: frontend
-      - name: bg.js is the build of frontend/src (rebuild with `npm run build` in frontend/ and commit)
-        run: git diff --exit-code -- src/hireproof/web/static/bg.js
 
   docker:
     runs-on: ubuntu-latest
@@ -77,19 +62,19 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: docker build -t hireproof:ci .
+      - run: docker build -t offerseal:ci .
       - name: Smoke test the container (every page, both demo letters, QR photo, email file, API)
         run: |
-          docker run -d --name hireproof -p 8000:8000 hireproof:ci
+          docker run -d --name offerseal -p 8000:8000 offerseal:ci
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8000/health && break; sleep 1; done
           python3 scripts/smoke.py http://127.0.0.1:8000
-          test "$(docker exec hireproof id -u)" != "0"
+          test "$(docker exec offerseal id -u)" != "0"
       - name: OCR works inside the image
         run: |
-          docker exec hireproof python -c '
+          docker exec offerseal python -c '
           import io
           from PIL import Image, ImageDraw, ImageFont
-          from hireproof.extract import extract
+          from offerseal.extract import extract
           img = Image.new("L", (1400, 200), 255)
           ImageDraw.Draw(img).text((30, 60), "Pay the registration fee of Rs 1500", font=ImageFont.load_default(size=48), fill=0)
           buf = io.BytesIO(); img.save(buf, "PNG")
@@ -106,14 +91,14 @@ jobs:
           print("OCR read (dark, forwarded):", out.text.strip())
           '
       - if: always()
-        run: docker logs hireproof || true
+        run: docker logs offerseal || true
 
   deploy:
     # Calls the Render deploy hook once every check on main has passed. The hook URL is the
     # RENDER_DEPLOY_HOOK_URL repository secret; without it the job skips. If the RENDER_SERVICE_URL
     # repository variable is set, it then waits for the live /health to answer.
     name: Deploy to Render
-    needs: [lint, audit, test, frontend, docker]
+    needs: [lint, audit, test, docker]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:

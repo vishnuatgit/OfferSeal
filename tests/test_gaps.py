@@ -5,10 +5,10 @@ import zipfile
 
 import pytest
 
-from hireproof import engine
-from hireproof import extract as ex
-from hireproof.proof import builder
-from hireproof.report import Document, Status
+from offerseal import engine
+from offerseal import extract as ex
+from offerseal.proof import builder
+from offerseal.report import Document, Status
 
 
 @pytest.mark.parametrize(
@@ -120,10 +120,10 @@ def test_wrong_method_and_favicon(client):
 def test_rate_limit_says_when_to_retry(demo, monkeypatch):
     from fastapi.testclient import TestClient
 
-    from hireproof.proof.company import StaticCompanyFiles
-    from hireproof.web.app import create_app
+    from offerseal.proof.company import StaticCompanyFiles
+    from offerseal.web.app import create_app
 
-    monkeypatch.setenv("HIREPROOF_RATE_LIMIT", "1")
+    monkeypatch.setenv("OFFERSEAL_RATE_LIMIT", "1")
     c = TestClient(create_app(files=StaticCompanyFiles({}), demo=demo))
     c.post("/api/v1/check", json={"text": "hello"})
     for path in ("/api/v1/check", "/check"):

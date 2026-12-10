@@ -7,10 +7,10 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from hireproof import engine
-from hireproof.online import FetchError, SafeFetcher
-from hireproof.proof.company import OnlineCompanyFiles
-from hireproof.report import Document, Report
+from offerseal import engine
+from offerseal.online import FetchError, SafeFetcher
+from offerseal.proof.company import OnlineCompanyFiles
+from offerseal.report import Document, Report
 
 PROOF = Path(__file__).parent / "proof"
 SEED = Path(__file__).parent / "seed"
@@ -97,7 +97,7 @@ def load_seed(folder: Path) -> tuple[dict, str]:
 
 def seed_report(folder: Path) -> Report:
     """Runs a seed sample offline, read the way an upload is (an .eml sample is read as an email file)."""
-    from hireproof.api import read_document
+    from offerseal.api import read_document
 
     path = _sample(folder)
     return engine.run(read_document(path.read_bytes(), path.name))

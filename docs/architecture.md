@@ -1,19 +1,23 @@
-# HireProof: how it is built
+# OfferSeal: how it is built
 
-Phase one, 9 Dec 2026; phase two inputs, checks, the companies form and the library, 10 Dec 2026. The design decisions and their reasons are in [scope.md](scope.md) sections 3 and 8.
+Phase one, 9 Dec 2026; phase two inputs, checks, the companies form, the library, the company lookup, the CV screener and browser signing, 10–11 Dec 2026. The design decisions and their reasons are in [scope.md](scope.md) sections 3 and 8.
 
 ## Repository layout
 
 ```
-src/hireproof/
+src/offerseal/
   report.py        result model (pydantic): Document, CheckResult, Report; the proof line and warning line
   engine.py        verifies any signed code, loads the company file, runs every check, builds the report
   text.py          normalisation (NFKC, invisible characters removed) and shared parsers
   online.py        the safe HTTP client: HTTPS only, public IPs only, same-site redirects, size and time caps
-  lookups.py       the online lookups: registration dates (RDAP via the IANA bootstrap) and the company website
+  lookups.py       the online lookups: registration dates (RDAP via the IANA bootstrap), the company website, and a
+                   named company's official website (DuckDuckGo Instant Answer; Wikidata if OFFERSEAL_CONTACT is set)
+  employer.py      finds the company an offer names and compares the offer's addresses with its official website
   extract.py       text and QR codes from PDFs, scans, images (Tesseract OCR, zxing-cpp) and email files, in memory
-  api.py           the library: check_text, check_file, verify (also importable as hireproof.check_text, ...)
-  cli.py           hireproof keys new | init | sign | verify | check
+  screen.py        CVs against a job description: requirements from the JD (must / nice / either-or, CGPA),
+                   matches with quoted lines, ranking, blind mode, CSV; skills.json is the vocabulary
+  api.py           the library: check_text, check_file, verify, screen_cvs (also importable as offerseal.check_text, ...)
+  cli.py           offerseal keys new | init | sign | verify | check
   proof/
     jws.py         compact JWS, EdDSA only; parse refuses bad headers and issuers before any fetch
     domains.py     what counts as a plain domain; registrable domains (bundled public suffix list)
@@ -32,18 +36,17 @@ src/hireproof/
     network.py     domain_age, website: they read the lookups' results, never the network
   data/            reviewed lists (free-mail domains, link shorteners, payment hosts), brands.json
                    (big employers' hiring domains, each with a dated source) and samples.json,
-                   the synthetic example offers shown at /examples
+                   the synthetic example offers shown at /examples; skills.json (121 skills, 14 degrees,
+                   with aliases) and screen_samples.json (a synthetic JD and three CVs)
   web/
-    app.py         FastAPI: pages, JSON API, the demo issuer
+    app.py         FastAPI: pages, JSON API, the demo issuer, the CV screener, /sign and its QR endpoint
     security.py    security headers, body-size cap, rate limit, proxy-aware client address
-    demo.py        "HireProof Demo Labs (fictional)": its key, hiring.json and two letters
+    demo.py        "OfferSeal Demo Labs (fictional)": its key, hiring.json and two letters
     templates/     Jinja pages; no inline script or style (strict CSP)
     static/        app.css (60/30/10: white, black, electric blue; dark swaps white
                    and black),
                    theme.js (applies a saved theme before paint), app.js (progressive enhancement
                    only), favicon, og.png (link-preview image)
-frontend/          builds static/bg.js, the animated background: three.js (MIT), tree-shaken by esbuild;
-                   `npm ci --ignore-scripts && npm run build`; CI checks the committed bg.js matches
 eval/
   seed/            40 synthetic samples (20 scam patterns, 20 genuine; text or .eml), each with meta.json
   proof/           28 signed-letter fixtures and the test-only keys that made them
@@ -83,15 +86,18 @@ Each check is a pure function of a `Context` (the document, its normalised text,
 
 ## The web app
 
-- Server-rendered pages; every form works without JavaScript. `app.js` only reads the code from the verify link's `#fragment`, removes it from the address bar, and submits it in a POST body.
+- Server-rendered pages; every form works without JavaScript except `/sign`. `app.js` reads the code from the verify link's `#fragment`, removes it from the address bar and submits it in a POST body; it also adds multi-file and folder upload to the screener.
+- `/sign` makes the Ed25519 key and the signature in the browser (WebCrypto). Only the finished, public code is sent, to `/api/v1/qr`, to draw its QR image; the key never leaves the browser.
 - The app serves its own `/.well-known/hiring.json` for the demo company and answers for that domain from memory, so it never fetches itself.
-- Middleware order: body cap (5 MB), security headers, rate limit on POST (30 a minute per client by default).
+- Middleware order: security headers (outermost), rate limit on POST (30 a minute per client by default; IPv6 per /64), body cap (5 MB, or 20 MB for a batch of CVs).
 - Settings, all optional, from the environment:
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `HIREPROOF_RATE_LIMIT` | `30` | POST requests per minute per client |
-| `HIREPROOF_TRUSTED_PROXIES` | `0` | Proxy hops to trust in `X-Forwarded-For` (Render: `1`) |
-| `HIREPROOF_PUBLIC_HOST` | Render's `RENDER_EXTERNAL_HOSTNAME`, else `demo.hireproof.test` | The demo company's domain |
-| `HIREPROOF_DEMO_KEY` | a new key at start | An Ed25519 PEM, so printed demo QR codes survive restarts |
+| `OFFERSEAL_RATE_LIMIT` | `30` | POST requests per minute per client |
+| `OFFERSEAL_TRUSTED_PROXIES` | `0` | Proxy hops to trust in `X-Forwarded-For` (Render: `1`) |
+| `OFFERSEAL_PUBLIC_HOST` | Render's `RENDER_EXTERNAL_HOSTNAME`, else `demo.offerseal.test` | The demo company's domain |
+| `OFFERSEAL_DEMO_KEY` | a new key at start | An Ed25519 PEM, so printed demo QR codes survive restarts |
+| `OFFERSEAL_READ_SLOTS` | `2` | Uploads read (OCR) at once; others wait up to 25 s (Render free: `1`) |
+| `OFFERSEAL_CONTACT` | unset | A contact URL or email; when set, companies are also looked up on Wikidata, whose policy asks for one |
 | `FORWARDED_ALLOW_IPS` | `127.0.0.1` | uvicorn: whose `X-Forwarded-Proto` to trust (Render: `*`) |
