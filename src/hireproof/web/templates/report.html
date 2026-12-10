@@ -30,7 +30,7 @@
             <p>This proves who signed the letter, not that the employer is honest. Check that this is the company's real website.</p>
           {% else %}
             <div class="summary-title">{{ report.proof.text }}</div>
-            <p>{% if sig.status == "not_applicable" %}This offer has no HireProof QR code. Most offers don't have one yet, so this alone isn't a warning.{% else %}{{ sig.reason }}{% endif %}</p>
+            <p>{% if sig.status == "not_applicable" %}This offer has no HireProof QR code. Most offers don't have one yet, so this alone isn't a warning.{% elif sig.status == "passed" %}The QR code is real and was signed by {{ report.signed.iss }}, but this letter's details differ from what was signed. The letter was changed after signing, or the code was copied from someone else's letter.{% else %}{{ sig.reason }}{% endif %}</p>
           {% endif %}
         </div>
       </div>

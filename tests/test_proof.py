@@ -38,7 +38,7 @@ def test_demo_letters(demo):
     assert good.proof.kind == "signed" and good.warnings.kind == "none"
     assert good.by_id("claims_match").status == Status.PASSED
     edited = engine.run(Document(text=demo.letter(edited=True), code=demo.code), files)
-    assert edited.proof.kind == "signed"
+    assert edited.proof.kind == "mismatch"  # never a green "Signed by" on a letter changed after signing
     assert edited.by_id("claims_match").status == Status.WARNING
     only_code = engine.run(Document(code=demo.code), files)
     assert only_code.by_id("claims_match").status == Status.NOT_APPLICABLE

@@ -8,12 +8,13 @@ This repository is private until v0.1. To report a vulnerability, contact the ow
 
 | Asset | Protection |
 |---|---|
-| Offer letters and messages | Read in memory, never stored, never logged; uploads capped at 5 MB and kept off disk |
+| Offer letters and messages | Read in memory, never stored, never logged; uploads capped at 5 MB and kept off disk; API errors name the bad field, never echo its value |
 | Signed codes | Sent in the URL fragment and request bodies, never the query string; never logged |
 | The verifier's server | The company-file fetch is HTTPS-only, connects only to public IPs (checked on the address actually used), follows same-site redirects only, and stops at 64 KB or 5 seconds |
 | Signature checks | EdDSA only; keys never taken from the code; codes over 4 KB refused; the issuer must be a plain domain |
 | Pages | Strict CSP (no inline script or style), HSTS, nosniff, `frame-ancestors 'none'`, no referrer, all output escaped |
-| Abuse | Per-client rate limit on every POST, keyed on a proxy-aware client address |
+| Abuse | Per-client rate limit on every POST, keyed on a proxy-aware client address; only a few files are read (OCR) at once, others wait or get a "busy" message |
+| Visitors | No access log, so no IP addresses or page paths are recorded; only check names and timing |
 | Supply chain | Pinned dependencies and base image digest, `pip-audit` in CI, Dependabot |
 
 ## Test keys

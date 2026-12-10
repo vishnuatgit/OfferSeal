@@ -115,9 +115,13 @@ class Report(BaseModel):
         return next((c for c in self.checks if c.id == check_id), None)
 
 
-def proof_line(signature: CheckResult | None, iss: str | None) -> Line:
+def proof_line(signature: CheckResult | None, iss: str | None, claims: CheckResult | None = None) -> Line:
+    """The headline about the proof. A valid signature on a letter whose details differ is a mismatch too:
+    the letter was changed after signing, or the code was copied from someone else's letter."""
     if signature is None or signature.status == Status.NOT_APPLICABLE:
         return Line(kind="not_signed", text="Not signed")
+    if signature.status == Status.PASSED and claims is not None and claims.status == Status.WARNING:
+        return Line(kind="mismatch", text="Signature does not match")
     if signature.status == Status.PASSED:
         return Line(kind="signed", text=f"Signed by {iss}")
     if signature.status == Status.WARNING:
