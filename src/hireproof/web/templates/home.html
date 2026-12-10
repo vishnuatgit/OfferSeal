@@ -4,10 +4,12 @@
 {% block main %}
 <section class="hero">
   <div class="wrap hero-grid">
-    <div class="hero-copy">
+    <div class="hero-copy hero-intro">
       <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>Free for students and freshers</p>
       <h1>Check a job offer <span class="soft">before you reply.</span></h1>
       <p class="lede">See the warning signs in any offer, with the exact words quoted.</p>
+    </div>
+    <div class="hero-copy hero-extra">
       <div class="trust">
         <span>{{ icon("check") }}Free</span><span>{{ icon("check") }}Nothing is stored</span><span>{{ icon("check") }}No sign-up</span>
       </div>
@@ -19,9 +21,10 @@
         <a class="pill" href="/examples">See all examples</a>
       </div>
     </div>
-    <form class="card card-lg vt-offer" method="post" action="/check" enctype="multipart/form-data" data-busy="Checking…">
+    <form class="card card-lg vt-offer hero-form" method="post" action="/check" enctype="multipart/form-data" data-busy="Checking…" data-need-input>
       <h2>Check an offer</h2>
       {{ error_box(error) }}
+      <div class="notice notice-error" role="alert" tabindex="-1" data-empty-error hidden>{{ icon("alert") }}<p>Paste the offer's text, or choose a file to upload.</p></div>
       <fieldset class="mode">
         <legend class="sr">How do you want to share the offer?</legend>
         <input class="seg-input" type="radio" name="mode" id="mode-text" value="text"{% if mode != "pdf" %} checked{% endif %}>
@@ -35,19 +38,19 @@
           <div class="field">
             <label class="sr" for="offer-text">Offer text</label>
             <div class="textwrap">
-              <textarea id="offer-text" name="text" rows="9" maxlength="100000" placeholder="Paste the offer letter, email or WhatsApp message here" data-grow aria-keyshortcuts="Control+Enter"></textarea>
+              <textarea id="offer-text" name="text" rows="9" maxlength="100000" placeholder="Paste the offer letter, email or WhatsApp message here" data-grow aria-keyshortcuts="Control+Enter">{{ text or "" }}</textarea>
               <button class="btn btn-ghost btn-sm paste-btn" type="button" data-paste="offer-text" hidden>{{ icon("clipboard") }}Paste</button>
             </div>
             <span class="hint">English or Hinglish. You can remove your phone number and address first.<span class="kbd-hint"> Ctrl+Enter checks it.</span></span>
           </div>
         </div>
         <div class="panel panel-pdf">
-          <input class="file-input" id="pdf" type="file" name="file" accept="application/pdf,.pdf,image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp,.eml,message/rfc822" data-name-target="pdf-name" data-pasteable data-paste-mode="mode-pdf">
+          <input class="file-input" id="pdf" type="file" name="file" accept="application/pdf,.pdf,image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp,.eml,message/rfc822,.docx,.txt,text/plain" data-name-target="pdf-name" data-pasteable data-paste-mode="mode-pdf">
           <label class="drop" for="pdf" data-drop>
             <span class="drop-ic">{{ icon("upload", "i ic-up") }}{{ icon("doc", "i ic-file") }}</span>
             <strong>Choose a file</strong>
             <span class="small muted">or drag it here</span>
-            <span class="small muted">A screenshot, photo, PDF or email file (.eml), up to 5 MB. Not stored.</span>
+            <span class="small muted">A screenshot, photo, PDF, Word file or email (.eml), up to 5 MB. Not stored.</span>
             <span id="pdf-name" class="drop-name"></span>
           </label>
           <div class="paste-file" data-paste-file-row hidden>

@@ -28,13 +28,15 @@ URL = re.compile(r"(?:https?://|upi://|www\.)[^\s<>\"'()\[\]]+", re.IGNORECASE)
 BARE_LINK = re.compile(r"\b(?:[a-z0-9-]+\.)+[a-z]{2,}/[^\s<>\"'()\[\]]*", re.IGNORECASE)
 PHONE = re.compile(r"(?<![\d+])(?:\+?91[\s-]?|0)?[6-9]\d{4}[\s-]?\d{5}(?!\d)")
 AMOUNT = re.compile(
-    r"(?:₹|\brs\.?|\binr)\s?\d[\d,]*(?:\.\d+)?|\b\d[\d,]*(?:\.\d+)?\s?(?:/-|rupees|\brs\b|\binr\b)", re.IGNORECASE
+    r"(?:₹|\brs\.?|\binr)\s?\d[\d,]*(?:\.\d+)?|"
+    r"\b\d[\d,]*(?:\.\d+)?\s?(?:/-|rupees?|rupaye|rupay|rupiya|\brs\b|\binr\b|रुपये|रुपए|रु\.?)",
+    re.IGNORECASE,
 )
 
 
 # A full stop after "Rs", "No", "Pvt" and the like does not end a sentence.
 _ABBREVIATIONS = ("rs", "no", "mr", "ms", "mrs", "dr", "pvt", "ltd", "st", "sr", "jr", "vs", "etc", "nos", "approx")
-_BOUNDARY = re.compile("".join(rf"(?<!\b{a})" for a in _ABBREVIATIONS) + r"[.!?](?=\s)|\n+", re.IGNORECASE)
+_BOUNDARY = re.compile("".join(rf"(?<!\b{a})" for a in _ABBREVIATIONS) + r"[.!?](?=\s)|[।॥]|\n+", re.IGNORECASE)
 
 
 def sentences(text: str) -> list[tuple[int, int]]:

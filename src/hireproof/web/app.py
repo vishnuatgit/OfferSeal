@@ -13,7 +13,7 @@ from pathlib import Path
 from fastapi import FastAPI, File, Form, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import HTMLResponse, JSONResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
@@ -53,6 +53,16 @@ CHECK_TITLES = {
     "pressure_language": "Pressure and secrecy",
     "chat_only_process": "No interview, chat-only hiring",
     "risky_links": "Shorteners, forms, app downloads",
+    "brand_impersonation": "Well-known company names",
+    "lookalike_domain": "Look-alike website names",
+    "easy_money": "Easy money and paid tasks",
+    "email_auth": "Email sender checks",
+    "domain_age": "How old the website name is",
+    "website": "The company's website",
+    "company_ids": "CIN and GSTIN numbers",
+    "government_claim": "Government or AICTE claims",
+    "missing_identity": "Company name and address",
+    "pdf_metadata": "How the PDF was made",
 }
 
 
@@ -166,15 +176,20 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
                 request.client.host if request.client else None, request.headers.getlist("x-forwarded-for"), trusted
             )
             if not limiter.allow(ip):
+                wait = {"Retry-After": "60"}
                 if request.url.path.startswith("/api/"):
-                    return JSONResponse({"error": "Too many requests. Try again in a minute."}, status_code=429)
-                return page(
+                    return JSONResponse(
+                        {"error": "Too many requests. Try again in a minute."}, status_code=429, headers=wait
+                    )
+                slow = page(
                     request,
                     "message.html",
                     429,
                     title="Slow down",
                     message="Too many checks from your connection. Try again in a minute.",
                 )
+                slow.headers.update(wait)
+                return slow
         return await call_next(request)
 
     @app.exception_handler(RequestValidationError)
@@ -186,8 +201,12 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
     @app.exception_handler(StarletteHTTPException)
     async def http_error(request: Request, exc: StarletteHTTPException):
         if request.url.path.startswith("/api/"):
-            return JSONResponse({"error": str(exc.detail)}, status_code=exc.status_code)
-        message = "That page does not exist." if exc.status_code == 404 else "Something went wrong."
+            detail = "Send a POST request with a JSON body." if exc.status_code == 405 else str(exc.detail)
+            return JSONResponse({"error": detail}, status_code=exc.status_code)
+        message = {
+            404: "That page does not exist.",
+            405: "That page can't be opened this way. Go back and use the form.",
+        }.get(exc.status_code, "Something went wrong.")
         return page(request, "message.html", exc.status_code, title=str(exc.status_code), message=message)
 
     def show(request: Request, report: Report, mode: str) -> HTMLResponse:
@@ -248,7 +267,10 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
         if not error and extracted is None and not text.strip():
             error = "Paste the offer's text, or upload a file."
         if error:
-            return page(request, "home.html", 400, nav="check", error=error, company=company[:253], mode=mode)
+            kept = text if mode != "pdf" and len(text) <= MAX_TEXT else ""  # don't make them paste it again
+            return page(
+                request, "home.html", 400, nav="check", error=error, company=company[:253], mode=mode, text=kept
+            )
         company_domain = company or None
         doc = (
             to_document(extracted, company_domain) if extracted else Document(text=text, company_domain=company_domain)
@@ -429,6 +451,11 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
 
     @app.post("/api/v1/check")
     def api_check(body: CheckIn) -> Report:
+        if not (body.text.strip() or body.code or body.contacts or body.company_domain):
+            return JSONResponse(
+                {"error": "Nothing to check. Send the offer's text, a code, a contact or a company domain."},
+                status_code=422,
+            )
         doc = Document(
             text=body.text, company_domain=body.company_domain, code=body.code, contacts=body.contacts, source="api"
         )
@@ -436,7 +463,15 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
 
     @app.post("/api/v1/verify")
     def api_verify(body: VerifyIn) -> Report:
+        if not body.code.strip():
+            return JSONResponse(
+                {"error": "Send the code: the whole verify link, or the part after #."}, status_code=422
+            )
         return engine.run(Document(text=body.letter_text, code=body.code, source="code"), files, lookups=lookups)
+
+    @app.get("/favicon.ico", include_in_schema=False)
+    def favicon():
+        return RedirectResponse("/static/favicon.svg", status_code=301)
 
     @app.get("/robots.txt")
     def robots():

@@ -7,6 +7,7 @@ from datetime import date
 
 from hireproof.checks import Context, quote, register, result
 from hireproof.checks.signs import contact_emails, contact_phones, fee_evidence
+from hireproof.data import load
 from hireproof.proof.domains import registrable, within
 from hireproof.proof.jws import CODE_IN_TEXT
 from hireproof.report import CheckResult, Evidence, Severity, Status
@@ -111,6 +112,33 @@ def claims_match(ctx: Context) -> CheckResult:
     return result("claims_match", title, Status.PASSED, notes=[f"Found in the letter: {', '.join(matched)}."])
 
 
+def _no_file(ctx: Context, title: str, status: Status, reason: str) -> CheckResult:
+    """No company file to compare with: an email address can still be compared with the company's own domain."""
+    domain = ctx.company_domain or ""
+    free = load("free_mail")
+    others, own = [], []
+    for c in ctx.doc.contacts:
+        if c.kind != "email" or "@" not in c.value:
+            continue
+        host = c.value.rsplit("@", 1)[-1].lower()
+        if within(host, [domain]):
+            own.append(f"{c.value} is on {domain} itself, a good sign, though not proof.")
+        elif host not in free:  # free mail has its own check
+            others.append(Evidence(quote=c.value, note=f"this address is on {host}, not on {domain}"))
+    if others:
+        return result(
+            "official_channels",
+            title,
+            Status.WARNING,
+            severity=Severity.CAUTION,
+            reason=reason,
+            why="Company recruiters normally write from the company's own domain. A different domain can be a "
+            "recruitment agency, or someone pretending to be the company. Ask the company whether it works with them.",
+            evidence=others,
+        )
+    return result("official_channels", title, status, reason=reason, notes=own)
+
+
 @register
 def official_channels(ctx: Context) -> CheckResult:
     title = "Official hiring channels"
@@ -124,16 +152,11 @@ def official_channels(ctx: Context) -> CheckResult:
     if ctx.company is None:
         err = ctx.company_error
         if err is not None and err.missing:
-            return result(
-                "official_channels",
-                title,
-                Status.NOT_APPLICABLE,
-                reason=f"{ctx.company_domain} does not publish a hiring.json file yet.",
-            )
+            reason = f"{ctx.company_domain} does not publish a hiring.json file yet, so its official contacts can't be "
+            reason += "checked."
+            return _no_file(ctx, title, Status.NOT_APPLICABLE, reason)
         reason = err.reason if err else "unknown error"
-        return result(
-            "official_channels", title, Status.UNVERIFIED, reason=f"The company file could not be read: {reason}."
-        )
+        return _no_file(ctx, title, Status.UNVERIFIED, f"The company file could not be read: {reason}.")
     f = ctx.company
     org_domains = [d.lower() for d in f.email_domains] + [ctx.company_domain]
     agency_domains = [a.domain.lower() for a in f.agencies if a.domain]

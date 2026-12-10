@@ -7,12 +7,14 @@ pages, pixels, images per file, and OCR time, so one file cannot stall or exhaus
 from __future__ import annotations
 
 import functools
+import html
 import io
 import os
 import re
 import shutil
 import time
 import warnings
+import zipfile
 from dataclasses import dataclass, field
 from datetime import datetime
 from email import policy
@@ -105,7 +107,43 @@ def sniff(data: bytes, filename: str = "") -> str:
         return "image"
     if name.endswith(".eml") or looks_like_email(data[:20_000].decode("utf-8", "replace")):
         return "email"
+    if data.startswith(b"PK\x03\x04") and name.endswith(".docx"):
+        return "docx"
+    if name.endswith(".txt") and b"\x00" not in data[:4096]:
+        return "text"
     return "unknown"
+
+
+def read_text(data: bytes) -> Extracted:
+    text = data.decode("utf-8-sig", "replace")
+    return Extracted(text=text, kind="text", codes=[c for c in [find_code(text)] if c])
+
+
+MAX_DOCX_XML = 8_000_000  # bytes of word/document.xml read at most, whatever the zip claims
+_DOCX_TOKEN = re.compile(r"<w:t(?:\s[^>]*)?>([^<]*)</w:t>|</w:p>|<w:tab/>|<w:br/>|<w:cr/>")
+
+
+def read_docx(data: bytes) -> Extracted:
+    """A Word file's words, read from word/document.xml with a pattern, not an XML parser."""
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            if len(z.infolist()) > 1000:
+                raise ExtractError("That Word file has too many parts to read.")
+            with z.open("word/document.xml") as f:
+                xml = f.read(MAX_DOCX_XML + 1)
+    except (zipfile.BadZipFile, KeyError, OSError, RuntimeError, NotImplementedError) as exc:
+        raise ExtractError("That Word file could not be opened. Save it as a PDF, or paste its text.") from exc
+    if len(xml) > MAX_DOCX_XML:
+        raise ExtractError("That Word file is too large to read. Paste its text instead.")
+    parts = []
+    for m in _DOCX_TOKEN.finditer(xml.decode("utf-8", "replace")):
+        tag = m.group(0)
+        if m.group(1) is not None:
+            parts.append(html.unescape(m.group(1)))
+        else:
+            parts.append("\t" if tag == "<w:tab/>" else "\n")
+    text = "".join(parts)
+    return Extracted(text=text, kind="docx", codes=[c for c in [find_code(text)] if c])
 
 
 def extract(data: bytes, filename: str = "") -> Extracted:
@@ -118,8 +156,15 @@ def extract(data: bytes, filename: str = "") -> Extracted:
         out = read_image(data, deadline)
     elif kind == "email":
         out = read_email(data, deadline)
+    elif kind == "docx":
+        out = read_docx(data)
+    elif kind == "text":
+        out = read_text(data)
     else:
-        raise ExtractError("That file type isn't supported. Upload a PDF, a screenshot or photo, or an email (.eml).")
+        raise ExtractError(
+            "That file type isn't supported. Upload a PDF, a screenshot or photo, a Word file (.docx), a text "
+            "file or an email (.eml), or paste the offer's text."
+        )
     out.text = out.text.strip()[:MAX_CHARS]
     if not out.text and not out.codes:
         raise NothingFound(_nothing_found(out))

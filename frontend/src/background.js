@@ -2,7 +2,9 @@
 // ("checking") and a soft ripple under the pointer. Decoration only, so it never gets in the way:
 // - loaded by app.js after the page is ready, never on Save-Data or very low-memory phones;
 // - all motion runs on the GPU (one shader), the CPU only updates a few numbers per frame;
-// - stops when the tab is hidden, calms down while you type, and drops quality on slow devices;
+// - at most about 60 frames a second, 30 while you type and on the quieter inner pages;
+// - stops when the tab is hidden; on a device that keeps missing frames it steps down: a lower resolution,
+//   then 30 frames a second, then a still frame, because a still picture is better than a stutter;
 // - a single still frame for "reduce motion"; if WebGL fails or the context is lost, the CSS backdrop stays.
 import {
   AdditiveBlending,
@@ -81,6 +83,7 @@ function isDark() {
   return getComputedStyle(document.documentElement).colorScheme.includes("dark");
 }
 
+// Points fade out completely 34 units from the camera (see vAlpha), so the field stops there.
 function field(columns, rows, width, depth) {
   const positions = new Float32Array(columns * rows * 3);
   const rand = new Float32Array(columns * rows);
@@ -102,7 +105,7 @@ function field(columns, rows, width, depth) {
 }
 
 /** Starts the background inside `host`. Returns a stop function, or null when WebGL isn't available. */
-export function start(host, { still = false, small = false } = {}) {
+export function start(host, { still = false, small = false, quiet = false } = {}) {
   let renderer;
   try {
     renderer = new WebGLRenderer({ antialias: false, alpha: true, powerPreference: "low-power" });
@@ -111,16 +114,17 @@ export function start(host, { still = false, small = false } = {}) {
   }
   const canvas = renderer.domElement;
   canvas.setAttribute("aria-hidden", "true");
-  let pixelRatio = Math.min(window.devicePixelRatio || 1, small ? 1.5 : 1.75);
+  let pixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);
   renderer.setPixelRatio(pixelRatio);
   renderer.setClearColor(0x000000, 0);
 
   const scene = new Scene();
   const camera = new PerspectiveCamera(52, 1, 0.1, 80);
-  const geometry = small ? field(96, 96, 30, 40) : field(210, 140, 64, 44);
+  // Same spacing as before, without the far rows that were always fully faded out.
+  const geometry = small ? field(96, 70, 30, 29) : field(210, 99, 64, 31);
   const uniforms = {
     uTime: { value: 6 },
-    uScan: { value: -40 },
+    uScan: { value: -46 },
     uSize: { value: small ? 3.0 : 2.6 },
     uPixelRatio: { value: pixelRatio },
     uPointer: { value: new Vector2(0, -100) },
@@ -150,89 +154,143 @@ export function start(host, { still = false, small = false } = {}) {
 
   // Eye level: low, so the waves read as rolling hills and the field stays below the headline.
   const eye = () => (camera.aspect < 0.8 ? 2.3 : 1.9);
+  let width = 0;
+  let height = 0;
   const resize = () => {
-    const width = window.innerWidth;
-    const height = window.innerHeight;
-    renderer.setSize(width, height, false);
-    camera.aspect = width / height;
+    // The host is as tall as the largest viewport, so a phone's address bar sliding away changes nothing here.
+    const w = host.clientWidth || window.innerWidth;
+    const h = host.clientHeight || window.innerHeight;
+    if (w === width && h === height) return false;
+    width = w;
+    height = h;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
     // Phones are tall: step back so the field still fills the lower part of the screen.
     camera.position.set(0, eye(), camera.aspect < 0.8 ? 10 : 8);
     camera.lookAt(0, eye() - 0.35, -6);
     camera.updateProjectionMatrix();
+    return true;
   };
   resize();
 
-  // Pointer ripple (mouse and pen only): where the pointer meets the field.
+  // Pointer ripple (mouse and pen only), worked out once per frame rather than on every pointer event.
   const raycaster = new Raycaster();
   const ground = new Plane(new Vector3(0, 1, 0), 0);
   const hit = new Vector3();
+  const ndc = new Vector2();
   const pointerTarget = new Vector2(0, -100);
   let pointerActive = 0;
+  let pointerMoved = false;
   const onPointer = (event) => {
     if (event.pointerType === "touch") return;
-    const ndc = new Vector2((event.clientX / window.innerWidth) * 2 - 1, -(event.clientY / window.innerHeight) * 2 + 1);
-    raycaster.setFromCamera(ndc, camera);
-    if (raycaster.ray.intersectPlane(ground, hit)) {
-      pointerTarget.set(hit.x, hit.z);
-      pointerActive = 1;
-    }
+    ndc.set((event.clientX / width) * 2 - 1, -(event.clientY / height) * 2 + 1);
+    pointerMoved = true;
   };
   const onLeave = () => { pointerActive = 0; };
 
-  // Calm while someone is typing or pasting an offer.
+  // Calm while someone is typing or pasting an offer: the field slows down gently instead of jumping.
   let calm = 1;
-  const onFocus = (event) => { if (event.target.matches("textarea, input")) calm = 0.25; };
-  const onBlur = () => { calm = 1; };
+  let calmTarget = 1;
+  const onFocus = (event) => { if (event.target.matches("textarea, input")) calmTarget = 0.25; };
+  const onBlur = () => { calmTarget = 1; };
 
   let running = false;
+  let stopped = false;
   let frame = 0;
-  let last = performance.now();
+  let last = 0;
   let time = 6;
   let slowFrames = 0;
+  let level = 0; // 0 full, 1 lower resolution, 2 at most 30 frames a second, 3 still
+  let warmUntil = 0;
   let scanClock = 0;
+  // Easing that looks the same at 30, 60 or 144 frames a second.
+  const ease = (rate, dt) => 1 - Math.exp(-rate * dt);
 
-  const render = () => renderer.render(scene, camera);
+  const fail = () => {
+    stop();
+    document.documentElement.classList.remove("bg-on");
+  };
+  const render = () => {
+    try {
+      renderer.render(scene, camera);
+    } catch (e) {
+      fail();
+    }
+  };
 
   const tick = (now) => {
     if (!running) return;
     frame = requestAnimationFrame(tick);
-    const dt = Math.min((now - last) / 1000, 0.1);
+    // Decoration doesn't need every frame of a 120 Hz screen; while typing, or on a quiet page, 30 is plenty.
+    const target = quiet || calmTarget < 1 || level >= 2 ? 1000 / 30 : 1000 / 60;
+    const elapsed = now - last;
+    if (elapsed < target * 0.8) return;
     last = now;
-    // Adaptive quality: a device that keeps missing frames gets a lighter canvas.
-    slowFrames = dt > 0.034 ? slowFrames + 1 : Math.max(0, slowFrames - 1);
-    if (slowFrames > 90 && pixelRatio > 1) {
-      pixelRatio = 1;
-      renderer.setPixelRatio(1);
-      uniforms.uPixelRatio.value = 1;
-      resize();
-      slowFrames = 0;
+    const dt = Math.min(elapsed / 1000, 0.1);
+    // A device that keeps missing frames steps down. An odd missed frame is normal; only a sustained crawl
+    // (well under the target for seconds) counts, and never in the first moments after starting.
+    if (now > warmUntil) {
+      slowFrames = elapsed > target * 2.2 ? slowFrames + 1 : Math.max(0, slowFrames - 1);
+      if (slowFrames > 90) stepDown();
     }
+    calm += (calmTarget - calm) * ease(3, dt);
     time += dt * calm;
     uniforms.uTime.value = time;
-    // One sweep every 9 seconds, then a pause.
-    scanClock = (scanClock + dt * calm) % 9;
-    uniforms.uScan.value = -34 + scanClock * 10;
-    uniforms.uPointer.value.lerp(pointerTarget, 0.08);
-    uniforms.uPointerStrength.value += (pointerActive * 0.9 - uniforms.uPointerStrength.value) * 0.05;
+    // One sweep every 9.5 seconds, starting and ending off the field so it never pops in.
+    scanClock = (scanClock + dt * calm) % 9.5;
+    uniforms.uScan.value = -46 + scanClock * 10;
+    if (pointerMoved) {
+      pointerMoved = false;
+      raycaster.setFromCamera(ndc, camera);
+      if (raycaster.ray.intersectPlane(ground, hit)) {
+        pointerTarget.set(hit.x, hit.z);
+        pointerActive = 1;
+      }
+    }
+    uniforms.uPointer.value.lerp(pointerTarget, ease(5, dt));
+    uniforms.uPointerStrength.value += (pointerActive * 0.9 - uniforms.uPointerStrength.value) * ease(3, dt);
     // A little parallax as the page scrolls.
-    camera.position.y += (eye() + Math.min(window.scrollY, 1200) * 0.0006 - camera.position.y) * 0.1;
+    camera.position.y += (eye() + Math.min(window.scrollY, 1200) * 0.0006 - camera.position.y) * ease(6, dt);
     render();
   };
 
-  const play = () => {
-    if (still || running || document.hidden) return;
+  function stepDown() {
+    slowFrames = 0;
+    level += 1;
+    if (level === 1 && pixelRatio > 1) {
+      pixelRatio = 1;
+      renderer.setPixelRatio(1);
+      uniforms.uPixelRatio.value = 1;
+      width = 0;
+      resize();
+    } else if (level === 1) {
+      level = 2;
+    }
+    if (level >= 3) {
+      still = true;
+      pause();
+    }
+  }
+
+  function play() {
+    if (still || running || stopped || document.hidden) return;
     running = true;
     last = performance.now();
+    warmUntil = last + 2000;
+    slowFrames = 0;
     frame = requestAnimationFrame(tick);
-  };
-  const pause = () => {
+  }
+  function pause() {
     running = false;
     cancelAnimationFrame(frame);
-  };
+  }
   const onVisibility = () => (document.hidden ? pause() : play());
 
-  const stop = () => {
+  function stop() {
+    if (stopped) return;
+    stopped = true;
     pause();
+    clearTimeout(resizeTimer);
     window.removeEventListener("resize", onResizeEvent);
     window.removeEventListener("pointermove", onPointer);
     document.removeEventListener("pointerleave", onLeave);
@@ -245,14 +303,14 @@ export function start(host, { still = false, small = false } = {}) {
     material.dispose();
     renderer.dispose();
     canvas.remove();
-  };
+  }
 
   let resizeTimer = 0;
   const onResizeEvent = () => {
     clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(() => { resize(); if (!running) render(); }, 120);
+    resizeTimer = setTimeout(() => { if (resize() && !running && !stopped) render(); }, 150);
   };
-  const onTheme = () => { applyTheme(); if (!running) render(); };
+  const onTheme = () => { applyTheme(); if (!running && !stopped) render(); };
   const themeWatch = new MutationObserver(onTheme);
   themeWatch.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
   const scheme = window.matchMedia("(prefers-color-scheme: dark)");
@@ -260,8 +318,7 @@ export function start(host, { still = false, small = false } = {}) {
 
   canvas.addEventListener("webglcontextlost", (event) => {
     event.preventDefault();
-    stop();
-    document.documentElement.classList.add("bg-off");
+    fail();
   });
   window.addEventListener("resize", onResizeEvent, { passive: true });
   if (!still) {
@@ -273,8 +330,15 @@ export function start(host, { still = false, small = false } = {}) {
   document.addEventListener("visibilitychange", onVisibility);
 
   host.append(canvas);
-  render();
-  requestAnimationFrame(() => canvas.classList.add("is-on"));
-  play();
+  // Compile the shader without holding up the page where the browser allows it, then fade in.
+  const begin = () => {
+    if (stopped) return;
+    render();
+    requestAnimationFrame(() => canvas.classList.add("is-on"));
+    play();
+  };
+  Promise.resolve()
+    .then(() => (renderer.extensions.has("KHR_parallel_shader_compile") ? renderer.compileAsync(scene, camera) : null))
+    .then(begin, begin);
   return stop;
 }

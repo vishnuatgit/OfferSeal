@@ -24,7 +24,7 @@ _KID = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 _CHANNELS = ("call", "whatsapp", "sms")
 PRIVATE_KEY_ADVICE = (
     "That is a private key. Never paste it anywhere, including here. HireProof did not keep it, but it has "
-    "left your computer, so treat it as exposed: make a new key with `hireproof keys new`, delete this one, "
+    "left your computer, so treat it as exposed: make a new key with 'hireproof keys new', delete this one, "
     "and paste only the public part that command prints."
 )
 
@@ -49,7 +49,7 @@ def public_key(text: str, kid: str, start: str) -> dict:
     """The key entry from what `hireproof keys new` printed, a public key PEM, or the bare `x` value."""
     text = text.strip()
     if not text:
-        raise BuildError("Paste your public key: the lines `hireproof keys new` printed.")
+        raise BuildError("Paste your public key: the lines 'hireproof keys new' printed.")
     if looks_private(text):
         raise BuildError(PRIVATE_KEY_ADVICE)
     x = None
@@ -58,12 +58,12 @@ def public_key(text: str, kid: str, start: str) -> dict:
             obj = json.loads(text)
         except ValueError:
             raise BuildError(
-                "The public key isn't valid JSON. Paste all the lines `hireproof keys new` printed."
+                "The public key isn't valid JSON. Paste all the lines 'hireproof keys new' printed."
             ) from None
         if not isinstance(obj, dict) or not isinstance(obj.get("x"), str):
-            raise BuildError("The public key has no `x` value. Paste the lines `hireproof keys new` printed.")
+            raise BuildError("The public key has no 'x' value. Paste the lines 'hireproof keys new' printed.")
         if obj.get("kty", "OKP") != "OKP" or obj.get("crv", "Ed25519") != "Ed25519":
-            raise BuildError("Only Ed25519 keys are accepted. Make one with `hireproof keys new`.")
+            raise BuildError("Only Ed25519 keys are accepted. Make one with 'hireproof keys new'.")
         x = obj["x"]
         kid = kid or str(obj.get("kid") or "")
     elif "BEGIN PUBLIC KEY" in text:
@@ -72,12 +72,12 @@ def public_key(text: str, kid: str, start: str) -> dict:
         except ValueError:
             raise BuildError("The public key PEM could not be read.") from None
         if not isinstance(key, Ed25519PublicKey):
-            raise BuildError("Only Ed25519 keys are accepted. Make one with `hireproof keys new`.")
+            raise BuildError("Only Ed25519 keys are accepted. Make one with 'hireproof keys new'.")
         x = b64e(key.public_bytes_raw())
     elif _X.fullmatch(text):
         x = text
     if not x or not _X.fullmatch(x):
-        raise BuildError("That doesn't look like a public key. Paste the lines `hireproof keys new` printed.")
+        raise BuildError("That doesn't look like a public key. Paste the lines 'hireproof keys new' printed.")
     try:
         Ed25519PublicKey.from_public_bytes(b64d(x))
     except (CodeError, ValueError):
@@ -96,7 +96,7 @@ def _lines(text: str, what: str) -> list[str]:
 
 
 def _domain(value: str, what: str) -> str:
-    domain = plain_domain(value.split("//")[-1].split("/")[0].removeprefix("@"))
+    domain = plain_domain(value.strip().split("//")[-1].split("/")[0].rsplit("@", 1)[-1].removeprefix("www."))
     if not domain:
         raise BuildError(f"{value[:80]!r} is not a domain name ({what}). Write it like example.com.")
     return domain
