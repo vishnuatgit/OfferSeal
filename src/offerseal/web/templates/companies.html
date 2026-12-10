@@ -15,7 +15,6 @@
   <div class="cta-row">
     <a class="btn btn-primary" href="/sign">{{ icon("key") }}Seal a letter in your browser</a>
     <a class="btn btn-ghost" href="#build">Make your hiring.json</a>
-    <a class="btn btn-ghost" href="/screen">Screen CVs</a>
   </div>
   <div class="prose">
     <h2>Set it up</h2>
@@ -80,7 +79,7 @@ offerseal sign --key hiring-key.pem --kid 2026-12 --iss example.com \
       <span class="hint">One per line. Shared hiring numbers only, never a staff member's own: this file is public.</span>
     </label>
     <label class="check"><input type="checkbox" name="never_charges"{% if form.never_charges %} checked{% endif %}> <span>We never charge candidates any fee. Offers that ask for one will be flagged.</span></label>
-    <details class="more"{% if form.agencies or form.careers or form.portals or form.cin or form.kid %} open{% endif %}>
+    <details class="more"{% if form.agencies or form.careers or form.portals or form.cin or form.kid or form.holder %} open{% endif %}>
       <summary>More details <span class="muted">(optional)</span></summary>
       <label class="field"><span>Recruitment agencies you work with</span>
         <textarea name="agencies" rows="2" spellcheck="false" placeholder="Example Staffing, examplestaffing.com">{{ form.agencies or '' }}</textarea>
@@ -101,6 +100,16 @@ offerseal sign --key hiring-key.pem --kid 2026-12 --iss example.com \
       <label class="field"><span>Key name (kid)</span>
         <input type="text" name="kid" maxlength="64" value="{{ form.kid or '' }}" placeholder="Taken from the key, or this month" autocomplete="off" spellcheck="false">
       </label>
+      <label class="field"><span>Who holds this key (optional)</span>
+        <input type="text" name="holder" maxlength="100" value="{{ form.holder or '' }}" placeholder="HR team, or an agency's name" autocomplete="off">
+        <span class="hint">Candidates see it when they check a letter signed with this key.</span>
+      </label>
+      <fieldset class="field roles"><legend>This key may sign</legend>
+        <input type="hidden" name="roles" value="1">
+        <label class="check-row"><input type="checkbox" name="may_offer" value="on"{% if form.may_offer %} checked{% endif %}><span>Offer letters</span></label>
+        <label class="check-row"><input type="checkbox" name="may_interview" value="on"{% if form.may_interview %} checked{% endif %}><span>Interview invitations</span></label>
+        <span class="hint">Give a recruiter or an agency a key of its own that may sign only interview invitations: if it leaks, it still can't sign an offer. Add each key's file entry to the same hiring.json.</span>
+      </fieldset>
     </details>
     <div class="form-actions">
       <button class="btn btn-primary" type="submit" name="action" value="preview">Make hiring.json {{ icon("arrow") }}</button>

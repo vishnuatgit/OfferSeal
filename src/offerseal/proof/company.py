@@ -27,6 +27,10 @@ class KeyEntry(_Model):
     status: Literal["active", "retired", "revoked"] = "active"
     from_: str | None = Field(default=None, alias="from")
     until: str | None = None  # for a retired key: the last day it signed letters
+    # Roles: who holds the key, and which kinds of document it may sign. A recruiter's or an agency's own key can
+    # be limited to interview invitations, so if it leaks it still can't sign an offer. No `docs`: any kind.
+    holder: str | None = Field(default=None, max_length=100)
+    docs: list[Literal["offer", "interview", "certificate"]] | None = Field(default=None, min_length=1, max_length=3)
 
     def public_key(self) -> Ed25519PublicKey:
         raw = b64d(self.x)

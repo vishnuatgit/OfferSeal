@@ -141,6 +141,22 @@ def agencies(text: str) -> list[dict]:
     return out
 
 
+def _with_role(entry: dict, form: dict[str, str]) -> dict:
+    """Who holds the key and what it may sign. Both boxes ticked (the default) means any kind of document."""
+    holder = (form.get("holder") or "").strip()
+    if len(holder) > 100:
+        raise BuildError("Keep 'who holds this key' to 100 characters.")
+    if holder:
+        entry["holder"] = holder
+    if form.get("roles"):  # the form's role boxes were shown
+        docs = [d for d in ("offer", "interview") if form.get(f"may_{d}")]
+        if not docs:
+            raise BuildError("Tick at least one kind of letter this key may sign.")
+        if len(docs) == 1:
+            entry["docs"] = docs
+    return entry
+
+
 def build(form: dict[str, str], today: date | None = None) -> dict:
     """The hiring.json for the form's fields, already checked against the format."""
     for value in form.values():
@@ -171,7 +187,7 @@ def build(form: dict[str, str], today: date | None = None) -> dict:
         "agencies": agencies(form.get("agencies") or ""),
         "job_portals": [_url(u, "job portal page") for u in _lines(form.get("portals") or "", "job portal pages")],
         "never_charges_candidates": bool(form.get("never_charges")),
-        "keys": [public_key(form.get("key") or "", (form.get("kid") or "").strip(), start)],
+        "keys": [_with_role(public_key(form.get("key") or "", (form.get("kid") or "").strip(), start), form)],
     }
     try:
         HiringFile.model_validate(data)

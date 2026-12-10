@@ -48,6 +48,19 @@ Each key is an Ed25519 public key as a JWK (RFC 7517, RFC 8037) with two extra m
 
 `kid` is at most 64 characters and unique within the file. A file SHOULD list at most 20 keys.
 
+**Roles (optional).** A key may also say who holds it and what it may sign, so a company can give a recruiter or an agency a key of its own with only the rights it needs:
+
+| Member | Meaning |
+|---|---|
+| `holder` | Who holds the key, at most 100 characters, such as `"HR team"` or an agency's name. Verifiers show it with the result. |
+| `docs` | The kinds of document the key may sign: any of `"offer"`, `"interview"`, `"certificate"`. Absent means any kind. |
+
+```json
+{ "kid": "agency-2026", "kty": "OKP", "crv": "Ed25519", "x": "…", "holder": "Example Staffing", "docs": ["interview"] }
+```
+
+If an agency's key leaks, it can still only sign interview invitations: an offer signed with it does not verify.
+
 ## 2. The signed document
 
 A signed hiring document is a JWS in compact serialisation (RFC 7515): `base64url(header) . base64url(payload) . base64url(signature)`.
@@ -65,7 +78,7 @@ A signed hiring document is a JWS in compact serialisation (RFC 7515): `base64ur
 | `iss` | string | yes | The company domain where `hiring.json` lives. A plain lower-case domain: no scheme, path, port, IP address or `localhost` |
 | `jti` | string | no | The letter's own ID |
 | `iat` | integer | no | Issue time, seconds since 1970 (UTC) |
-| `doc` | string | no | `"offer"` (0.1); `"certificate"` is reserved for 0.2 |
+| `doc` | string | no | `"offer"` (the default) or `"interview"`; `"certificate"` is reserved for 0.2 |
 | `name` | string | yes | The candidate's name, exactly as printed on the letter |
 | `role` | string | yes | The role, as printed |
 | `start` | date, `YYYY-MM-DD` | yes | The start date |
@@ -89,7 +102,7 @@ A verifier MUST do these steps in order and stop at the first failure:
 2. **Check the header.** `alg` MUST be `EdDSA`. Refuse any `jku`, `jwk`, `x5u`, `x5c` or `crit` member: keys are never taken from the code. `typ`, if present, MUST be `hiring-doc+jws`. `kid` MUST be present.
 3. **Check `iss`.** It MUST be a plain domain name. No network request is made before this step passes.
 4. **Fetch the company file** from `https://<iss>/.well-known/hiring.json`: HTTPS only; connect only to public IP addresses (checked on the address actually connected to); follow at most 3 redirects, each within the same registrable domain; stop at 64 KB or 5 seconds. Verifiers MAY cache the file for up to 10 minutes.
-5. **Find the key** by `kid`. Not listed: the signature does not match. `revoked`: could not verify.
+5. **Find the key** by `kid`. Not listed: the signature does not match. `revoked`: could not verify. If the key lists `docs` and the code's `doc` (default `"offer"`) is not one of them, the signature does not match: the key isn't allowed to sign that kind of document.
 6. **Verify the Ed25519 signature** over `base64url(header) . base64url(payload)`.
 7. **Compare the signed details with the letter**, when the letter's text is available: name, role, start date (in any common date format) and pay (by its digits).
 8. **Show the result** with the signing domain prominent, and the statement that a signature proves who signed, not that the employer is honest.
@@ -99,7 +112,7 @@ A verifier MUST do these steps in order and stop at the first failure:
 | Result | When |
 |---|---|
 | Signed by `<iss>` | Steps 1 to 6 pass |
-| Signature does not match | A refused header, a key not in the file, or a signature that fails |
+| Signature does not match | A refused header, a key not in the file, a key not allowed to sign this kind of document, a date outside the key's dates, or a signature that fails |
 | Could not verify | The code is malformed or too large, `iss` is not a domain, the file cannot be fetched or parsed, or the key is revoked |
 | Not signed | There is no code |
 
@@ -118,3 +131,4 @@ A verifier MUST do these steps in order and stop at the first failure:
 ## 6. Changes
 
 - **0.1** (9 Dec 2026): first draft.
+- **0.1** (11 Dec 2026): keys may carry `until`, `holder` and `docs`; `doc` may be `"interview"`.

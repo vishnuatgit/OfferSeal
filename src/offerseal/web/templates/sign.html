@@ -6,7 +6,7 @@
   <div class="page-head">
     <div class="eyebrow">For people hiring</div>
     <h1>Seal an offer letter</h1>
-    <p>Make a signing key, fill in the candidate's details, and get a QR code to print on the letter. Everything happens in this browser: your private key never leaves your computer, and nothing is sent to OfferSeal except the finished, public code to draw its QR image.</p>
+    <p>Make a key, fill in the candidate's details, and print the QR code on the letter. Your private key never leaves this browser.</p>
   </div>
 
   <div class="notice notice-caution" data-sign-unsupported hidden>{{ icon("alert") }}<div><p>This browser can't make Ed25519 signatures yet. Use a current Chrome, Edge, Brave, Firefox or Safari, or the command-line tool on the <a href="/companies">companies page</a>.</p></div></div>
@@ -34,6 +34,12 @@
 
     <h2 class="h-sm">2. The letter</h2>
     <form data-sign-form>
+      <fieldset class="field"><legend>What are you sealing?</legend>
+        <div class="seg-lite">
+          <label class="check-row"><input type="radio" name="doc" value="offer" checked data-doc><span>An offer letter</span></label>
+          <label class="check-row"><input type="radio" name="doc" value="interview" data-doc><span>An interview invitation</span></label>
+        </div>
+      </fieldset>
       <div class="grid-2">
         <label class="field"><span>Your website (where hiring.json is)</span>
           <input name="iss" required placeholder="example.com" autocomplete="off" spellcheck="false" inputmode="url"></label>
@@ -45,7 +51,7 @@
         <label class="field"><span>Role</span><input name="role" required maxlength="200" autocomplete="off"></label>
       </div>
       <div class="grid-2">
-        <label class="field"><span>Start date</span><input name="start" type="date" required></label>
+        <label class="field"><span data-date-label>Start date</span><input name="start" type="date" required></label>
         <label class="field"><span>Pay, as printed on the letter</span><input name="pay" maxlength="200" placeholder="INR 25,000 per month" autocomplete="off"></label>
       </div>
       <p class="notice notice-error" data-sign-error role="alert" hidden></p>

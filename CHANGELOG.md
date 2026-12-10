@@ -13,6 +13,8 @@ The first release: proof first, warning signs second.
 - Seal a letter in the browser at `/sign`: the key is made there and never leaves the computer, so no install is needed.
 - Screen CVs against a job description at `/screen`: the requirements are read from the JD and can be edited, each CV is ranked with the lines that matched quoted, and there is a blind mode, a CSV download, an API (`/api/v1/screen`) and a library call (`offerseal.screen_cvs`). Up to 20 CVs as PDF, Word, text or photos.
 - The `offerseal` command line: `keys new`, `sign`, `verify`, `check`.
+- Roles on signing keys: hiring.json can say who holds each key and what it may sign, so a recruiter's or an agency's own key can be limited to interview invitations. A leaked agency key can't sign an offer. Interview invitations can be sealed too.
+- The CV screener hides names by default (blind review); one tick shows them.
 
 **For people getting hired**
 - Verify a signed letter by scanning its QR code with a phone camera, uploading a screenshot or pasting the code. A letter edited after signing is caught and the changed field named.

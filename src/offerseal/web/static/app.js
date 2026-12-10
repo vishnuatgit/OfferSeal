@@ -173,6 +173,9 @@ const sizeText = (bytes) => bytes < MB ? `${Math.max(1, Math.round(bytes / 1024)
       }
       // Disable after the browser has read the form, so the button's own value is still sent.
       button.disabled = true;
+      setTimeout(() => {
+        if (label && button.classList.contains("is-busy")) label.textContent = "Still reading… photos take a few seconds ";
+      }, 3000);
     }, 0));
   }
   window.addEventListener("pageshow", (event) => {
@@ -704,7 +707,12 @@ document.addEventListener("touchstart", () => {}, { passive: true });
   };
   const say = (text) => { const box = $("[data-sign-error]"); box.textContent = text || ""; box.hidden = !text; };
 
-  const step = (name) => {
+  for (const radio of document.querySelectorAll("[data-doc]")) {
+    radio.addEventListener("change", () => {
+      $("[data-date-label]").textContent = radio.value === "interview" && radio.checked ? "Interview date" : "Start date";
+    });
+  }
+    const step = (name) => {
     const order = ["key", "letter", "qr"];
     for (const item of document.querySelectorAll("[data-sign-step]")) {
       const at = order.indexOf(item.dataset.signStep);
@@ -766,7 +774,7 @@ document.addEventListener("touchstart", () => {}, { passive: true });
       iss,
       jti: [...random].map((b) => b.toString(16).padStart(2, "0")).join(""),
       iat: Math.floor(Date.now() / 1000),
-      doc: "offer",
+      doc: form.get("doc") === "interview" ? "interview" : "offer",
       name: String(form.get("name")).trim(),
       role: String(form.get("role")).trim(),
       start: String(form.get("start")).trim(),

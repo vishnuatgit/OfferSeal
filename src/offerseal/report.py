@@ -84,6 +84,7 @@ class SignedDetails(BaseModel):
     iss: str
     kid: str
     key_status: str | None = None
+    key_holder: str | None = None
     jti: str | None = None
     iat: int | None = None
     doc: str | None = None

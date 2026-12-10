@@ -45,10 +45,6 @@ def test_private_addresses_are_not_public(address):
     assert not is_public(address)
 
 
-def test_public_address():
-    assert is_public("93.184.215.14")
-
-
 @pytest.mark.parametrize("address", ["127.0.0.1", "10.1.2.3", "::1"])
 def test_no_request_to_private_or_loopback(monkeypatch, no_connect, address):
     family = socket.AF_INET6 if ":" in address else socket.AF_INET

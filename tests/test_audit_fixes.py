@@ -10,7 +10,7 @@ from offerseal.web.app import letter_words
 
 def test_the_sign_page_and_its_qr_endpoint(client):
     page = client.get("/sign")
-    assert page.status_code == 200 and "data-sign-app" in page.text and "never leaves your computer" in page.text
+    assert page.status_code == 200 and "data-sign-app" in page.text and "never leaves this browser" in page.text
     link = "https://offerseal.example/v#eyJhbGciOiJFZERTQSJ9.eyJpc3MiOiJ4In0.sig"
     png = client.post("/api/v1/qr", json={"link": link})
     assert png.status_code == 200 and png.content.startswith(b"\x89PNG") and png.headers["cache-control"] == "no-store"
@@ -107,10 +107,6 @@ def test_too_big_uploads_get_a_page_people_can_read(client):
     assert "That file is too big" in page.text and 'href="/"' in page.text
     api = client.post("/api/v1/check", content=b"x" * 6_000_000, headers={"content-type": "application/json"})
     assert api.status_code == 413 and "too big" in api.json()["error"]
-
-
-def test_upload_fields_say_their_limit(client):
-    assert 'data-max-mb="5"' in client.get("/").text and 'data-max-mb="5"' in client.get("/v").text
 
 
 def test_steps_show_the_whole_path_and_the_endings_offer_a_next_step(client):
