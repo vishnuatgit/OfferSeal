@@ -1,5 +1,5 @@
 {
-  "note": "Synthetic examples, written to match publicly reported patterns. Every name, company, number and link is made up. Copied from eval/seed.",
+  "note": "Synthetic examples, written to match publicly reported patterns. Every candidate, number and link is made up, and links use the reserved .example domain. Where an example names a real company, it shows a fake offer imitating that company, which is the victim. Copied from eval/seed, except brand-lookalike.",
   "samples": [
     {
       "id": "fee-upi",
@@ -12,6 +12,18 @@
         "chat_only_process"
       ],
       "text": "Dear Candidate,\nCongratulations! You have been selected for the post of Data Entry Executive (Work From Home) based on your resume.\nTo confirm your joining, pay the registration fee of Rs. 1,850 to UPI ID careersdesk.hr@ybl.\nAfter payment, send the screenshot on WhatsApp. Your training and onboarding will happen only on WhatsApp.\nRegards, HR Team"
+    },
+    {
+      "id": "brand-lookalike",
+      "kind": "scam",
+      "title": "Big company name, look-alike site",
+      "blurb": "A made-up fake offer that uses a real company's name, a look-alike website and a deposit.",
+      "expected": [
+        "brand_impersonation",
+        "lookalike_domain",
+        "fee_request"
+      ],
+      "text": "Dear Candidate,\nCongratulations! You have been selected for the position of Graduate Engineer Trainee at HCLTech.\nComplete your onboarding at https://hcltech-careers.example/onboard and email your documents to joining@hcltech-careers.example.\nA refundable security deposit of Rs. 4,500 is required to confirm your seat.\nRegards, Talent Acquisition Team"
     },
     {
       "id": "laptop-deposit",

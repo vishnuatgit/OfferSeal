@@ -190,7 +190,7 @@ def test_result_highlights_the_text_and_escapes_it(client):
 
 def test_skipped_checks_fold_into_one_line(client, demo):
     r = client.post("/v", data={"code": demo.code})
-    assert "8 checks didn&#39;t apply, 7 because no offer text was given" in r.text
+    assert "16 checks didn&#39;t apply, 11 because no offer text was given" in r.text
     assert 'data-answer="no"' in r.text  # the "Is this your name?" buttons
 
 

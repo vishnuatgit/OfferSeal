@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+import dataclasses
 import logging
 import time
+from concurrent.futures import ThreadPoolExecutor, wait
 
 from hireproof.checks import REGISTRY, Check, Context
+from hireproof.checks.network import age_domains, site_domain
+from hireproof.lookups import AgeResult, Lookups, SiteResult
 from hireproof.proof import jws
 from hireproof.proof.company import CompanyFileError, CompanyFiles, HiringFile
 from hireproof.proof.domains import plain_domain
@@ -18,14 +22,24 @@ ORDER = [
     "signature",
     "claims_match",
     "official_channels",
+    "brand_impersonation",
+    "lookalike_domain",
     "fee_request",
     "payment_details",
     "sensitive_request",
     "free_mail_sender",
+    "email_auth",
+    "domain_age",
+    "website",
+    "company_ids",
+    "government_claim",
     "pressure_language",
     "chat_only_process",
     "risky_links",
+    "missing_identity",
+    "pdf_metadata",
 ]
+LOOKUP_SECONDS = 9
 
 
 TEXT_CHECKS = {
@@ -35,6 +49,10 @@ TEXT_CHECKS = {
     "pressure_language",
     "chat_only_process",
     "risky_links",
+    "brand_impersonation",
+    "company_ids",
+    "government_claim",
+    "missing_identity",
 }
 
 
@@ -64,6 +82,13 @@ def _next_steps(report: Report) -> list[str]:
         "Confirm the offer through contact details you find yourself on the company's official website, "
         "not a number or link from this message."
     )
+    if ids & {"brand_impersonation", "lookalike_domain"}:
+        steps.append(
+            "Find the company's careers page yourself (search for it, don't use links from the message) and check "
+            "that this job is listed there."
+        )
+    if "government_claim" in ids:
+        steps.append("Check any government or AICTE claim at factcheck.pib.gov.in or internship.aicte-india.org.")
     if ids & {"fee_request", "payment_details", "sensitive_request", "risky_links"}:
         steps.append(
             "If you have already paid or shared details, report it at cybercrime.gov.in or call 1930, "
@@ -72,10 +97,36 @@ def _next_steps(report: Report) -> list[str]:
     return steps
 
 
+def _look_up(ctx: Context, lookups: Lookups) -> Context:
+    """Registration dates and the website, fetched in parallel within LOOKUP_SECONDS; late ones become errors."""
+    domains, site = age_domains(ctx), site_domain(ctx)
+    pool = ThreadPoolExecutor(max_workers=5, thread_name_prefix="lookup")
+    try:
+        ages = {d: pool.submit(lookups.domain_age, d) for d in domains}
+        web = pool.submit(lookups.website, site) if site else None
+        wait([*ages.values(), *([web] if web else [])], timeout=LOOKUP_SECONDS)
+
+        def done(future, fallback):
+            try:
+                return future.result(timeout=0) if future.done() else fallback
+            except Exception:  # a lookup must never break a report
+                return fallback
+
+        return dataclasses.replace(
+            ctx,
+            online=True,
+            ages={d: done(f, AgeResult(d, error="the lookup took too long")) for d, f in ages.items()},
+            site=done(web, SiteResult(site, error="the website took too long")) if web else None,
+        )
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)
+
+
 def run(
     doc: Document,
     files: CompanyFiles | None = None,
     registry: dict[str, Check] | None = None,
+    lookups: Lookups | None = None,
 ) -> Report:
     started = time.perf_counter()
     registry = REGISTRY if registry is None else registry
@@ -96,6 +147,8 @@ def run(
             except CompanyFileError as exc:
                 error = exc
     ctx = Context(doc=doc, text=text, proof=proof, company_domain=domain, company=company, company_error=error)
+    if lookups is not None:
+        ctx = _look_up(ctx, lookups)
     names = [n for n in ORDER if n in registry] + [n for n in registry if n not in ORDER]
     has_email = any(c.kind == "email" for c in doc.contacts)
     checks = [

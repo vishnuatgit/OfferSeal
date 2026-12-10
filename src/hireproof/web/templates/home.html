@@ -11,7 +11,7 @@
       </div>
       <div class="try" aria-label="Try an example">
         <span class="small muted">Try an example:</span>
-        {%- for s in samples if s.id in ("fee-upi", "otp-hinglish", "genuine-internship") %}
+        {%- for s in samples if s.id in ("fee-upi", "brand-lookalike", "genuine-internship") %}
         <form method="post" action="/check" data-busy="Checking…"><input type="hidden" name="sample" value="{{ s.id }}"><button class="pill" type="submit">{{ s.title }}</button></form>
         {%- endfor %}
         <a class="pill" href="/examples">See all examples</a>

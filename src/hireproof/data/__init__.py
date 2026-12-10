@@ -12,6 +12,12 @@ def load(name: str) -> frozenset[str]:
 
 
 @cache
+def brands() -> dict:
+    """Big employers and the domains each one hires from, with a dated source for every entry."""
+    return json.loads(files(__package__).joinpath("brands.json").read_text(encoding="utf-8"))
+
+
+@cache
 def samples() -> tuple[dict, ...]:
     """The synthetic example offers shown on the site (samples.json)."""
     data = json.loads(files(__package__).joinpath("samples.json").read_text(encoding="utf-8"))

@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
+from hireproof.lookups import AgeResult, SiteResult
 from hireproof.proof.company import CompanyFileError, HiringFile
 from hireproof.proof.verify import Outcome
 from hireproof.report import CheckResult, Document, Evidence, Severity, Status
@@ -20,6 +21,9 @@ class Context:
     company_domain: str | None = None
     company: HiringFile | None = None
     company_error: CompanyFileError | None = None
+    online: bool = False
+    ages: dict[str, AgeResult] = field(default_factory=dict)
+    site: SiteResult | None = None
 
 
 Check = Callable[[Context], CheckResult]
@@ -71,4 +75,4 @@ def warn_or_pass(cid: str, title: str, evidence: list[Evidence], severity: Sever
 
 
 # Registration order is report order: proof checks first.
-from hireproof.checks import proof, signs  # noqa: E402,F401
+from hireproof.checks import more, network, proof, signs  # noqa: E402,F401

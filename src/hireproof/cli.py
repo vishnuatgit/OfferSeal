@@ -49,6 +49,15 @@ def _exit_code(report: Report) -> int:
     return 2 if report.proof.kind == "unverified" else 0
 
 
+def _lookups(a):
+    """Domain age and website checks go online, so they are off unless --online is given."""
+    if not getattr(a, "online", False):
+        return None
+    from hireproof.lookups import OnlineLookups
+
+    return OnlineLookups()
+
+
 def _files(key_file: str | None):
     if not key_file:
         return OnlineCompanyFiles()
@@ -152,7 +161,8 @@ def _read_arg(value: str) -> str:
 
 def cmd_verify(a) -> int:
     letter = Path(a.letter).read_text(encoding="utf-8") if a.letter else ""
-    report = engine.run(Document(text=letter, code=_read_arg(a.code), source="code"), _files(a.key_file))
+    doc = Document(text=letter, code=_read_arg(a.code), source="code")
+    report = engine.run(doc, _files(a.key_file), lookups=_lookups(a))
     print(report.model_dump_json(indent=2) if a.json else format_report(report))
     return _exit_code(report)
 
@@ -169,7 +179,7 @@ def cmd_check(a) -> int:
         doc = to_document(pasted, a.company) if pasted else Document(text=text, company_domain=a.company)
     for note in [] if a.json else doc.notes:
         print(f"Note: {note}", file=sys.stderr)
-    report = engine.run(doc, _files(a.key_file))
+    report = engine.run(doc, _files(a.key_file), lookups=_lookups(a))
     print(report.model_dump_json(indent=2) if a.json else format_report(report))
     return _exit_code(report)
 
@@ -216,6 +226,7 @@ def build_parser() -> argparse.ArgumentParser:
     v.add_argument("code", help="the code or link; @file to read it from a file; - for stdin")
     v.add_argument("--letter", help="the letter's text, to compare with the signed details")
     v.add_argument("--key-file", help="a hiring.json to verify against offline")
+    v.add_argument("--online", action="store_true", help="also look up domain ages and the company website")
     v.add_argument("--json", action="store_true")
     v.set_defaults(fn=cmd_verify)
 
@@ -223,6 +234,7 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("file", help="a text, PDF, image (OCR needs Tesseract) or .eml file; - for stdin")
     c.add_argument("--company", help="the company's website, to compare against its hiring.json")
     c.add_argument("--key-file", help="a hiring.json to use offline")
+    c.add_argument("--online", action="store_true", help="also look up domain ages and the company website")
     c.add_argument("--json", action="store_true")
     c.set_defaults(fn=cmd_check)
     return p

@@ -1,5 +1,5 @@
 Northwind Analytics Private Limited (synthetic)
-CIN: U72900KA2019PTC123456 | GSTIN: 29AABCN1234F1Z5
+CIN: U72900KA2019PTC123456 | GSTIN: 29AABCN1234F1ZS
 4th Floor, 12 MG Road, Bengaluru 560001 | www.northwind.example
 
 Date: 2 December 2026

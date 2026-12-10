@@ -248,7 +248,7 @@ Build in this order, most valuable first. Each check gets unit tests for:
 
 About 75 focused hours by hand. Draft 1 of the plan was 60: the proof adds about 17, and moving the seed set into step 0 saves a little in step 7.
 
-**Dates:** building starts when the author says so. Known dates so far: the hackathon's online round on 13 to 16 Dec, which comes first, and internship applications from 15 Dec.
+**Dates:** building starts when the author says so. Known dates so far: internship applications from 15 Dec.
 
 **If behind, cut these to v0.2 first:** `pdf_metadata`, the `website` check, and the Hindi phrasing tests.
 

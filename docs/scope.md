@@ -364,9 +364,7 @@ Building starts when the author says so. HireProof is a personal project for now
 | Two: v0.1 complete | The other nine v0.1 checks, screenshots and email files, the full fixtures and the benchmark gate, the security review, a private beta with 10 classmates and the pilot companies, then going public and a PyPI release ([build-plan.md](build-plan.md)) | About 37 hours by hand |
 | v0.2 | Signing in the browser, certificates, the register index, template matching, Hindi and Telugu, an optional LLM | Not estimated yet |
 
-**Known dates:**
-- the hackathon's online round on 13 to 16 Dec, which comes first;
-- internship applications from 15 Dec.
+**Known dates:** internship applications from 15 Dec.
 
 **Start asking now** for real samples and pilot companies. Both need other people's time, so they take the longest.
 
@@ -425,6 +423,17 @@ Building starts when the author says so. HireProof is a personal project for now
   - the [UGC chief](https://www.patrika.com/education-news/ugc-fake-internship-notice-m-jagdesh-says-trust-nats-and-government-portals-only-19416849) said to trust only government portals.
 - **Agencies:** the government's eMigrate register covers overseas recruitment only ([Deccan Herald](https://www.deccanherald.com/amp/story/india%2Fkarnataka%2Fbengaluru%2Ftwo-unlicensed-consultancies-busted-for-fraudulent-overseas-recruitment-in-bengaluru-3743478)).
 - **Datasets:** public sets cover [job posts](https://huggingface.co/datasets/Aioshi/smolified-fakejob) and [scam calls](https://www.ijcai.org/proceedings/2026/786); none of Indian offer letters was found.
+
+**For the phase-two checks, read 9 Dec 2026**
+- **Big employers' hiring domains** (`src/hireproof/data/brands.json`, each entry with its page):
+  - **fraud notices:** HCLTech ("We only send emails from @hcltech.com"), Tech Mahindra (a 2017 PDF), Accenture, Deloitte, Amazon India ("always comes from an @amazon.com email address"), Google, IBM, Reliance Industries;
+  - **careers sites only:** Wipro, Cognizant, Capgemini, Microsoft, Genpact.
+  - **Left out:** TCS and Infosys (their pages refused automated reads, so check them by hand), and Flipkart, Airtel and LTIMindtree (their email domains weren't confirmed).
+- **Lookups and IDs:**
+  - RDAP: the [IANA bootstrap file](https://data.iana.org/rdap/dns.json) lists `.in` at `rdap.nixiregistry.in`.
+  - GST state codes: the [GST e-invoice master codes](https://einvoice1.gst.gov.in/Others/MasterCodes).
+  - The CIN layout: only [Wikipedia](https://en.wikipedia.org/wiki/Corporate_Identification_Number) was read. The official PIB release refused automated reads, so the check only decodes the CIN and never fails one for its state or type.
+- **Where `government_claim` points:** [PIB Fact Check](https://factcheck.pib.gov.in) and the [AICTE internship portal](https://internship.aicte-india.org). The PM Internship Scheme portal's address could not be confirmed, so it isn't cited.
 
 **Standards and platform**
 - Well-known URIs [RFC 8615](https://www.rfc-editor.org/rfc/rfc8615); JWS [RFC 7515](https://www.rfc-editor.org/rfc/rfc7515); JWK [RFC 7517](https://www.rfc-editor.org/rfc/rfc7517); Ed25519 in JOSE [RFC 8037](https://www.rfc-editor.org/rfc/rfc8037) (Appendix A has the test vectors); `security.txt` [RFC 9116](https://www.rfc-editor.org/rfc/rfc9116).
