@@ -22,7 +22,6 @@ from email.message import EmailMessage
 from email.parser import BytesParser
 from email.utils import parseaddr
 from html.parser import HTMLParser
-from pathlib import Path
 
 from pypdf import PdfReader
 from pypdf.errors import PdfReadError
@@ -229,10 +228,14 @@ def tesseract_cmd() -> str | None:
     if found := shutil.which("tesseract"):
         return found
     if os.name == "nt":
-        for base, sub in (("ProgramFiles", "Tesseract-OCR"), ("LOCALAPPDATA", "Programs/Tesseract-OCR")):
-            path = Path(os.environ.get(base, "")) / sub / "tesseract.exe"
-            if os.environ.get(base) and path.is_file():
-                return str(path)
+        for base, sub in (
+            ("ProgramFiles", "Tesseract-OCR"),
+            ("LOCALAPPDATA", os.path.join("Programs", "Tesseract-OCR")),
+        ):
+            folder = os.environ.get(base)
+            path = os.path.join(folder or "", sub, "tesseract.exe")
+            if folder and os.path.isfile(path):
+                return path
     return None
 
 
