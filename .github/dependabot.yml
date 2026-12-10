@@ -16,3 +16,7 @@ updates:
       # Only refresh the pinned 3.11-slim digest; moving Python versions is a deliberate change.
       - dependency-name: "python"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
+  - package-ecosystem: npm
+    directory: "/frontend"
+    schedule:
+      interval: weekly

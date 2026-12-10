@@ -253,3 +253,23 @@ def test_health_reports_the_deployed_commit(monkeypatch):
     monkeypatch.setenv("RENDER_GIT_COMMIT", "0123456789abcdef0123")
     j = TestClient(create_app(files=StaticCompanyFiles({}))).get("/health").json()
     assert j["status"] == "ok" and j["commit"] == "0123456789ab"
+
+
+def test_background_is_optional_compressed_and_cached(client):
+    page = client.get("/")
+    assert 'data-backdrop="/static/bg.js?v=' in page.text and 'data-bg="hero"' in page.text
+    assert 'data-bg="quiet"' in client.get("/about").text
+    assert "content-encoding" not in page.headers  # pages are never compressed (BREACH)
+    js = client.get("/static/bg.js?v=1", headers={"Accept-Encoding": "gzip"})
+    assert js.status_code == 200 and js.headers["content-encoding"] == "gzip"
+    assert "immutable" in js.headers["cache-control"] and "Three.js Authors" in js.text  # its MIT notice ships with it
+    assert "immutable" not in client.get("/static/bg.js").headers.get("cache-control", "")
+    assert "script-src 'self'" in page.headers["content-security-policy"]
+
+
+def test_upload_accepts_a_pasted_screenshot(client):
+    home, verify = client.get("/").text, client.get("/v").text
+    assert "data-pasteable" in home and 'data-paste-file="pdf"' in home and "Paste a screenshot" in home
+    assert 'data-paste-file="letter-file"' in verify
+    r = client.post("/check", files={"file": ("pasted.png", b"\x89PNG\r\n\x1a\n broken", "image/png")})
+    assert r.status_code == 400  # a pasted file goes through the same reader as a chosen one
