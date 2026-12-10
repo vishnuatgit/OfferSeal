@@ -281,6 +281,11 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
     def home(request: Request):
         return page(request, "home.html", nav="check")
 
+    @app.get("/check")
+    def check_again():
+        """Back or Forward onto a result: the result isn't kept (it held the offer), so start again."""
+        return RedirectResponse("/", status_code=303)
+
     @app.post("/check", response_class=HTMLResponse)
     async def check_page(
         request: Request,

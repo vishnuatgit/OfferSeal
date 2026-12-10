@@ -26,7 +26,7 @@
 <link rel="stylesheet" href="/static/app.css?v={{ asset_v }}">
 <script src="/static/app.js?v={{ asset_v }}" defer></script>
 </head>
-<body>
+<body{% if request.method == "POST" %} data-posted{% endif %}>
 <a class="skip" href="#main">Skip to content</a>
 <header class="site-header">
   <div class="wrap">

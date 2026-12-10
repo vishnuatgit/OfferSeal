@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ipaddress
+import json
 import threading
 import time
 from collections import deque
@@ -69,6 +70,15 @@ class _TooLarge(Exception):
     pass
 
 
+TOO_BIG_PAGE = """<!doctype html>
+<html lang="en-IN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>That file is too big · OfferSeal</title><link rel="stylesheet" href="/static/app.css"></head>
+<body><main class="wrap narrow"><div class="page-head"><h1>That file is too big</h1>
+<p>Uploads are limited to 5 MB, or 20 MB for a batch of CVs. Upload a screenshot of the page with the offer,
+or paste its text instead.</p><p><a class="btn btn-primary" href="{back}">Go back</a></p></div></main></body></html>
+"""
+
+
 class BodyLimit:
     """Refuses request bodies over `limit` bytes, whether or not Content-Length is sent."""
 
@@ -77,11 +87,15 @@ class BodyLimit:
         self.limit = limit
         self.paths = paths or {}  # larger limits for a few paths, such as a batch of CVs
 
-    async def _reject(self, send: Send) -> None:
-        body = b"Too large: uploads are limited to 5 MB, or 20 MB for a batch of CVs."
-        await send(
-            {"type": "http.response.start", "status": 413, "headers": [(b"content-type", b"text/plain; charset=utf-8")]}
-        )
+    async def _reject(self, send: Send, path: str = "") -> None:
+        message = "That file is too big: uploads are limited to 5 MB, or 20 MB for a batch of CVs."
+        if path.startswith("/api/"):
+            body, kind = json.dumps({"error": message}).encode(), b"application/json"
+        else:  # a person: a page they can read, and a way back to the form
+            back = {"/check": "/", "/v": "/v", "/screen": "/screen", "/companies": "/companies"}.get(path, "/")
+            body = TOO_BIG_PAGE.format(back=back).encode()
+            kind = b"text/html; charset=utf-8"
+        await send({"type": "http.response.start", "status": 413, "headers": [(b"content-type", kind)]})
         await send({"type": "http.response.body", "body": body})
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
@@ -90,7 +104,7 @@ class BodyLimit:
         limit = self.paths.get(scope.get("path", ""), self.limit)
         length = dict(scope.get("headers", [])).get(b"content-length", b"")
         if length.isdigit() and int(length) > limit:
-            return await self._reject(send)
+            return await self._reject(send, scope.get("path", ""))
         total = 0
         started = False
 
@@ -112,7 +126,7 @@ class BodyLimit:
             await self.app(scope, limited, tracked)
         except _TooLarge:
             if not started:
-                await self._reject(send)
+                await self._reject(send, scope.get("path", ""))
 
 
 class RateLimiter:
