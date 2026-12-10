@@ -86,6 +86,63 @@ const pulse = (element) => {
     document.body.classList.remove("is-verifying");
   });
 
+  // Paste a screenshot or file instead of choosing one: Ctrl+V anywhere on the page, or the Paste button.
+  // Plain text still pastes into the text box as usual; only files and images go to the upload.
+  const pasteTarget = document.querySelector("input[type=file][data-pasteable]");
+  const PASTE_TYPES = /^(image\/(png|jpeg|webp)|application\/pdf|message\/rfc822)$/;
+  const pasteMessage = (text) => {
+    const out = pasteTarget && document.querySelector(`[data-paste-file-msg="${pasteTarget.id}"]`);
+    if (out) out.textContent = text;
+  };
+  const useFile = (file) => {
+    if (!pasteTarget || typeof DataTransfer === "undefined") return false;
+    const type = file.type || (/\.eml$/i.test(file.name) ? "message/rfc822" : "");
+    if (!PASTE_TYPES.test(type)) {
+      pasteMessage("That isn't a screenshot, photo, PDF or email file.");
+      return true;
+    }
+    const ext = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "application/pdf": "pdf", "message/rfc822": "eml" }[type];
+    const named = file.name && !/^image\.\w+$/.test(file.name) ? file : new File([file], `pasted.${ext}`, { type });
+    const list = new DataTransfer();
+    list.items.add(named);
+    pasteTarget.files = list.files;
+    const mode = pasteTarget.dataset.pasteMode && document.getElementById(pasteTarget.dataset.pasteMode);
+    if (mode) mode.checked = true;
+    const details = pasteTarget.closest("details");
+    if (details && pasteTarget.hasAttribute("data-paste-open")) details.open = true;
+    pasteTarget.dispatchEvent(new Event("change", { bubbles: true }));
+    pasteMessage(`Pasted ${named.name}. It is read when you press the button below.`);
+    return true;
+  };
+  if (pasteTarget) {
+    document.addEventListener("paste", (event) => {
+      const data = event.clipboardData;
+      // Text copied from Word or a browser can carry a picture of itself too: text always wins.
+      if (!data || data.getData("text/plain").trim() || !data.files || !data.files.length) return;
+      if (useFile(data.files[0])) event.preventDefault();
+    });
+    if (navigator.clipboard && navigator.clipboard.read && typeof DataTransfer !== "undefined") {
+      for (const row of document.querySelectorAll("[data-paste-file-row]")) row.hidden = false;
+    }
+    for (const button of document.querySelectorAll("[data-paste-file]")) {
+      button.addEventListener("click", async () => {
+        try {
+          for (const item of await navigator.clipboard.read()) {
+            const type = item.types.find((t) => PASTE_TYPES.test(t));
+            if (type) {
+              const blob = await item.getType(type);
+              useFile(new File([blob], `pasted.${type.split("/")[1].replace("jpeg", "jpg")}`, { type }));
+              return;
+            }
+          }
+          pasteMessage("No screenshot on the clipboard. Copy one first (on Windows, Win+Shift+S), then tap Paste.");
+        } catch (e) {
+          pasteMessage("The browser didn't allow pasting here. Press Ctrl+V instead, or choose the file.");
+        }
+      });
+    }
+  }
+
   // A Paste button in the text box: one tap after copying the offer from WhatsApp or email.
   for (const button of document.querySelectorAll("[data-paste]")) {
     const box = document.getElementById(button.dataset.paste);
@@ -309,4 +366,35 @@ const pulse = (element) => {
   for (const type of ["pointerover", "focusin", "touchstart"]) {
     document.addEventListener(type, warm, { passive: true });
   }
+})();
+
+// The animated background (bg.js, built from frontend/ with three.js). Decoration only: it loads after the page
+// is ready, and only when the device can afford it. Without it the CSS backdrop (glow and dot grid) stays.
+(() => {
+  "use strict";
+  const host = document.querySelector("[data-backdrop]");
+  if (!host || !window.matchMedia || matchMedia("print").matches) return;
+  const connection = navigator.connection || {};
+  if (connection.saveData || /(^|-)2g$/.test(connection.effectiveType || "")) return;
+  if (navigator.deviceMemory && navigator.deviceMemory < 2) return;
+  let gl = null;
+  try {
+    const probe = document.createElement("canvas");
+    gl = probe.getContext("webgl2") || probe.getContext("webgl");
+  } catch (e) { gl = null; }
+  if (!gl) return;
+  const lose = gl.getExtension("WEBGL_lose_context");
+  if (lose) lose.loseContext();
+  const go = () => {
+    import(host.dataset.backdrop).then((background) => {
+      const stop = background.start(host, {
+        still: matchMedia("(prefers-reduced-motion: reduce)").matches,
+        small: matchMedia("(max-width: 700px)").matches,
+      });
+      if (stop) document.documentElement.classList.add("bg-on");
+    }).catch(() => { /* the CSS backdrop stays */ });
+  };
+  const later = () => ("requestIdleCallback" in window ? requestIdleCallback(go, { timeout: 1500 }) : setTimeout(go, 400));
+  if (document.readyState === "complete") later();
+  else window.addEventListener("load", later, { once: true });
 })();

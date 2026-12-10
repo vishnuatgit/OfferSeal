@@ -1,9 +1,11 @@
 {% extends "base.html" %}
 {% from "_ui.html" import icon, error_box %}
+{% block bg %}hero{% endblock %}
 {% block main %}
 <section class="hero">
   <div class="wrap hero-grid">
     <div class="hero-copy">
+      <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>Free for students and freshers</p>
       <h1>Check a job offer <span class="soft">before you reply.</span></h1>
       <p class="lede">See the warning signs in any offer, with the exact words quoted.</p>
       <div class="trust">
@@ -40,7 +42,7 @@
           </div>
         </div>
         <div class="panel panel-pdf">
-          <input class="file-input" id="pdf" type="file" name="file" accept="application/pdf,.pdf,image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp,.eml,message/rfc822" data-name-target="pdf-name">
+          <input class="file-input" id="pdf" type="file" name="file" accept="application/pdf,.pdf,image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp,.eml,message/rfc822" data-name-target="pdf-name" data-pasteable data-paste-mode="mode-pdf">
           <label class="drop" for="pdf" data-drop>
             <span class="drop-ic">{{ icon("upload", "i ic-up") }}{{ icon("doc", "i ic-file") }}</span>
             <strong>Choose a file</strong>
@@ -48,6 +50,11 @@
             <span class="small muted">A screenshot, photo, PDF or email file (.eml), up to 5 MB. Not stored.</span>
             <span id="pdf-name" class="drop-name"></span>
           </label>
+          <div class="paste-file" data-paste-file-row hidden>
+            <button class="btn btn-ghost btn-sm" type="button" data-paste-file="pdf">{{ icon("clipboard") }}Paste a screenshot</button>
+            <span class="small muted kbd-hint">or press Ctrl+V anywhere on this page</span>
+          </div>
+          <p class="small paste-file-msg" data-paste-file-msg="pdf" role="status" aria-live="polite"></p>
         </div>
       </fieldset>
       <details class="more"{% if company %} open{% endif %}>

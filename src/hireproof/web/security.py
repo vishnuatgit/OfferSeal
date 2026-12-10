@@ -45,6 +45,26 @@ class SecurityHeaders:
         await self.app(scope, receive, wrapped)
 
 
+class StaticCache:
+    """Static files whose URL carries a version (?v=...) never change, so browsers may keep them for a year."""
+
+    def __init__(self, app: ASGIApp):
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        versioned = scope["type"] == "http" and b"v=" in scope.get("query_string", b"")
+
+        async def wrapped(message: Message) -> None:
+            if versioned and message["type"] == "http.response.start" and message.get("status") == 200:
+                message["headers"] = [
+                    *message.get("headers", []),
+                    (b"cache-control", b"public, max-age=31536000, immutable"),
+                ]
+            await send(message)
+
+        await self.app(scope, receive, wrapped)
+
+
 class _TooLarge(Exception):
     pass
 

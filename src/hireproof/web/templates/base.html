@@ -26,7 +26,8 @@
 <link rel="stylesheet" href="/static/app.css?v={{ asset_v }}">
 <script src="/static/app.js?v={{ asset_v }}" defer></script>
 </head>
-<body>
+<body data-bg="{% block bg %}quiet{% endblock %}">
+<div class="backdrop" data-backdrop="/static/bg.js?v={{ asset_v }}" aria-hidden="true"></div>
 <a class="skip" href="#main">Skip to content</a>
 <header class="site-header">
   <div class="wrap">

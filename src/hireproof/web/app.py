@@ -19,6 +19,7 @@ from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.formparsers import MultiPartParser
+from starlette.middleware.gzip import GZipMiddleware
 
 from hireproof import __version__, engine
 from hireproof.data import sample as find_sample
@@ -31,7 +32,7 @@ from hireproof.proof.domains import plain_domain
 from hireproof.report import Contact, Document, Report, Status
 from hireproof.text import EMAIL, PHONE, normalise
 from hireproof.web.demo import Demo, make_demo
-from hireproof.web.security import BodyLimit, RateLimiter, SecurityHeaders, client_ip
+from hireproof.web.security import BodyLimit, RateLimiter, SecurityHeaders, StaticCache, client_ip
 
 HERE = Path(__file__).parent
 MAX_UPLOAD = 5 * 1024 * 1024
@@ -141,7 +142,9 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
     app = FastAPI(title="HireProof", version=__version__, docs_url=None, redoc_url=None, openapi_url=None)
     app.add_middleware(BodyLimit, limit=MAX_UPLOAD + 64 * 1024)
     app.add_middleware(SecurityHeaders)
-    app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
+    # Only static files are compressed: pages can echo what a visitor sent, and compressing those invites BREACH.
+    static = StaticCache(GZipMiddleware(StaticFiles(directory=HERE / "static"), minimum_size=1024))
+    app.mount("/static", static, name="static")
     templates = Jinja2Templates(directory=HERE / "templates")
     templates.env.filters["nice_date"] = _nice_date
     templates.env.filters["skip_summary"] = _skip_summary

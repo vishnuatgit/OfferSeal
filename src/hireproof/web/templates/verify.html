@@ -18,9 +18,14 @@
     <details class="more">
       <summary>Or upload the letter, or a screenshot of its QR code</summary>
       <label class="field"><span class="sr">Letter or screenshot</span>
-        <input type="file" name="file" accept="application/pdf,.pdf,image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp">
+        <input id="letter-file" type="file" name="file" accept="application/pdf,.pdf,image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp" data-pasteable data-paste-open>
         <span class="hint">Useful when the letter is on this phone and you can't scan it. PDF or image, up to 5 MB. Not stored.</span>
       </label>
+      <div class="paste-file" data-paste-file-row hidden>
+        <button class="btn btn-ghost btn-sm" type="button" data-paste-file="letter-file">{{ icon("clipboard") }}Paste a screenshot</button>
+        <span class="small muted kbd-hint">or press Ctrl+V</span>
+      </div>
+      <p class="small paste-file-msg" data-paste-file-msg="letter-file" role="status" aria-live="polite"></p>
     </details>
     <details class="more">
       <summary>Also compare the letter's text <span class="muted">(optional)</span></summary>
