@@ -16,7 +16,8 @@
     <h2>Set it up</h2>
     <p>Install the command-line tool, then run these three commands. It needs Python 3.11 or later, and it isn't on PyPI yet, so install it from a copy of the repository for now.</p>
     <div class="code-block">
-<pre><code id="setup">pip install hireproof
+<pre><code id="setup"># In a copy of the HireProof repository
+pip install .
 
 # 1. A private key. Keep it off shared drives and out of git.
 hireproof keys new --out hiring-key.pem --kid 2026-12

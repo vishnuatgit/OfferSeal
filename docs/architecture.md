@@ -25,7 +25,7 @@ src/hireproof/
   checks/
     __init__.py    the registry and shared helpers (sentence quotes, scanning with negations)
     proof.py       signature, claims_match, official_channels
-    signs.py       fee_request, payment_details, sensitive_request, free_mail_sender,
+    signs.py       fee_request, easy_money, payment_details, sensitive_request, free_mail_sender,
                    pressure_language, chat_only_process, risky_links
     more.py        brand_impersonation, lookalike_domain, company_ids (python-stdnum), government_claim,
                    missing_identity, pdf_metadata (information only), email_auth

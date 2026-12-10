@@ -69,9 +69,8 @@ def test_verify_page_and_api(client, demo):
     assert j["proof"]["kind"] == "mismatch"
     assert next(c for c in j["checks"] if c["id"] == "claims_match")["status"] == "warning"
     r = client.post("/check", data={"text": demo.letter(edited=True) + f"\nVerify: https://x.example/v#{demo.code}"})
-    assert (
-        "Signature does not match" in r.text and "changed after signing" in r.text and "Signed by</div>" not in r.text
-    )
+    assert "The code is real, but this letter&#39;s details differ" in r.text and "changed after signing" in r.text
+    assert "Signed by</div>" not in r.text and "confirm your name, role, start date and pay" in r.text
 
 
 def test_api_check(client):
@@ -194,7 +193,7 @@ def test_result_highlights_the_text_and_escapes_it(client):
 
 def test_skipped_checks_fold_into_one_line(client, demo):
     r = client.post("/v", data={"code": demo.code})
-    assert "16 checks didn&#39;t apply, 11 because no offer text was given" in r.text
+    assert "17 checks didn&#39;t apply, 12 because only the code was given, not the letter&#39;s text" in r.text
     assert 'data-answer="no"' in r.text  # the "Is this your name?" buttons
 
 

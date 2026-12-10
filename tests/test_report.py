@@ -7,8 +7,11 @@ def test_empty_registry_gives_a_valid_report():
     assert isinstance(report, Report)
     assert report.checks == []
     assert report.proof.kind == "not_signed"
-    assert report.warnings.kind == "none"
-    assert "does not prove" in report.warnings.text
+    assert report.warnings.kind == "short"  # one word is too little to say "no warning signs"
+    text = "We are pleased to offer you the role of analyst at our Pune office from June."
+    long = engine.run(Document(text=text), registry={})
+    assert long.warnings.kind == "none" and "does not prove" in long.warnings.text
+    assert engine.run(Document(text=""), registry={}).warnings.kind == "not_checked"
     Report.model_validate_json(report.model_dump_json())
 
 

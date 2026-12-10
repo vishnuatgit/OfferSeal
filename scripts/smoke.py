@@ -129,7 +129,7 @@ class Smoke:
         )
 
         print("\nThe proof")
-        for variant, want in (("valid", "Signed by"), ("edited", "Signature does not match")):
+        for variant, want in (("valid", "Signed by"), ("edited", "The code is real, but this letter")):
             _, letter = self.page(f"/demo/letter/{variant}", "HireProof Demo Labs")
             found = re.search(r'name="text" value="([^"]*)"', letter)
             if self.expect(f"the {variant} demo letter carries its text", bool(found)):

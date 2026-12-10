@@ -44,7 +44,7 @@ def ocr(monkeypatch):
     def fake(img, seconds):
         state["calls"] += 1
         if state["text"] is None:
-            raise ex.OcrUnavailable("OCR is not installed on this server")
+            raise ex.OcrUnavailable(ex.OCR_MISSING)
         return state["text"]
 
     monkeypatch.setattr(ex, "_ocr", fake)
@@ -84,7 +84,7 @@ def test_print_size_qr_still_reads(demo):
 def test_missing_ocr_still_verifies_a_qr_code(client, demo, ocr):
     ocr["text"] = None
     r = client.post("/check", files={"file": ("shot.png", qr_png(link_for(demo)), "image/png")})
-    assert r.status_code == 200 and "Signed by" in r.text and "OCR is not installed" in r.text
+    assert r.status_code == 200 and "Signed by" in r.text and "is not installed" in r.text
 
 
 def test_missing_ocr_without_a_code_says_so(client, ocr):
@@ -259,3 +259,67 @@ def test_links_in_html_emails_are_kept():
     msg["Received"] = "by mx.example.net"
     msg.set_content('<p>Register <a href="https://forms.gle/abc">here</a> today.</p>', subtype="html")
     assert "https://forms.gle/abc" in ex.extract(msg.as_bytes(), "x.eml").text
+
+
+# ---- OCR preparation and the Tesseract lookup ---------------------------------------------------
+
+
+def _dark_forwarded_chat():
+    """A dark-mode chat bubble, shrunk and JPEG-compressed the way a forwarded screenshot is."""
+    from PIL import ImageDraw, ImageFont
+
+    img = Image.new("RGB", (720, 300), "#0b141a")
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle((20, 60, 700, 160), 18, fill="#005c4b")
+    d.text((40, 85), "Pay the registration fee of Rs 1500", font=ImageFont.load_default(size=36), fill="#e9edef")
+    buf = io.BytesIO()
+    img.resize((360, 150)).save(buf, "JPEG", quality=35)
+    return buf.getvalue()
+
+
+def test_prepare_turns_dark_mode_into_dark_text_on_white_and_enlarges():
+    from PIL import ImageStat
+
+    prepared = ex._prepare(Image.open(io.BytesIO(_dark_forwarded_chat())))
+    assert max(prepared.size) >= 1400  # small forwarded screenshots are enlarged
+    assert ImageStat.Stat(prepared).median[0] > 200  # mostly white page, dark strokes
+
+
+def test_prepare_flattens_a_shadow():
+    from PIL import ImageStat
+
+    page = Image.linear_gradient("L").resize((1800, 1200)).point(lambda v: 90 + v // 2)  # light falling off
+    flat = ex._prepare(page)
+    left, right = flat.crop((0, 0, 300, 1200)), flat.crop((1500, 0, 1800, 1200))
+    assert abs(ImageStat.Stat(left).mean[0] - ImageStat.Stat(right).mean[0]) < 25
+
+
+def test_tesseract_is_found_from_the_environment_or_its_windows_folder(monkeypatch, tmp_path):
+    ex.tesseract_cmd.cache_clear()
+    monkeypatch.setenv("TESSERACT_CMD", "/opt/tesseract")
+    assert ex.tesseract_cmd() == "/opt/tesseract"
+    ex.tesseract_cmd.cache_clear()
+    monkeypatch.delenv("TESSERACT_CMD")
+    monkeypatch.setattr(ex.shutil, "which", lambda name: None)
+    monkeypatch.setattr(ex.os, "name", "nt")
+    exe = tmp_path / "Tesseract-OCR" / "tesseract.exe"
+    exe.parent.mkdir()
+    exe.write_bytes(b"")
+    monkeypatch.setenv("ProgramFiles", str(tmp_path))
+    assert ex.tesseract_cmd() == str(exe)
+    ex.tesseract_cmd.cache_clear()
+
+
+def test_a_missing_ocr_engine_is_named_plainly(monkeypatch):
+    def missing(img, seconds):
+        raise ex.OcrUnavailable(ex.OCR_MISSING)
+
+    monkeypatch.setattr(ex, "_ocr", missing)
+    with pytest.raises(ex.NothingFound, match="OCR engine \\(Tesseract\\) isn't installed"):
+        ex.extract(_dark_forwarded_chat(), "chat.jpg")
+
+
+@pytest.mark.skipif(ex.tesseract_cmd() is None, reason="Tesseract is not installed here (CI checks it in Docker)")
+def test_real_ocr_reads_a_forwarded_dark_mode_chat():
+    out = ex.extract(_dark_forwarded_chat(), "forwarded.jpg")
+    assert out.ocr and "registration fee" in out.text.lower()

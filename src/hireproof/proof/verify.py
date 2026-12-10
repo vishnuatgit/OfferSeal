@@ -29,7 +29,13 @@ def verify_code(text: str, files: CompanyFiles) -> Outcome:
     try:
         parsed = jws.parse(text)
     except jws.CodeError as exc:
-        return Outcome(Status.WARNING if exc.refused else Status.UNVERIFIED, exc.reason)
+        if exc.refused:
+            return Outcome(Status.WARNING, exc.reason)
+        return Outcome(
+            Status.UNVERIFIED,
+            "This doesn't look like a complete HireProof code. Paste the whole link printed under the QR code, "
+            f"or upload a screenshot of the QR code. (Details: {exc.reason})",
+        )
     out = Outcome(Status.UNVERIFIED, "", claims=parsed.claims, kid=parsed.kid)
     try:
         out.company = files.get(parsed.iss)

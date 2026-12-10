@@ -81,7 +81,7 @@ def test_private_keys_are_refused(secret):
         ("domain", "localhost", "not a domain name"),
         ("key", "", "Paste your public key"),
         ("key", "hello", "doesn't look like a public key"),
-        ("key", '{"kid": "a"}', "no `x` value"),
+        ("key", '{"kid": "a"}', "no 'x' value"),
         ("key", '{"x": "' + "A" * 43 + '", "crv": "X25519"}', "Only Ed25519"),
         ("kid", "has spaces", "kid"),
         ("phones", "call me", "not a phone number"),

@@ -388,10 +388,23 @@ GOVERNMENT = [
         r"\b(?:under|by|from|with|for)\s+(?:the\s+)?"
         r"(?:ministry of [a-z &]{3,40}|government of india|govt\.? of india)\b"
     ),
+    # "Government of India approved internship", "AICTE certified", "AICTE approved virtual internship"
+    rx(
+        r"\b(?:government of india|govt\.? of india|government|govt\.?)\s+"
+        r"(?:approved|certified|recogni[sz]ed|authori[sz]ed)\b"
+    ),
+    rx(
+        r"\b(?:aicte|ugc|msme|nasscom)[- ](?:approved|certified|recogni[sz]ed)\b(?:\s+\w+){0,2}?\s+"
+        r"(?:internships?|programmes?|programs?|courses?|training|certificates?|jobs?)\b|\baicte[- ]certified\b"
+    ),
 ]
-# Advice that points to the real portals ("apply only through internship.aicte-india.org") is not a claim.
+# Not a claim: advice pointing to the real portals, a college's own approval ("an AICTE approved institute"),
+# a startup's registration, and course credits "as per AICTE guidelines".
 GOVERNMENT_NOT = rx(
-    r"\b(?:approved|affiliated|recogni[sz]ed|accredited|registered under|udyam)\b|aicte-india\.org|\.gov\.in|\.nic\.in"
+    r"\b(?:approved|affiliated|recogni[sz]ed|accredited)\b[^.\n]{0,25}\b(?:institutes?|institutions?|colleges?|"
+    r"universit\w+|startups?|dpiit)\b|\b(?:institutes?|institutions?|colleges?|universit\w+)\b[^.\n]{0,25}\b"
+    r"(?:approved|affiliated|recogni[sz]ed|accredited)\b|\bregistered under\b|\budyam\b|\bas per\b[^.\n]{0,40}"
+    r"\bguidelines\b|aicte-india\.org|\.gov\.in|\.nic\.in"
 )
 
 

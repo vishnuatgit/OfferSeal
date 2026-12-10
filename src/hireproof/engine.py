@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import dataclasses
 import logging
+import re
 import time
 from concurrent.futures import ThreadPoolExecutor, wait
 
@@ -14,7 +15,7 @@ from hireproof.proof import jws
 from hireproof.proof.company import CompanyFileError, CompanyFiles, HiringFile
 from hireproof.proof.domains import plain_domain
 from hireproof.proof.verify import Outcome, verify_code
-from hireproof.report import CheckResult, Document, Report, SignedDetails, Status, proof_line, warning_line
+from hireproof.report import CheckResult, Document, Line, Report, SignedDetails, Status, proof_line, warning_line
 from hireproof.text import host_of, normalise
 
 log = logging.getLogger("hireproof.engine")
@@ -25,6 +26,7 @@ ORDER = [
     "brand_impersonation",
     "lookalike_domain",
     "fee_request",
+    "easy_money",
     "payment_details",
     "sensitive_request",
     "free_mail_sender",
@@ -44,6 +46,7 @@ LOOKUP_SECONDS = 9
 
 TEXT_CHECKS = {
     "fee_request",
+    "easy_money",
     "payment_details",
     "sensitive_request",
     "pressure_language",
@@ -56,21 +59,55 @@ TEXT_CHECKS = {
 }
 
 
-def _no_text(name: str) -> CheckResult:
-    return CheckResult(id=name, title=name, status=Status.NOT_APPLICABLE, reason="No offer text was given.")
+NO_TEXT = {
+    "recruiter": "A recruiter check has no offer text.",
+    "code": "Only the code was given, not the letter's text.",
+}
+
+
+def _no_text(done: CheckResult, source: str) -> CheckResult:
+    """A text check that had no text to read: its real title, and a reason that fits how HireProof was used."""
+    reason = NO_TEXT.get(source, "No offer text was given.")
+    return CheckResult(id=done.id, title=done.title, status=Status.NOT_APPLICABLE, reason=reason)
+
+
+def _mostly_other_script(text: str) -> bool:
+    letters = [ch for ch in text if ch.isalpha()]
+    return len(letters) > 20 and sum(ch.isascii() for ch in letters) / len(letters) < 0.5
 
 
 def _company_domain(value: str | None) -> str | None:
     if not value:
         return None
-    return plain_domain(host_of(value))
+    domain = plain_domain(host_of(value.strip().rsplit("@", 1)[-1]))
+    return domain.removeprefix("www.") if domain and domain.count(".") > 1 else domain
 
 
-def _next_steps(report: Report) -> list[str]:
+def _next_steps(report: Report, source: str = "") -> list[str]:
     ids = {c.id for c in report.checks if c.status == Status.WARNING}
     steps = []
-    if report.warnings.kind == "serious" or report.proof.kind == "mismatch":
+    if source == "recruiter":
+        if ids:
+            steps.append("Do not pay any money, and never share an OTP, PIN or password, for a job.")
+        steps.append(
+            "Find the company's own website yourself, then ask its HR team, using the email or number listed there, "
+            "whether this person or address recruits for them."
+        )
+        steps.append("Check that the job is listed on the company's careers page.")
+        if ids:
+            steps.append("If you have already paid or shared details, report it at cybercrime.gov.in or call 1930.")
+        return steps
+    if report.proof.kind == "mismatch":
+        steps.append(
+            "Don't rely on this letter as it is. Ask the company, using contact details from its own website, to "
+            "confirm your name, role, start date and pay."
+        )
+    if report.warnings.kind == "serious":
         steps.append("Do not pay any money, and never share an OTP, PIN or password, for a job.")
+    if "easy_money" in ids:
+        steps.append(
+            "Don't do paid 'tasks' and never pay or 'recharge' to unlock earnings: that is where the money goes."
+        )
     if report.proof.kind == "signed":
         steps.append(
             f"Make sure {report.signed.iss if report.signed else 'the signing domain'} is really the company's "
@@ -89,12 +126,24 @@ def _next_steps(report: Report) -> list[str]:
         )
     if "government_claim" in ids:
         steps.append("Check any government or AICTE claim at factcheck.pib.gov.in or internship.aicte-india.org.")
-    if ids & {"fee_request", "payment_details", "sensitive_request", "risky_links"}:
+    if ids:
         steps.append(
             "If you have already paid or shared details, report it at cybercrime.gov.in or call 1930, "
             "India's cybercrime helpline, as soon as you can."
         )
     return steps
+
+
+def _warning_line(checks: list[CheckResult], text: str) -> Line:
+    """The warnings headline. "No warning signs" is only said when there was enough text to look at."""
+    line = warning_line([c for c in checks if c.id != "signature"])
+    if line.kind != "none":
+        return line
+    if not text:
+        return Line(kind="not_checked", text="No offer text was checked")
+    if len(re.findall(r"\w+", text)) < 12:
+        return Line(kind="short", text="Too little text to check")
+    return line
 
 
 def _look_up(ctx: Context, lookups: Lookups) -> Context:
@@ -152,7 +201,7 @@ def run(
     names = [n for n in ORDER if n in registry] + [n for n in registry if n not in ORDER]
     has_email = any(c.kind == "email" for c in doc.contacts)
     checks = [
-        _no_text(n)
+        _no_text(registry[n](ctx), doc.source)
         if not text and (n in TEXT_CHECKS or (n == "free_mail_sender" and not has_email))
         else registry[n](ctx)
         for n in names
@@ -170,12 +219,17 @@ def run(
     sig = next((c for c in checks if c.id == "signature"), None)
     report = Report(
         proof=proof_line(sig, proof.iss if proof else None, next((c for c in checks if c.id == "claims_match"), None)),
-        warnings=warning_line([c for c in checks if c.id != "signature"]),
+        warnings=_warning_line(checks, text),
         signed=signed,
         checks=checks,
     )
-    report.next_steps = _next_steps(report)
+    report.next_steps = _next_steps(report, doc.source)
     report.notes = list(doc.notes)
+    if _mostly_other_script(text):
+        report.notes.append(
+            "HireProof reads English and Hinglish best. Parts written in another script may be missed, so read "
+            "the offer carefully yourself too."
+        )
     if doc.ocr:
         report.notes.insert(0, "The text was read from an image, so it may have small mistakes. Check it below.")
     # Check IDs, statuses and timing only: never document text or signed details.

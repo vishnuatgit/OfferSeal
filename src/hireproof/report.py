@@ -121,7 +121,7 @@ def proof_line(signature: CheckResult | None, iss: str | None, claims: CheckResu
     if signature is None or signature.status == Status.NOT_APPLICABLE:
         return Line(kind="not_signed", text="Not signed")
     if signature.status == Status.PASSED and claims is not None and claims.status == Status.WARNING:
-        return Line(kind="mismatch", text="Signature does not match")
+        return Line(kind="mismatch", text="The code is real, but this letter's details differ")
     if signature.status == Status.PASSED:
         return Line(kind="signed", text=f"Signed by {iss}")
     if signature.status == Status.WARNING:

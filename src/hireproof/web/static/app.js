@@ -52,10 +52,36 @@ const pulse = (element) => {
     show();
   }
 
+  // An error from the server: bring it into view, so on a phone it isn't hidden above the fold.
+  const serverError = document.querySelector(".notice-error:not([hidden])");
+  if (serverError) {
+    serverError.setAttribute("tabindex", "-1");
+    serverError.scrollIntoView({ block: "center" });
+    serverError.focus({ preventScroll: true });
+  }
+
+  // An empty form: say so at once instead of sending it.
+  for (const form of document.querySelectorAll("form[data-need-input]")) {
+    const box = form.querySelector("[data-empty-error]");
+    form.addEventListener("submit", (event) => {
+      const pdf = form.querySelector("#mode-pdf");
+      const file = form.querySelector("input[type=file]");
+      const text = form.querySelector("textarea");
+      const empty = pdf && pdf.checked ? !(file && file.files.length) : !(text && text.value.trim());
+      if (!empty || !box) return;
+      event.preventDefault();
+      box.hidden = false;
+      box.scrollIntoView({ block: "center" });
+      box.focus({ preventScroll: true });
+    });
+    form.addEventListener("input", () => { if (box) box.hidden = true; });
+  }
+
   // Doherty threshold: the button answers at once (label, spinner, disabled) while the server works;
-  // restored if the user comes back with the Back button.
+  // restored if the user comes back with the Back button. Skipped when another handler stopped the submit.
   for (const form of document.querySelectorAll("form[data-busy]")) {
-    form.addEventListener("submit", () => {
+    form.addEventListener("submit", (event) => setTimeout(() => {
+      if (event.defaultPrevented) return;
       const button = form.querySelector("button[type=submit]");
       if (!button) return;
       const label = [...button.childNodes].find((node) => node.nodeType === 3 && node.textContent.trim());
@@ -70,8 +96,8 @@ const pulse = (element) => {
         button.append(spinner);
       }
       // Disable after the browser has read the form, so the button's own value is still sent.
-      setTimeout(() => { button.disabled = true; }, 0);
-    });
+      button.disabled = true;
+    }, 0));
   }
   window.addEventListener("pageshow", (event) => {
     if (!event.persisted) return;
@@ -168,12 +194,21 @@ const pulse = (element) => {
   }
 
   // Text boxes grow with what is pasted, and Ctrl+Enter (Cmd+Enter on a Mac) checks.
+  // The text box grows with its text: measured at most once a frame, and from scratch only when text was removed.
   for (const box of document.querySelectorAll("textarea[data-grow]")) {
+    let queued = false;
+    let length = -1;
     const grow = () => {
-      box.style.height = "auto";
-      box.style.height = `${Math.min(box.scrollHeight + 2, Math.round(window.innerHeight * 0.6))}px`;
+      queued = false;
+      if (box.value.length < length) box.style.height = "auto";
+      length = box.value.length;
+      const height = `${Math.min(box.scrollHeight + 2, Math.round(window.innerHeight * 0.6))}px`;
+      if (box.style.height !== height) box.style.height = height;
     };
-    box.addEventListener("input", grow);
+    box.addEventListener("input", () => {
+      if (!queued) { queued = true; requestAnimationFrame(grow); }
+    });
+    if (box.value) grow();  // text kept after an error
   }
   for (const box of document.querySelectorAll("form[data-busy] textarea")) {
     box.addEventListener("keydown", (event) => {
@@ -208,15 +243,16 @@ const pulse = (element) => {
     const code = document.getElementById(button.dataset.copy);
     if (!code || !navigator.clipboard) continue;
     button.hidden = false;
+    const original = button.textContent;
     button.addEventListener("click", async () => {
       try {
-        await navigator.clipboard.writeText(code.textContent);
+        await navigator.clipboard.writeText(code.textContent.trim());
         button.textContent = "Copied";
         pulse(button);
       } catch (e) {
-        button.textContent = "Select and copy";
+        button.textContent = "Couldn't copy";
       }
-      setTimeout(() => { button.textContent = "Copy"; }, 1800);
+      setTimeout(() => { button.textContent = original; }, 1800);
     });
   }
 })();
@@ -390,6 +426,7 @@ const pulse = (element) => {
       const stop = background.start(host, {
         still: matchMedia("(prefers-reduced-motion: reduce)").matches,
         small: matchMedia("(max-width: 700px)").matches,
+        quiet: document.body.dataset.bg === "quiet",
       });
       if (stop) document.documentElement.classList.add("bg-on");
     }).catch(() => { /* the CSS backdrop stays */ });

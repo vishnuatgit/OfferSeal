@@ -584,7 +584,7 @@ textarea[data-grow] { max-height: 60vh; }
 }
 :root[data-theme="dark"] { --grad-a: #4f8bff; --grad-b: #a9c2ff; --glow: rgba(43, 107, 255, .42); }
 
-.backdrop { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden;
+.backdrop { position: fixed; inset: 0 0 auto; height: 100vh; height: 100lvh; z-index: -1; pointer-events: none; overflow: hidden;
   background:
     radial-gradient(56rem 38rem at 90% -10%, color-mix(in srgb, var(--brand) 15%, transparent), transparent 62%),
     radial-gradient(46rem 32rem at -12% 108%, color-mix(in srgb, var(--brand) 10%, transparent), transparent 60%); }
@@ -603,7 +603,9 @@ textarea[data-grow] { max-height: 60vh; }
 .eyebrow { display: inline-flex; align-items: center; gap: .55rem; margin: 0 0 1.15rem; padding: .38rem .9rem .38rem .75rem;
   font-size: .8rem; font-weight: 600; color: var(--ink-2); background: var(--glass); border-radius: 999px;
   border: 1px solid color-mix(in srgb, var(--brand) 30%, var(--line)); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
-.eyebrow-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--brand); flex: none; }
+.eyebrow-dot { position: relative; width: 8px; height: 8px; border-radius: 50%; background: var(--brand); flex: none; }
+/* The beacon is a ring that grows and fades: transform and opacity only, so it never repaints the page. */
+.eyebrow-dot::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--brand); opacity: 0; }
 .hero h1 .soft { color: var(--grad-a); background: linear-gradient(100deg, var(--grad-a) 10%, var(--grad-b) 50%, var(--grad-a) 90%);
   background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
 .hero .card-lg { border-color: color-mix(in srgb, var(--brand) 28%, var(--line));
@@ -624,8 +626,9 @@ textarea[data-grow] { max-height: 60vh; }
 .pill { background: var(--glass); }
 
 @media (prefers-reduced-motion: no-preference) {
-  .eyebrow-dot { animation: beacon 2.6s ease-out infinite; }
-  .hero h1 .soft { animation: sheen 10s ease-in-out infinite; }
+  .eyebrow-dot::after { animation: beacon 2.6s ease-out infinite; will-change: transform, opacity; }
+  /* Gradient text can only move by repainting, so it sweeps twice and then rests. */
+  .hero h1 .soft { animation: sheen 10s ease-in-out 2; }
   .hero-copy > * { animation: rise .7s var(--ease-out) both; }
   .hero-copy > :nth-child(2) { animation-delay: .05s; }
   .hero-copy > :nth-child(3) { animation-delay: .1s; }
@@ -633,7 +636,7 @@ textarea[data-grow] { max-height: 60vh; }
   .hero .card-lg { animation: rise .8s var(--ease-out) .12s both; }
   .tile:hover, .checks-grid li:hover { transform: translateY(-3px); }
 }
-@keyframes beacon { 0% { box-shadow: 0 0 0 0 var(--glow); } 70%, 100% { box-shadow: 0 0 0 10px transparent; } }
+@keyframes beacon { 0% { transform: scale(1); opacity: .55; } 70%, 100% { transform: scale(3.4); opacity: 0; } }
 @keyframes sheen { 0%, 100% { background-position: 0% 0; } 50% { background-position: 100% 0; } }
 @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
 
@@ -648,3 +651,18 @@ textarea[data-grow] { max-height: 60vh; }
 .paste-file svg { width: 16px; height: 16px; }
 .paste-file-msg { margin: .5rem 0 0; color: var(--ink-2); }
 .paste-file-msg:empty { display: none; }
+
+/* Home: on a phone the form comes right after the headline; the trust line and examples follow it. */
+.hero-grid { grid-template-areas: "intro" "form" "extra"; row-gap: 1.75rem; }
+.hero-intro { grid-area: intro; }
+.hero-form { grid-area: form; }
+.hero-extra { grid-area: extra; }
+.hero-extra .trust { margin-top: 0; }
+@media (min-width: 940px) {
+  /* The copy stays centred beside the form, as one block. */
+  .hero-grid { grid-template-areas: ". form" "intro form" "extra form" ". form"; grid-template-rows: 1fr auto auto 1fr; row-gap: 0; }
+  .hero-extra .trust { margin-top: 1.75rem; }
+}
+.tone-not_checked .badge, .tone-short .badge { background: var(--info-soft); color: var(--info); }
+/* Hidden means hidden, whatever display a component sets. */
+[hidden] { display: none !important; }

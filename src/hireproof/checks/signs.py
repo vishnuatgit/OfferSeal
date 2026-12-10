@@ -1,4 +1,4 @@
-"""The seven warning-sign checks. Each quotes the sentence that triggered it."""
+"""The warning-sign checks that read the offer's words. Each quotes the sentence that triggered it."""
 
 from __future__ import annotations
 
@@ -19,7 +19,8 @@ def rx(pattern: str, flags: int = IC) -> re.Pattern[str]:
 # ---- shared helpers -------------------------------------------------------------------------------
 
 CONTACT_WORDS = rx(
-    r"\b(?:from|reply|replies|contact|write|send|sent|mail us|email us|e-mail us|reach|submit|forward|revert|"
+    r"\b(?:from|reply|replies|contact|write|send|sent|mail us|email us|e-mail us|mail me|email me|e-mail me|"
+    r"reach|submit|forward|revert|"
     r"queries|questions|recruit\w*|hr|whatsapp|call|message|ping|sms|helpline|bhej\w*)\b"
 )
 HEADER_LINE = rx(r"^\s*(?:from|reply-to|sender)\s*:", IC | re.M)
@@ -64,17 +65,54 @@ FEE_PURPOSE = rx(
 )
 FEE_NOT = rx(
     r"\b(?:no|not|never|zero|nil|without|free of|nahi|nahin)\b[^.\n]{0,40}\b(?:fees?|charges?|cost|payment|"
-    r"deposit|money|amount|paise|pay)\b|\bfree of (?:cost|charge)\b|\b(?:do|does|will|shall) not (?:charge|ask)|"
+    r"deposit|money|amount|paise|pay|buy|purchase)\b|\bfree of (?:cost|charge)\b|"
+    r"\b(?:do|does|will|shall) not (?:charge|ask)|"
     r"\b(?:don't|won't|never) (?:charge|ask)|\bno need to pay\b|\bneed not pay\b|\breimburs\w*|\bstipend\b|\bsalary\b|"
-    r"\bctc\b|\ballowance\b|\bbonus\b|\bper (?:month|annum)\b|\bwe will pay\b|\byou will (?:receive|be paid)\b"
+    r"\bctc\b|\ballowance\b|\bbonus\b|\bper (?:month|annum)\b|\bwe will pay\b|\byou will (?:receive|be paid)\b|"
+    r"\b(?:company|we|employer|organi[sz]ation|firm)\s+(?:will|shall|would)\s+(?:also\s+)?(?:pay|reimburse|transfer|"
+    r"send|bear)\b|\bpay(?:s|ing)?\s+you\b|\b(?:borne|covered|paid|sponsored)\s+by\s+(?:the\s+)?(?:company|us|"
+    r"employer|organi[sz]ation)\b|\b(?:medical|health|group|life|accident|term)\s+insurance\b|\bmediclaim\b"
 )
 
 
+# "Pay Rs 999 for processing", "transfer Rs 4,999 as onboarding amount", "299 rupaye UPI karo".
+PAY_AMOUNT = rx(r"\b(?:pay|transfer|send|deposit|remit|bhej\w*|jama kar\w*)\b[^.\n]{0,30}(?:" + AMOUNT.pattern + r")")
+UPI_AMOUNT = rx(
+    r"(?:" + AMOUNT.pattern + r")[^.\n]{0,25}\b(?:upi|gpay|google pay|phonepe|paytm)\b|"
+    r"\b(?:gpay|google pay|phonepe|paytm)\b[^.\n]{0,25}(?:" + AMOUNT.pattern + r")"
+)
+BUY = rx(
+    r"\b(?:buy|purchase|kharid\w*)\b[^.\n]{0,30}\b(?:starter kit|kit|course|training|package|membership|id card)\b"
+)
+# Overseas job scams: "Visa processing and medical charges 15000 only".
+OVERSEAS = rx(
+    r"\b(?:visa|medical|air ?tickets?|emigration|agent|documentation)\b[^.\n]{0,25}\b(?:fees?|charges?|cost)\b"
+)
+NUMBER_ONLY = rx(r"\b\d[\d,]{2,}\s?(?:/-)?\s?only\b")
+# Devanagari (no \b: vowel signs are not word characters in Python's regex).
+DEV_FEE = re.compile(r"फीस|शुल्क|जमा\s*कर|भुगतान")
+DEV_FEE_NOT = re.compile(r"(?:कोई|बिना)\s*(?:फीस|शुल्क)|(?:फीस|शुल्क)\s*नहीं|निःशुल्क|मुफ्त|वेतन")
+DEV_FEE_ALSO = re.compile(AMOUNT.pattern + r"|भेज|₹|\d{2,}", re.IGNORECASE)
+
+
+def _one_per_sentence(text: str, evidence: list[Evidence]) -> list[Evidence]:
+    seen, out = set(), []
+    for ev in sorted(evidence, key=lambda ev: ev.start or 0):
+        span = sentence_at(text, ev.start or 0)
+        if span not in seen:
+            seen.add(span)
+            out.append(ev)
+    return out
+
+
 def fee_evidence(text: str) -> list[Evidence]:
-    also = rx(AMOUNT.pattern + "|" + r"\b" + PAY_VERB + r"\b")
-    return scan(text, [FEE_TERM], unless=FEE_NOT, also=also) + [
-        ev for ev in scan(text, [FEE_PURPOSE], unless=FEE_NOT) if not FEE_TERM.search(ev.quote)
-    ]
+    also = rx(AMOUNT.pattern + "|" + r"\b" + PAY_VERB + r"\b|" + NUMBER_ONLY.pattern)
+    return _one_per_sentence(
+        text,
+        scan(text, [FEE_TERM, OVERSEAS], unless=FEE_NOT, also=also)
+        + scan(text, [FEE_PURPOSE, PAY_AMOUNT, UPI_AMOUNT, BUY], unless=FEE_NOT)
+        + scan(text, [DEV_FEE], unless=DEV_FEE_NOT, also=DEV_FEE_ALSO),
+    )
 
 
 @register
@@ -87,6 +125,58 @@ def fee_request(ctx: Context) -> CheckResult:
         "Genuine employers do not charge candidates for registration, training, kits or deposits. "
         "A fee, even a 'refundable' one, is the most common sign of a job scam in India.",
         "No request for a fee or deposit found.",
+    )
+
+
+# ---- easy_money -----------------------------------------------------------------------------------
+
+EARN = r"(?:earn\w*|kama\w*|income|make)"
+PER_DAY = r"(?:per day|a day|/day|daily|every day|per week|weekly|roz|rozana|har din)"
+TASKS = [
+    # "Like YouTube videos and earn Rs 50 per video", "rate hotels", "review products", "prepaid tasks"
+    rx(
+        r"\b(?:like|subscribe|follow|rate|review|rating|watch)\w*\b[^.\n]{0,40}\b(?:videos?|youtube|posts?|pages?|"
+        r"products?|hotels?|restaurants?|apps?|movies?|channels?|reels?)\b"
+    ),
+    rx(r"\bper\s+(?:like|video|task|review|rating|click|post|follow)\b"),
+    rx(
+        r"\b(?:prepaid|merchant|premium|vip)\s+tasks?\b|\b(?:recharge|deposit|top[- ]?up)\b[^.\n]{0,40}\b(?:unlock|"
+        r"tasks?|commission|withdraw\w*)\b|\bunlock\b[^.\n]{0,30}\b(?:commission|earnings?|withdraw\w*)\b"
+    ),
+]
+TASK_ALSO = rx(EARN + r"|\bpaid\b|\bcommission\b|\bpay(?:out|ment)?\b|" + AMOUNT.pattern)
+EASY = [
+    # "Earn Rs 3000-8000 daily", "earn 5000 daily", "Rs 800-1500 daily kamaiye"
+    rx(r"\b" + EARN + r"\b[^.\n]{0,40}\d[\d,]*[^.\n]{0,25}\b" + PER_DAY + r"\b"),
+    rx(r"\d[\d,]*\s?(?:-|to|se)\s?\d[\d,]*\s?(?:rs\.?|rupees|/-)?\s*" + PER_DAY + r"\b"),
+    rx(r"\b(?:no|zero|bina|without)\s+(?:any\s+)?investment\b"),
+    rx(r"\bghar\s+baithe\b|\bdaily\s+(?:payout|payment|income|earning)s?\b"),
+]
+EASY_NOT = rx(r"\bstipend\b|\bsalary\b|\bctc\b|\bper (?:month|annum)\b")
+
+
+@register
+def easy_money(ctx: Context) -> CheckResult:
+    title = "Easy money or paid tasks"
+    tasks = scan(ctx.text, TASKS, unless=EASY_NOT, also=TASK_ALSO)
+    if tasks:
+        return result(
+            "easy_money",
+            title,
+            Status.WARNING,
+            severity=Severity.SERIOUS,
+            why="Being paid to like videos, rate hotels or review products is how task scams start: small payouts "
+            "first, then a 'deposit' or 'recharge' to unlock bigger tasks or your commission, which never comes.",
+            evidence=_one_per_sentence(ctx.text, tasks + scan(ctx.text, EASY, unless=EASY_NOT))[:8],
+        )
+    return warn_or_pass(
+        "easy_money",
+        title,
+        scan(ctx.text, EASY, unless=EASY_NOT),
+        Severity.CAUTION,
+        "Promises of thousands of rupees a day from home, with no investment and no interview, are how many "
+        "work-from-home scams find people. Real jobs state a monthly salary or stipend.",
+        "No promise of easy daily money or paid tasks found.",
     )
 
 
@@ -142,6 +232,13 @@ BANK_SECRETS = (
     r"id|password)|login credentials|card (?:number|details))"
 )
 SECRET_ASK = rx(r"\b" + ASK + r"\b[^.\n]{0,50}" + BANK_SECRETS + r"|" + BANK_SECRETS + r"[^.\n]{0,40}\b" + ASK + r"\b")
+# "Share this code with our HR on call": an OTP by another name.
+CODE_ASK = rx(
+    r"\b(?:share|tell|read out|send|forward|give|bata\w*)\b[^.\n]{0,25}\b(?:this|the|that|your)\s+(?:\d[- ]digit\s+)?"
+    r"(?:verification\s+|joining\s+|activation\s+|security\s+)?code\b"
+)
+CODE_CONTEXT = rx(r"\b(?:call|hr|phone|sms|receiv\w*|activat\w*|verif\w*|whatsapp|otp)\b")
+DEV_SECRET = re.compile(r"(?:ओटीपी|OTP|पिन|पासवर्ड)[^।.\n]{0,30}(?:बताएं|बताइए|बताओ|भेजें|भेजिए|भेजो|शेयर|दें|दीजिए)")
 NEGATION = rx(r"\b(?:never|do not|don't|dont|not|mat|nahi|nahin|won't|will not|no one|nobody)\b")
 ID_ASK = [
     rx(r"\b" + ASK + r"\b[^.\n]{0,60}\b(?:aadhaa?r|pan card|pan number|passport|voter id)\b"),
@@ -158,7 +255,11 @@ AFTER_JOINING = rx(
 @register
 def sensitive_request(ctx: Context) -> CheckResult:
     title = "Asks for secrets or identity documents"
-    secrets = scan(ctx.text, [SECRET_ASK], unless=NEGATION)
+    secrets = _one_per_sentence(
+        ctx.text,
+        scan(ctx.text, [SECRET_ASK, DEV_SECRET], unless=NEGATION)
+        + scan(ctx.text, [CODE_ASK], unless=NEGATION, also=CODE_CONTEXT),
+    )
     if secrets:
         return result(
             "sensitive_request",
@@ -225,9 +326,12 @@ PRESSURE = [
         r"parents|college|placement cell)\b|\bkeep (?:this|it) (?:a )?secret\b|\bkisi ko (?:mat|na)\b"
     ),
     rx(r"\b(?:final|last)\s+(?:reminder|chance|warning|notice)\b"),
+    rx(r"\b\d+\s+(?:seats?|slots?)\s+only\b|\bonly\s+\d+\s+(?:seats?|slots?)\b"),
+    re.compile(r"किसी\s*को\s*(?:न|ना|मत)\s*बता|सीमित\s*सीट"),
     rx(r"\b(?:cancel\w*|withdraw\w*|forfeit\w*)\b[^.\n]{0,60}\b(?:pay|payment|fees?|deposit)\b"),
 ]
-PRESSURE_NOT = rx(r"\b(?:terms|compensation|salary|ctc|remuneration|confidential)\b")
+# "Do not share your password with anyone" is safety advice, not secrecy.
+PRESSURE_NOT = rx(r"\b(?:terms|compensation|salary|ctc|remuneration|confidential|passwords?|otp|pin|cvv|credentials)\b")
 
 
 @register
@@ -250,7 +354,7 @@ CHAT = [
     rx(r"\binterview\s+(?:ki\s+)?(?:zaroorat|jarurat)\s+nahi"),
     rx(r"\bdirect(?:ly)?\s+(?:selection|selected|joining|hiring)\b"),
     rx(r"\bselected\s+(?:directly|(?:on the basis of|based on) your (?:resume|cv|profile))\b"),
-    rx(r"\b(?:whatsapp|telegram)\s+(?:group|channel)\b|\bt\.me/\S+"),
+    rx(r"\btelegram\s+(?:group|channel)\b|\bt\.me/\S+"),
     rx(
         r"\b(?:join\w*|onboarding|training|interview|induction|orientation|tasks?)\b[^.\n]{0,50}\b(?:on|via|through|"
         r"over|in)\s+(?:our\s+)?(?:whatsapp|telegram)\b"
@@ -260,12 +364,17 @@ CHAT = [
 ]
 
 
+WHATSAPP_GROUP = rx(r"\bwhatsapp\s+(?:group|channel)\b")
+# Genuine companies do use a WhatsApp group for joining updates and batch announcements.
+GROUP_NOT = rx(r"\b(?:updates?|announcements?|alumni|batch|cohort|joining date|reporting time|venue)\b")
+
+
 @register
 def chat_only_process(ctx: Context) -> CheckResult:
     return warn_or_pass(
         "chat_only_process",
         "Selected without an interview, or hired over chat",
-        scan(ctx.text, CHAT),
+        _one_per_sentence(ctx.text, scan(ctx.text, CHAT) + scan(ctx.text, [WHATSAPP_GROUP], unless=GROUP_NOT)),
         Severity.CAUTION,
         "Real hiring has an interview or a test, and onboarding happens through company email and systems. "
         "Selection with no interview, or joining only over WhatsApp or Telegram, is how most task and "
