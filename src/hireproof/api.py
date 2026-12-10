@@ -87,3 +87,34 @@ def verify(
     """Verify a signed code or verify link. With `letter_text`, also compare the letter with what was signed."""
     doc = Document(text=letter_text, code=code, source="code")
     return engine.run(doc, files or OnlineCompanyFiles(), lookups=_lookups(online))
+
+
+def screen_cvs(
+    cvs: list[str | Path | tuple[str, bytes]],
+    *,
+    jd: str | None = None,
+    must: list[str] | str | None = None,
+    nice: list[str] | str | None = None,
+    min_cgpa: float | None = None,
+    blind: bool = False,
+):
+    """Screen CVs (paths, or (file name, bytes) pairs) against a job description, or against requirements you
+    give yourself. Returns hireproof.screen.Screening: CVs sorted by how many requirements each mentions, with
+    quotes. It never judges people; read the CVs before you decide."""
+    from hireproof import screen
+
+    if must is None and nice is None and jd:
+        req = screen.parse_jd(jd)
+        if min_cgpa is not None:
+            req.min_cgpa = min_cgpa
+    else:
+        join = lambda v: "\n".join(v) if isinstance(v, list) else (v or "")  # noqa: E731
+        req = screen.requirements_from(join(must), join(nice), min_cgpa)
+    files = []
+    for cv in cvs:
+        if isinstance(cv, tuple):
+            files.append(cv)
+        else:
+            path = Path(cv)
+            files.append((path.name, path.read_bytes()))
+    return screen.screen(files, req, blind=blind)

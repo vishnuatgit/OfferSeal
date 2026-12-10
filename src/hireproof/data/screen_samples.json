@@ -1,0 +1,18 @@
+{
+  "about": "Synthetic examples, made up for trying the CV screener. None of these people or companies exist.",
+  "jd": "Junior Data Analyst (synthetic example)\nCobalt Retail Analytics, Pune\n\nWhat you'll do:\n- Build weekly sales reports and dashboards\n- Clean data and answer questions from the sales team\n\nRequirements:\n- SQL and Excel\n- Python for data analysis\n- Power BI or Tableau\n- B.Tech / B.Sc / BCA, CGPA 7.0 and above\n- Good communication skills\n\nNice to have:\n- Statistics\n- Experience with Google Analytics is a plus",
+  "cvs": [
+    {
+      "file": "sample-cv-meera.txt",
+      "text": "Meera K (synthetic example)\nB.Sc Statistics, 2026, CGPA: 8.1/10\n\nSkills: SQL (PostgreSQL), Advanced Excel (pivot tables, VLOOKUP), Python (Pandas, NumPy), Power BI\nProject: Sales dashboard for a college fest in Power BI, with data cleaned in Pandas\nInternship: Data Analyst intern, 3 months: built weekly reports in Excel\nStrong written and verbal communication skills"
+    },
+    {
+      "file": "sample-cv-arjun.txt",
+      "text": "Arjun P (synthetic example)\nB.Tech CSE, 2026, CGPA 7.4\n\nSkills: Java, Python, MySQL, Tableau, Git\nProjects: Hypothesis testing on cricket data (statistics); movie recommender in Python\nCertificate: Google Analytics (GA4) basics"
+    },
+    {
+      "file": "sample-cv-farah.txt",
+      "text": "Farah S (synthetic example)\nBCA, 2025, 6.6 CGPA\n\nSkills: MS Excel, MS Word, PowerPoint, Tally Prime, GST filing\nWork: Accounts assistant (part-time), 1 year\nLanguages: English, Hindi, Marathi"
+    }
+  ]
+}

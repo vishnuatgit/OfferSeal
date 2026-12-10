@@ -18,11 +18,12 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Resp
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
+from starlette.datastructures import UploadFile as StarletteUpload
 from starlette.exceptions import HTTPException as StarletteHTTPException
-from starlette.formparsers import MultiPartParser
+from starlette.formparsers import MultiPartException, MultiPartParser
 from starlette.middleware.gzip import GZipMiddleware
 
-from hireproof import __version__, engine
+from hireproof import __version__, engine, screen
 from hireproof.data import sample as find_sample
 from hireproof.data import samples as all_samples
 from hireproof.extract import ExtractError, NothingFound, email_from_paste, extract, to_document
@@ -37,6 +38,7 @@ from hireproof.web.security import BodyLimit, RateLimiter, SecurityHeaders, Stat
 
 HERE = Path(__file__).parent
 MAX_UPLOAD = 5 * 1024 * 1024
+SCREEN_LIMITS = {"cvs": screen.MAX_CVS, "mb": screen.MAX_CV_BYTES // (1024 * 1024), "ocr": screen.MAX_OCR_CVS}
 READ_QUEUE_SECONDS = 25
 MAX_TEXT = 100_000
 # Keep uploads in memory: never spooled to a temporary file on disk.
@@ -173,7 +175,8 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
     trusted = int(os.environ.get("HIREPROOF_TRUSTED_PROXIES", "0"))
 
     app = FastAPI(title="HireProof", version=__version__, docs_url=None, redoc_url=None, openapi_url=None)
-    app.add_middleware(BodyLimit, limit=MAX_UPLOAD + 64 * 1024)
+    big = screen.MAX_CVS * screen.MAX_CV_BYTES + 256 * 1024
+    app.add_middleware(BodyLimit, limit=MAX_UPLOAD + 64 * 1024, paths={"/screen": big, "/api/v1/screen": big})
     app.add_middleware(SecurityHeaders)
     # Only static files are compressed: pages can echo what a visitor sent, and compressing those invites BREACH.
     static = StaticCache(GZipMiddleware(StaticFiles(directory=HERE / "static"), minimum_size=1024))
@@ -385,6 +388,124 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
             company_domain=company, contacts=[Contact(kind=kind, value=contact, channel=channel)], source="recruiter"
         )
         return show(request, engine.run(doc, files, lookups=lookups), "recruiter")
+
+    # ---- screening CVs (for employers) -----------------------------------------------------------
+
+    def screen_form(request: Request, status: int = 200, **ctx) -> HTMLResponse:
+        ctx.setdefault("req", screen.Requirements())
+        return page(request, "screen.html", status, nav="screen", limits=SCREEN_LIMITS, **ctx)
+
+    async def read_form(request: Request):
+        """The form, with at most MAX_CVS files: more is refused before anything is read."""
+        try:
+            return await request.form(max_files=screen.MAX_CVS + 1, max_fields=30), None
+        except (MultiPartException, StarletteHTTPException):  # Starlette turns its limit errors into a 400
+            return None, f"Upload at most {screen.MAX_CVS} CVs at a time."
+
+    async def jd_requirements(form) -> tuple[screen.Requirements | None, str, str | None]:
+        """The requirements in a pasted or uploaded job description: (requirements, text, problem)."""
+        text = str(form.get("jd") or "")[:MAX_TEXT]
+        upload = form.get("jd_file")
+        if form.get("sample"):
+            text = screen.samples()["jd"]
+        elif isinstance(upload, StarletteUpload) and upload.filename:
+            out, problem = await read_upload(upload)
+            if problem:
+                return None, text, str(problem)
+            text = out.text
+        if not text.strip():
+            return None, text, "Paste the job description, or upload it as a file."
+        return screen.parse_jd(text), text, None
+
+    @app.get("/screen", response_class=HTMLResponse)
+    def screen_page(request: Request, step: str = ""):
+        return screen_form(request, step="cvs" if step == "cvs" else "jd")
+
+    @app.post("/screen", response_class=HTMLResponse)
+    async def screen_post(request: Request):
+        form, problem = await read_form(request)
+        if problem:
+            return screen_form(request, 400, step="cvs", error=problem)
+        if form.get("step") == "jd":
+            req, text, problem = await jd_requirements(form)
+            if problem:
+                return screen_form(request, 400, step="jd", error=problem, jd=text)
+            note = (
+                None
+                if req.must or req.nice
+                else ("No skills or degrees were recognised in that text. Type the requirements below, one per line.")
+            )
+            return screen_form(request, step="cvs", req=req, note=note, sample=bool(form.get("sample")))
+        req = screen.requirements_from(
+            str(form.get("must") or "")[:5000], str(form.get("nice") or "")[:5000], str(form.get("min_cgpa") or "")
+        )
+        blind = bool(form.get("blind"))
+        again = {"req": req, "blind": blind, "sample": bool(form.get("sample"))}
+        if form.get("step") == "edit":
+            return screen_form(request, step="cvs", **again)
+        if not req.must and not req.nice:
+            return screen_form(request, 400, step="cvs", error="Add at least one requirement to look for.", **again)
+        if form.get("sample"):
+            cvs = screen.sample_cvs()
+        else:
+            uploads = [f for f in form.getlist("cvs") if isinstance(f, StarletteUpload) and f.filename]
+            if len(uploads) > screen.MAX_CVS:
+                return screen_form(
+                    request, 400, step="cvs", error=f"Upload at most {screen.MAX_CVS} CVs at a time.", **again
+                )
+            cvs = [(f.filename or "", await f.read(screen.MAX_CV_BYTES + 1)) for f in uploads]
+            cvs = [(name, data) for name, data in cvs if data]
+        if not cvs:
+            return screen_form(request, 400, step="cvs", error="Choose the CVs to screen.", **again)
+        try:
+            await asyncio.wait_for(reading.acquire(), timeout=READ_QUEUE_SECONDS)
+        except TimeoutError:
+            return screen_form(
+                request, 503, step="cvs", error="HireProof is busy reading other files. Try again in a minute.", **again
+            )
+        try:
+            result = await run_in_threadpool(screen.screen, cvs, req, blind=blind)
+        finally:
+            reading.release()
+            del cvs
+        log.info("screen cvs=%d must=%d nice=%d", len(result.results), len(req.must), len(req.nice))
+        return page(
+            request, "screen_results.html", nav="screen", screening=result, csv=screen.csv_text(result), **again
+        )
+
+    @app.post("/api/v1/screen")
+    async def api_screen(request: Request):
+        """Multipart: `cvs` (files), and either `jd` (text) or `must`/`nice` (one per line), `min_cgpa`, `blind`."""
+        form, problem = await read_form(request)
+        if problem:
+            return JSONResponse({"error": problem}, status_code=413)
+        if form.get("must") or form.get("nice"):
+            req = screen.requirements_from(
+                str(form.get("must") or "")[:5000], str(form.get("nice") or "")[:5000], str(form.get("min_cgpa") or "")
+            )
+        else:
+            req, _text, problem = await jd_requirements(form)
+            if problem:
+                return JSONResponse({"error": problem}, status_code=422)
+            if form.get("min_cgpa"):
+                req.min_cgpa = screen.requirements_from("", "", str(form.get("min_cgpa"))).min_cgpa
+        uploads = [f for f in form.getlist("cvs") if isinstance(f, StarletteUpload) and f.filename]
+        cvs = [(f.filename or "", await f.read(screen.MAX_CV_BYTES + 1)) for f in uploads]
+        if not cvs:
+            return JSONResponse({"error": "Send the CVs as files in the 'cvs' field."}, status_code=422)
+        if not req.must and not req.nice:
+            return JSONResponse({"error": "No requirements: send 'jd' or 'must'."}, status_code=422)
+        try:
+            await asyncio.wait_for(reading.acquire(), timeout=READ_QUEUE_SECONDS)
+        except TimeoutError:
+            return JSONResponse(
+                {"error": "Busy. Try again in a minute."}, status_code=503, headers={"Retry-After": "60"}
+            )
+        try:
+            result = await run_in_threadpool(screen.screen, cvs, req, blind=bool(form.get("blind")))
+        finally:
+            reading.release()
+        return JSONResponse(result.model_dump())
 
     COMPANY_FIELDS = ("name", "domain", "cin", "careers", "emails", "phones", "agencies", "portals", "key", "kid")
 

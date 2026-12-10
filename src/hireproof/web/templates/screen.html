@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% from "_ui.html" import icon, error_box %}
+{% block title %}Screen CVs · HireProof{% endblock %}
+{% block main %}
+<div class="wrap narrow">
+  <div class="page-head">
+    <div class="eyebrow">For people hiring</div>
+    <h1>Screen CVs against your job description</h1>
+    <p>Paste the job description, check the requirements HireProof finds, then upload up to {{ limits.cvs }} CVs. You get them sorted by how many requirements each one mentions, with the lines that show it.</p>
+  </div>
+
+  <ol class="steps" aria-label="Steps">
+    <li class="{{ step == 'jd' and 'is-now' or 'is-done' }}"{% if step == 'jd' %} aria-current="step"{% endif %}><span>1</span>Job description</li>
+    <li class="{{ step == 'cvs' and 'is-now' or '' }}"{% if step == 'cvs' %} aria-current="step"{% endif %}><span>2</span>Requirements and CVs</li>
+    <li><span>3</span>Shortlist</li>
+  </ol>
+
+  {% if step == "jd" %}
+  <form class="card card-lg vt-offer" method="post" action="/screen" enctype="multipart/form-data" data-busy="Reading…" data-need-input>
+    <input type="hidden" name="step" value="jd">
+    {{ error_box(error) }}
+    <div class="notice notice-error" data-empty-error tabindex="-1" hidden>{{ icon("alert") }}<div><p>Paste the job description, or choose its file.</p></div></div>
+    <label class="field"><span>The job description</span>
+      <textarea name="jd" rows="9" maxlength="100000" placeholder="Paste the whole job post: title, responsibilities, requirements, nice-to-haves…" data-grow>{{ jd or "" }}</textarea>
+    </label>
+    <label class="field file-inline"><span>Or upload it</span>
+      <input type="file" name="jd_file" accept=".pdf,.docx,.txt,image/png,image/jpeg,image/webp" data-jd-file>
+      <span class="hint">PDF, Word, text, or a screenshot of the job post.</span>
+    </label>
+    <button class="btn btn-primary btn-block" type="submit">Find the requirements {{ icon("arrow") }}</button>
+  </form>
+  <div class="try">
+    <span class="small muted">No job description to hand? Try a made-up one with three made-up CVs.</span>
+    <form method="post" action="/screen" data-busy="Reading…">
+      <input type="hidden" name="step" value="jd"><input type="hidden" name="sample" value="1">
+      <button class="pill" type="submit">Try it with the sample job</button>
+    </form>
+    <a class="pill" href="/screen?step=cvs">Type the requirements myself</a>
+  </div>
+
+  {% else %}
+  <form class="card card-lg vt-offer" method="post" action="/screen" enctype="multipart/form-data" data-busy="Screening…" data-screen-form>
+    <input type="hidden" name="step" value="cvs">
+    {% if sample %}<input type="hidden" name="sample" value="1">{% endif %}
+    {{ error_box(error) }}
+    {% if note %}<div class="notice notice-caution">{{ icon("question") }}<div><p>{{ note }}</p></div></div>{% endif %}
+    <h2 class="h-sm">Check the requirements</h2>
+    <p class="small muted">One per line. Edit, add or remove anything. Write "Power BI or Tableau" when either will do. Anything HireProof doesn't know is matched as written.</p>
+    <div class="grid-2">
+      <label class="field"><span>Must-haves</span>
+        <textarea name="must" rows="7" data-grow spellcheck="false">{{ req.must | join("\n") }}</textarea>
+      </label>
+      <label class="field"><span>Nice-to-haves</span>
+        <textarea name="nice" rows="7" data-grow spellcheck="false">{{ req.nice | join("\n") }}</textarea>
+      </label>
+    </div>
+    <label class="field field-short"><span>Minimum CGPA (optional)</span>
+      <input type="number" name="min_cgpa" min="0" max="10" step="0.1" inputmode="decimal" value="{{ req.min_cgpa if req.min_cgpa is not none else '' }}" placeholder="e.g. 7">
+      <span class="hint">Out of 10. Shown next to each CV; it doesn't remove anyone.</span>
+    </label>
+
+    <h2 class="h-sm">Upload the CVs</h2>
+    {% if sample %}
+    <div class="notice notice-info">{{ icon("doc") }}<div><p>Using three made-up sample CVs. <a href="/screen">Start again with your own</a>.</p></div></div>
+    {% else %}
+    <div class="notice notice-error" data-files-error tabindex="-1" role="alert" hidden>{{ icon("alert") }}<div><p></p></div></div>
+    <input id="cvs" class="file-input" type="file" name="cvs" multiple accept=".pdf,.docx,.txt,image/png,image/jpeg,image/webp" data-max="{{ limits.cvs }}" data-max-mb="{{ limits.mb }}">
+    <label class="drop drop-multi" for="cvs" data-multi-drop>
+      <span class="drop-ic">{{ icon("upload", "i ic-up") }}{{ icon("doc", "i ic-file") }}</span>
+      <strong>Choose CVs</strong>
+      <span class="small muted">or drag them here, a whole folder too, or paste a screenshot</span>
+      <span class="small muted">PDF, Word, text, or photos and scans. Up to {{ limits.cvs }} files, {{ limits.mb }} MB each. Not stored.</span>
+    </label>
+    <div class="file-actions">
+      <button class="btn btn-ghost btn-sm" type="button" data-pick-folder>{{ icon("upload") }}Choose a folder</button>
+      <input type="file" class="file-input" data-folder webkitdirectory multiple tabindex="-1" aria-hidden="true">
+      <span class="small muted" data-file-count role="status" aria-live="polite"></span>
+    </div>
+    <ul class="file-list" data-file-list></ul>
+    <p class="small muted">Photos and scans are read with OCR, so they take a few seconds each. Up to {{ limits.ocr }} per batch.</p>
+    {% endif %}
+
+    <label class="check-row"><input type="checkbox" name="blind" value="1"{% if blind %} checked{% endif %}>
+      <span><strong>Blind review</strong> <span class="small muted">Show "CV 1, CV 2…" in upload order instead of file names, which often carry a name.</span></span>
+    </label>
+    <button class="btn btn-primary btn-block" type="submit">Screen the CVs {{ icon("arrow") }}</button>
+    <p class="small muted center">HireProof only looks for your requirements. It ignores names, gender, age, photos, religion, caste, marital status and addresses, and it never rejects anyone.</p>
+  </form>
+  <div class="try"><a class="pill" href="/screen">Start again with another job description</a></div>
+  {% endif %}
+</div>
+{% endblock %}

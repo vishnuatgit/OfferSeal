@@ -240,22 +240,173 @@ const pulse = (element) => {
     button.addEventListener("click", () => window.print());
   }
 
-  // Copy buttons on code blocks, with a pulse to confirm.
+  // Copy buttons on code blocks, with a pulse to confirm. A button with a <span> keeps its icon.
   for (const button of document.querySelectorAll("[data-copy]")) {
     const code = document.getElementById(button.dataset.copy);
     if (!code || !navigator.clipboard) continue;
     button.hidden = false;
-    const original = button.textContent;
+    const label = button.querySelector("span") || button;
+    const original = label.textContent;
     button.addEventListener("click", async () => {
       try {
         await navigator.clipboard.writeText(code.textContent.trim());
-        button.textContent = "Copied";
+        label.textContent = "Copied";
         pulse(button);
       } catch (e) {
-        button.textContent = "Couldn't copy";
+        label.textContent = "Couldn't copy";
       }
-      setTimeout(() => { button.textContent = original; }, 1800);
+      setTimeout(() => { label.textContent = original; }, 1800);
     });
+  }
+
+  // Download a table as a spreadsheet file, made in the browser: nothing is sent anywhere.
+  for (const button of document.querySelectorAll("[data-download-csv]")) {
+    const source = document.getElementById(button.dataset.downloadCsv);
+    if (!source) continue;
+    button.addEventListener("click", () => {
+      // The byte-order mark makes Excel read the file as UTF-8.
+      const blob = new Blob(["\ufeff" + source.textContent], { type: "text/csv;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = button.dataset.filename || "download.csv";
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+      pulse(button);
+    });
+  }
+
+  // Many files at once (CV screening): choose them, drag them or a whole folder in, or paste screenshots.
+  // Every file is listed with a Remove button, and files that can't be used are named before anything is sent.
+  const multi = document.querySelector("[data-multi-drop]");
+  const multiInput = multi && document.getElementById(multi.htmlFor);
+  if (multi && multiInput && typeof DataTransfer !== "undefined") {
+    const max = Number(multiInput.dataset.max) || 20;
+    const maxMb = Number(multiInput.dataset.maxMb) || 2;
+    const USABLE = /\.(pdf|docx|txt|png|jpe?g|webp)$/i;
+    const list = document.querySelector("[data-file-list]");
+    const count = document.querySelector("[data-file-count]");
+    const problem = document.querySelector("[data-files-error]");
+    const chosen = [];
+    let pasted = 0;
+    const say = (text) => {
+      if (!problem) return;
+      problem.querySelector("p").textContent = text || "";
+      problem.hidden = !text;
+    };
+    const size = (bytes) => bytes < 1048576 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1048576).toFixed(1)} MB`;
+    const sync = () => {
+      const files = new DataTransfer();
+      for (const file of chosen) files.items.add(file);
+      multiInput.files = files.files;
+      multi.classList.toggle("has-file", chosen.length > 0);
+      if (count) count.textContent = chosen.length ? `${chosen.length} of ${max} chosen` : "";
+      list.replaceChildren(...chosen.map((file, index) => {
+        const row = document.createElement("li");
+        const name = document.createElement("span");
+        name.className = "file-name";
+        name.textContent = file.name;
+        const info = document.createElement("span");
+        info.className = "small muted";
+        info.textContent = size(file.size);
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "file-remove";
+        remove.textContent = "Remove";
+        remove.setAttribute("aria-label", `Remove ${file.name}`);
+        remove.addEventListener("click", () => {
+          chosen.splice(index, 1);
+          sync();
+          say("");
+          (list.querySelector(".file-remove") || multi).focus();
+        });
+        row.append(name, info, remove);
+        return row;
+      }));
+    };
+    const add = (files) => {
+      const skipped = [];
+      for (const file of files) {
+        if (file.name.startsWith(".")) continue; // hidden files from a folder
+        if (!USABLE.test(file.name)) skipped.push(`${file.name} isn't a PDF, Word, text or image file`);
+        else if (!file.size) skipped.push(`${file.name} is empty`);
+        else if (file.size > maxMb * 1048576) skipped.push(`${file.name} is over ${maxMb} MB`);
+        else if (chosen.some((c) => c.name === file.name && c.size === file.size)) continue;
+        else if (chosen.length >= max) skipped.push(`${file.name}: only ${max} at a time`);
+        else chosen.push(file);
+      }
+      sync();
+      const more = skipped.length > 3 ? ` and ${skipped.length - 3} more` : "";
+      say(skipped.length ? `Not added: ${skipped.slice(0, 3).join("; ")}${more}.` : "");
+      if (files.length) pulse(multi);
+    };
+    multiInput.addEventListener("change", () => {
+      // The picker replaces the input's files: add them to the list, then put the whole list back.
+      const picked = [...multiInput.files].filter((f) => !chosen.includes(f));
+      if (picked.length) add(picked);
+    });
+    const folder = document.querySelector("[data-folder]");
+    const pickFolder = document.querySelector("[data-pick-folder]");
+    if (folder && pickFolder && "webkitdirectory" in folder) {
+      pickFolder.addEventListener("click", () => folder.click());
+      folder.addEventListener("change", () => { add([...folder.files]); folder.value = ""; });
+    } else if (pickFolder) {
+      pickFolder.hidden = true;
+    }
+    // A dropped folder is walked (two levels deep, at most 200 files), so a folder of CVs is one drag.
+    const walk = async (entry, out, depth) => {
+      if (out.length >= 200) return;
+      if (entry.isFile) {
+        out.push(await new Promise((ok, no) => entry.file(ok, no)));
+      } else if (entry.isDirectory && depth < 2) {
+        const reader = entry.createReader();
+        for (;;) {
+          const batch = await new Promise((ok, no) => reader.readEntries(ok, no));
+          if (!batch.length) break;
+          for (const child of batch) await walk(child, out, depth + 1);
+        }
+      }
+    };
+    for (const type of ["dragenter", "dragover"]) {
+      multi.addEventListener(type, (event) => { event.preventDefault(); multi.classList.add("is-over"); });
+    }
+    for (const type of ["dragleave", "drop"]) multi.addEventListener(type, () => multi.classList.remove("is-over"));
+    multi.addEventListener("drop", async (event) => {
+      event.preventDefault();
+      const transfer = event.dataTransfer;
+      if (!transfer) return;
+      // Entries must be taken while the drop event is still running.
+      const entries = [...(transfer.items || [])].map((item) => item.webkitGetAsEntry && item.webkitGetAsEntry()).filter(Boolean);
+      const plain = [...transfer.files];
+      if (!entries.some((entry) => entry.isDirectory)) return add(plain);
+      const out = [];
+      for (const entry of entries) {
+        try { await walk(entry, out, 0); } catch (e) { /* an unreadable entry is skipped */ }
+      }
+      add(out);
+    });
+    document.addEventListener("paste", (event) => {
+      const data = event.clipboardData;
+      if (!data || !data.files || !data.files.length || data.getData("text/plain").trim()) return;
+      event.preventDefault();
+      add([...data.files].map((file) => {
+        if (file.name && !/^image\.\w+$/.test(file.name)) return file;
+        pasted += 1;
+        const ext = (file.type.split("/")[1] || "png").replace("jpeg", "jpg");
+        return new File([file], `pasted-screenshot-${pasted}.${ext}`, { type: file.type });
+      }));
+    });
+    const form = multi.closest("form");
+    if (form) {
+      form.addEventListener("submit", (event) => {
+        if (chosen.length) return;
+        event.preventDefault();
+        say("Choose the CVs to screen first.");
+        problem.focus({ preventScroll: false });
+      });
+    }
   }
 })();
 

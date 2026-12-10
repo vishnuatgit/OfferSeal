@@ -33,7 +33,7 @@
   <div class="wrap">
     <a class="brand" href="/" aria-label="HireProof home">{{ logo() }}HireProof</a>
     <nav class="nav" aria-label="Main">
-      {%- for key, href, label in [("check", "/", "Check an offer"), ("verify", "/v", "Verify a letter"), ("recruiter", "/recruiter", "Check a recruiter"), ("companies", "/companies", "For companies")] %}
+      {%- for key, href, label in [("check", "/", "Check an offer"), ("verify", "/v", "Verify a letter"), ("recruiter", "/recruiter", "Check a recruiter"), ("screen", "/screen", "Screen CVs"), ("companies", "/companies", "For companies")] %}
       <a href="{{ href }}"{% if nav == key %} aria-current="page"{% endif %}>{{ label }}</a>
       {%- endfor %}
     </nav>
@@ -44,7 +44,7 @@
 {% block main %}{% endblock %}
 </main>
 <nav class="tabbar" aria-label="Main">
-  {%- for key, href, label, ic in [("check", "/", "Check offer", "doc"), ("verify", "/v", "Verify", "qr"), ("recruiter", "/recruiter", "Recruiter", "phone"), ("companies", "/companies", "Companies", "building")] %}
+  {%- for key, href, label, ic in [("check", "/", "Check offer", "doc"), ("verify", "/v", "Verify", "qr"), ("recruiter", "/recruiter", "Recruiter", "phone"), ("screen", "/screen", "Screen CVs", "clipboard"), ("companies", "/companies", "Companies", "building")] %}
   <a href="{{ href }}"{% if nav == key %} aria-current="page"{% endif %}>{{ icon(ic) }}<span>{{ label }}</span></a>
   {%- endfor %}
 </nav>

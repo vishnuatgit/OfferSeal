@@ -72,12 +72,13 @@ class _TooLarge(Exception):
 class BodyLimit:
     """Refuses request bodies over `limit` bytes, whether or not Content-Length is sent."""
 
-    def __init__(self, app: ASGIApp, limit: int):
+    def __init__(self, app: ASGIApp, limit: int, paths: dict[str, int] | None = None):
         self.app = app
         self.limit = limit
+        self.paths = paths or {}  # larger limits for a few paths, such as a batch of CVs
 
     async def _reject(self, send: Send) -> None:
-        body = b"Too large: uploads are limited to 5 MB."
+        body = b"Too large: uploads are limited to 5 MB, or 20 MB for a batch of CVs."
         await send(
             {"type": "http.response.start", "status": 413, "headers": [(b"content-type", b"text/plain; charset=utf-8")]}
         )
@@ -86,8 +87,9 @@ class BodyLimit:
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
+        limit = self.paths.get(scope.get("path", ""), self.limit)
         length = dict(scope.get("headers", [])).get(b"content-length", b"")
-        if length.isdigit() and int(length) > self.limit:
+        if length.isdigit() and int(length) > limit:
             return await self._reject(send)
         total = 0
         started = False
@@ -97,7 +99,7 @@ class BodyLimit:
             message = await receive()
             if message["type"] == "http.request":
                 total += len(message.get("body", b""))
-                if total > self.limit:
+                if total > limit:
                     raise _TooLarge
             return message
 

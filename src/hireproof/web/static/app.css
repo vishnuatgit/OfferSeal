@@ -719,3 +719,50 @@ summary:hover { color: var(--ink); }
   .tile:hover::after, .checks-grid li:hover::after, .flow li:hover::after { opacity: 1; }
 }
 @media (forced-colors: active) { .tile::after, .checks-grid li::after, .flow li::after { display: none; } }
+
+/* ---- Screening CVs ---------------------------------------------------------------------------- */
+.steps { list-style: none; display: flex; gap: .5rem; flex-wrap: wrap; padding: 0; margin: 0 0 1.25rem; font-size: .85rem; color: var(--muted); }
+.steps li { display: inline-flex; align-items: center; gap: .45rem; padding: .3rem .75rem .3rem .35rem; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); }
+.steps span { display: inline-grid; place-items: center; width: 1.45rem; height: 1.45rem; border-radius: 50%; background: var(--surface-2); font-weight: 700; font-size: .75rem; }
+.steps .is-now { color: var(--ink); border-color: var(--brand); }
+.steps .is-now span { background: var(--brand); color: var(--brand-ink); }
+.steps .is-done span { background: var(--ok-soft); color: var(--ok); }
+.field-short { max-width: 16rem; }
+.drop-multi { min-height: 180px; }
+.file-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin: .75rem 0 .25rem; }
+.file-list { list-style: none; padding: 0; margin: .25rem 0 1rem; display: grid; gap: .35rem; }
+.file-list:empty { display: none; }
+.file-list li { display: flex; align-items: center; gap: .75rem; padding: .5rem .5rem .5rem .85rem; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); }
+.file-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 550; }
+.file-remove { font: inherit; font-size: .8rem; font-weight: 600; color: var(--muted); background: none; border: 1px solid transparent; border-radius: 999px; padding: .35rem .7rem; min-height: 32px; cursor: pointer; }
+.file-remove:hover { color: var(--serious); border-color: var(--line-2); }
+.check-row { display: flex; gap: .7rem; align-items: flex-start; margin: 1rem 0 1.25rem; cursor: pointer; }
+.check-row input { width: 1.1rem; height: 1.1rem; margin-top: .2rem; accent-color: var(--brand); flex: none; }
+.check-row .small { display: block; }
+.center { text-align: center; }
+.shortlist-actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: 0 0 1rem; }
+.inline-form { display: inline; margin: 0; }
+.shortlist { list-style: none; padding: 0; margin: 0 0 1.25rem; display: grid; gap: .6rem; }
+.cv { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
+.cv summary { display: flex; align-items: center; gap: 1rem; padding: .9rem 1.1rem; cursor: pointer; list-style: none; }
+.cv summary::-webkit-details-marker { display: none; }
+.cv-rank { flex: none; display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; background: var(--surface-2); font-weight: 700; font-size: .9rem; }
+.cv:first-child:not(.cv-error) .cv-rank { background: var(--brand); color: var(--brand-ink); }
+.cv-main { flex: 1; min-width: 0; display: grid; gap: .35rem; }
+.cv-name { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cv-why { color: var(--caution); }
+.cv-dots { display: flex; flex-wrap: wrap; gap: 4px; }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--line-2); }
+.dot.on { background: var(--ok); }
+.cv-stats { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .35rem 1rem; font-size: .85rem; color: var(--muted); }
+.cv-stats strong { color: var(--ink); }
+.cv-stats .below strong { color: var(--caution); }
+.tag { font-size: .72rem; font-weight: 650; padding: .1rem .5rem; border-radius: 999px; background: var(--info-soft); color: var(--info); }
+.cv-detail { padding: 0 1.1rem 1rem 4.1rem; }
+.cv-missing { margin: 0 0 .75rem; font-size: .925rem; }
+.cv-error { opacity: .85; }
+@media (max-width: 640px) {
+  .cv summary { flex-wrap: wrap; gap: .6rem .85rem; }
+  .cv-stats { flex-basis: 100%; justify-content: flex-start; padding-left: 2.85rem; }
+  .cv-detail { padding: 0 1rem 1rem; }
+}
