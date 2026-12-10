@@ -168,15 +168,10 @@ def cmd_verify(a) -> int:
 
 
 def cmd_check(a) -> int:
-    from hireproof.extract import email_from_paste, extract, sniff, to_document
+    from hireproof.api import read_document
 
     data = sys.stdin.buffer.read() if a.file == "-" else Path(a.file).read_bytes()
-    if sniff(data, a.file) in ("pdf", "image", "email"):
-        doc = to_document(extract(data, a.file), a.company)
-    else:
-        text = data.decode("utf-8", "replace")
-        pasted = email_from_paste(text)
-        doc = to_document(pasted, a.company) if pasted else Document(text=text, company_domain=a.company)
+    doc = read_document(data, "" if a.file == "-" else a.file, a.company)
     for note in [] if a.json else doc.notes:
         print(f"Note: {note}", file=sys.stderr)
     report = engine.run(doc, _files(a.key_file), lookups=_lookups(a))

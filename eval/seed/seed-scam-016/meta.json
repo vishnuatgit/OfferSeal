@@ -1,0 +1,15 @@
+{
+  "id": "seed-scam-016",
+  "label": "scam_reported",
+  "synthetic": true,
+  "pattern": "data entry job with no company name, address or registration, by WhatsApp",
+  "expected_signals": [
+    "missing_identity",
+    "chat_only_process"
+  ],
+  "must_not_fire": [],
+  "source": "pending: a dated public report for this pattern is to be added by hand (docs/data-plan.md section 3)",
+  "source_date": null,
+  "collected": "2026-12-10",
+  "consent": "n/a"
+}

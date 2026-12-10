@@ -1,0 +1,25 @@
+{
+  "id": "seed-genuine-016",
+  "label": "genuine",
+  "synthetic": true,
+  "pattern": "email that passes SPF, DKIM and DMARC, from the company's own domain",
+  "expected_signals": [],
+  "must_not_fire": [
+    "fee_request",
+    "payment_details",
+    "sensitive_request",
+    "free_mail_sender",
+    "pressure_language",
+    "chat_only_process",
+    "risky_links",
+    "brand_impersonation",
+    "lookalike_domain",
+    "government_claim",
+    "company_ids",
+    "email_auth"
+  ],
+  "source": null,
+  "source_date": null,
+  "collected": "2026-12-10",
+  "consent": "n/a"
+}

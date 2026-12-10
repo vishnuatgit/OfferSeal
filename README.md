@@ -43,6 +43,23 @@ hireproof check offer.pdf                                     # warning signs in
 
 `verify` and `check` exit with 0 (signed, no serious warnings), 1 (signature mismatch or serious warnings) or 2 (could not verify, or bad input).
 
+Companies can also make `hiring.json` with the form on the `/companies` page. It takes only the public key and refuses a pasted private key.
+
+## Use it from Python
+
+```python
+import hireproof
+
+report = hireproof.check_text("Pay the registration fee of Rs 1,500 to confirm your seat.")
+report.warnings.kind        # "serious", "caution" or "none"
+report.checks[0].evidence   # the quoted words behind each signal
+
+hireproof.check_file("offer.pdf")                                     # PDF, screenshot, photo or .eml
+hireproof.verify("https://…/v#eyJ…", letter_text=open("letter.txt").read())
+```
+
+A HireProof QR code is checked against the company's `hiring.json` (one HTTPS request). `online=True` also looks up the domain's age and the company's website. Nothing is stored.
+
 ## API
 
 ```bash
@@ -58,19 +75,22 @@ Both POST endpoints return the same report: `proof` and `warnings` (the two summ
 ```bash
 pytest --cov=hireproof          # every unit test
 ruff check src tests eval scripts
-python -m eval.run              # fixture results, recall and false alarms
+python -m eval.run --gate       # fixture results, recall, false alarms; fails if worse than eval/baseline.json
 python scripts/smoke.py http://127.0.0.1:8000   # end-to-end test of a running copy
 ```
 
 `scripts/smoke.py` uses only the standard library. It opens every page, checks the security headers, runs example offers, verifies both demo letters, uploads a photo of a QR code and an email file, and calls the API. CI runs it inside the Docker image and against the live site after each deploy.
 
-**Harness results, 9 Dec 2026. All samples are synthetic: these numbers show the checks are wired correctly, not how well they work on real offers.** The seed samples were written alongside the rules, so they are not a fair test; the real set comes in phase two.
+**Harness results, 10 Dec 2026. All samples are synthetic: these numbers show the checks are wired correctly, not how well they work on real offers.** The seed samples were written alongside the rules, so they are not a fair test. A real, consented set is the next step (see the [data plan](docs/data-plan.md)).
 
 | Set | Result |
 |---|---|
 | Signed-letter fixtures (`eval/proof/`) | 28 of 28 give their expected result |
-| Seed scams with at least one warning (`eval/seed/`) | 10 of 10 |
-| Seed genuine offers with a false alarm | 0 of 10 |
+| Seed scams with at least one warning (`eval/seed/`) | 20 of 20 |
+| Seed genuine offers with a false alarm | 0 of 20 (2 hard cases get an expected caution) |
+| Time per sample, offline (p95) | under 10 ms |
+
+CI fails if a fixture fails or if these results get worse than the recorded baseline (`eval/baseline.json`). After a change that improves them, record the new baseline with `python -m eval.run --update-baseline`.
 
 ## Deploy (Render, free)
 

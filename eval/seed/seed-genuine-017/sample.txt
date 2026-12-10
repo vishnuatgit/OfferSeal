@@ -1,0 +1,7 @@
+From: HR <hr@sutradhar.example>
+Subject: नियुक्ति पत्र / Offer letter
+प्रिय अंकित,
+साक्षात्कार के बाद हमें आपको जूनियर डेवलपर के पद पर नियुक्त करते हुए खुशी हो रही है।
+Dear Ankit, after your interview we are glad to offer you the role of Junior Developer at Sutradhar Software, Jaipur.
+वेतन / Salary: INR 4,20,000 per annum. कार्यभार ग्रहण तिथि / Joining date: 10 January 2027.
+कृपया इस ईमेल का उत्तर देकर स्वीकार करें। Please reply to this email to accept.

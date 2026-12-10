@@ -1,0 +1,25 @@
+{
+  "id": "seed-genuine-019",
+  "label": "genuine",
+  "synthetic": true,
+  "pattern": "genuine young company: the CIN shows it was registered this year (hard case: a caution is expected)",
+  "expected_signals": [
+    "company_ids"
+  ],
+  "must_not_fire": [
+    "fee_request",
+    "payment_details",
+    "sensitive_request",
+    "free_mail_sender",
+    "pressure_language",
+    "chat_only_process",
+    "risky_links",
+    "brand_impersonation",
+    "lookalike_domain",
+    "government_claim"
+  ],
+  "source": null,
+  "source_date": null,
+  "collected": "2026-12-10",
+  "consent": "n/a"
+}

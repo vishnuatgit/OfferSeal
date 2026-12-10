@@ -1,0 +1,11 @@
+Received: from mail.unknown-relay.example by mx.example.net
+Authentication-Results: mx.example.net; spf=fail smtp.mailfrom=infotech-solutions.example; dkim=none; dmarc=fail header.from=infotech-solutions.example
+From: HR Department <hr@infotech-solutions.example>
+Reply-To: recruitment.desk.2027@gmail.com
+Subject: Appointment letter - Trainee Engineer
+Message-ID: <a1@unknown-relay.example>
+Content-Type: text/plain; charset=utf-8
+
+Dear Kiran,
+We are happy to appoint you as Trainee Engineer at Infotech Solutions (synthetic name).
+Pay the onboarding kit charges of Rs 2,999 to receive your ID card and joining kit.

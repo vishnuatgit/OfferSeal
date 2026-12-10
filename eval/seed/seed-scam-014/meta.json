@@ -1,0 +1,15 @@
+{
+  "id": "seed-scam-014",
+  "label": "scam_reported",
+  "synthetic": true,
+  "pattern": "offer with a GSTIN whose check digit is wrong, and a refundable deposit",
+  "expected_signals": [
+    "company_ids",
+    "fee_request"
+  ],
+  "must_not_fire": [],
+  "source": "pending: a dated public report for this pattern is to be added by hand (docs/data-plan.md section 3)",
+  "source_date": null,
+  "collected": "2026-12-10",
+  "consent": "n/a"
+}

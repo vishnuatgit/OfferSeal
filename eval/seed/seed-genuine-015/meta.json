@@ -1,0 +1,24 @@
+{
+  "id": "seed-genuine-015",
+  "label": "genuine",
+  "synthetic": true,
+  "pattern": "internship letter from a college placement office citing AICTE guidelines for credits (hard case)",
+  "expected_signals": [],
+  "must_not_fire": [
+    "fee_request",
+    "payment_details",
+    "sensitive_request",
+    "free_mail_sender",
+    "pressure_language",
+    "chat_only_process",
+    "risky_links",
+    "brand_impersonation",
+    "lookalike_domain",
+    "government_claim",
+    "company_ids"
+  ],
+  "source": null,
+  "source_date": null,
+  "collected": "2026-12-10",
+  "consent": "n/a"
+}

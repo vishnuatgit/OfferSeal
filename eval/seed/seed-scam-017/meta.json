@@ -1,0 +1,15 @@
+{
+  "id": "seed-scam-017",
+  "label": "scam_reported",
+  "synthetic": true,
+  "pattern": "email that fails SPF and DMARC, replies to a Gmail address and asks for a kit fee",
+  "expected_signals": [
+    "email_auth",
+    "fee_request"
+  ],
+  "must_not_fire": [],
+  "source": "pending: a dated public report for this pattern is to be added by hand (docs/data-plan.md section 3)",
+  "source_date": null,
+  "collected": "2026-12-10",
+  "consent": "n/a"
+}

@@ -1,0 +1,11 @@
+Received: from mail.bluecrate.example by mx.example.net
+Authentication-Results: mx.example.net; spf=pass smtp.mailfrom=bluecrate.example; dkim=pass header.d=bluecrate.example; dmarc=pass header.from=bluecrate.example
+From: Talent Team <talent@bluecrate.example>
+Subject: Offer - Data Analyst Intern
+Message-ID: <offer-118@bluecrate.example>
+Content-Type: text/plain; charset=utf-8
+
+Hi Nisha,
+Thank you for your interviews last week. We are happy to offer you a Data Analyst internship at Bluecrate Analytics.
+Stipend: INR 20,000 per month for 6 months, from 3 February 2027. Please reply to accept.
+Ravi, Talent Team

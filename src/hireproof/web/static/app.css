@@ -567,3 +567,10 @@ textarea[data-grow] { max-height: 60vh; }
   animation: pulse 1s var(--ease-out) forwards; }
 @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
 @media (prefers-reduced-motion: reduce) { .finding:target::after { animation: none; opacity: 0; } }
+
+/* Companies form */
+.company-form, .built { margin: 0 0 2rem; }
+.check { display: flex; gap: .6rem; align-items: flex-start; margin: 0 0 1.1rem; font-size: .925rem; cursor: pointer; }
+.check input { width: 1.15rem; height: 1.15rem; margin: .15rem 0 0; accent-color: var(--brand); flex: none; }
+.form-actions { display: flex; flex-wrap: wrap; gap: .6rem; }
+.built pre { max-height: 22rem; overflow: auto; }

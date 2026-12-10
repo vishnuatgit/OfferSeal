@@ -127,6 +127,19 @@ const pulse = (element) => {
     });
   }
 
+  // The companies form takes only a public key: stop a private key before it leaves the computer.
+  for (const form of document.querySelectorAll("form[data-key-guard]")) {
+    const warning = form.querySelector("[data-key-warning]");
+    form.addEventListener("submit", (event) => {
+      const values = [...form.querySelectorAll("textarea, input[type=text]")].map((field) => field.value);
+      if (values.some((value) => /PRIVATE\s+KEY|"d"\s*:/i.test(value))) {
+        event.preventDefault();
+        form.querySelector("[name=key]").value = "";
+        if (warning) { warning.hidden = false; warning.scrollIntoView({ block: "center" }); }
+      }
+    });
+  }
+
   // Print buttons (shown only when this script runs).
   for (const button of document.querySelectorAll("[data-print]")) {
     button.hidden = false;

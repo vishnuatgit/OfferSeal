@@ -1,0 +1,6 @@
+From: People Team <people@bluecrate.example>
+Subject: Your offer letter
+Dear Nisha,
+We are pleased to offer you the role of Associate Analyst at Bluecrate Analytics at a CTC of INR 6,00,000 per annum, starting 1 March 2027.
+Beware of fraud: Bluecrate never asks candidates for money at any stage. If anyone asks you to pay a fee, make a deposit or share an OTP in our name, do not pay and report it to people@bluecrate.example.
+Please sign and return the attached letter within 7 days.

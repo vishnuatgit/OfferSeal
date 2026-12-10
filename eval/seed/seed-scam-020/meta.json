@@ -1,0 +1,16 @@
+{
+  "id": "seed-scam-020",
+  "label": "scam_reported",
+  "synthetic": true,
+  "pattern": "confusable-letter domain posing as a large software company, with a processing fee (the brand is real; this letter is made up)",
+  "expected_signals": [
+    "brand_impersonation",
+    "lookalike_domain",
+    "fee_request"
+  ],
+  "must_not_fire": [],
+  "source": "pending: a dated public report for this pattern is to be added by hand (docs/data-plan.md section 3)",
+  "source_date": null,
+  "collected": "2026-12-10",
+  "consent": "n/a"
+}

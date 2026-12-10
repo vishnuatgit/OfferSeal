@@ -25,7 +25,7 @@ from hireproof.data import sample as find_sample
 from hireproof.data import samples as all_samples
 from hireproof.extract import ExtractError, NothingFound, email_from_paste, extract, to_document
 from hireproof.lookups import Lookups, OnlineLookups
-from hireproof.proof import qr
+from hireproof.proof import builder, qr
 from hireproof.proof.company import OnlineCompanyFiles
 from hireproof.proof.domains import plain_domain
 from hireproof.report import Contact, Document, Report, Status
@@ -335,9 +335,42 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
         )
         return show(request, engine.run(doc, files, lookups=lookups), "recruiter")
 
+    COMPANY_FIELDS = ("name", "domain", "cin", "careers", "emails", "phones", "agencies", "portals", "key", "kid")
+
     @app.get("/companies", response_class=HTMLResponse)
     def companies(request: Request):
-        return page(request, "companies.html", nav="companies", demo_domain=demo.domain)
+        return page(request, "companies.html", nav="companies", demo_domain=demo.domain, form={"never_charges": "on"})
+
+    @app.post("/companies", response_class=HTMLResponse)
+    async def companies_post(request: Request):
+        """Builds hiring.json from the form. Takes only the public key; a pasted private key is refused."""
+        raw = await request.form()
+        form = {k: str(raw.get(k) or "")[:5000] for k in COMPANY_FIELDS}
+        form["never_charges"] = "on" if raw.get("never_charges") else ""
+        try:
+            data = builder.build(form)
+        except builder.BuildError as exc:
+            if str(exc) == builder.PRIVATE_KEY_ADVICE:
+                form["key"] = ""  # never echo a private key back into the page
+            return page(
+                request, "companies.html", 400, nav="companies", demo_domain=demo.domain, form=form, error=str(exc)
+            )
+        text = builder.to_json(data)
+        if raw.get("action") == "download":
+            return Response(
+                text,
+                media_type="application/json",
+                headers={"Content-Disposition": 'attachment; filename="hiring.json"'},
+            )
+        return page(
+            request,
+            "companies.html",
+            nav="companies",
+            demo_domain=demo.domain,
+            form=form,
+            built=text,
+            publish_url=f"https://{builder.site(form['domain'])}/.well-known/hiring.json",
+        )
 
     @app.get("/examples", response_class=HTMLResponse)
     def examples(request: Request):
