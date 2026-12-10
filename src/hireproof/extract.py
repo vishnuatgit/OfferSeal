@@ -32,6 +32,9 @@ from hireproof.report import Contact, Document, EmailInfo, PdfInfo
 MAX_PAGES = 30
 MAX_CHARS = 100_000
 MAX_PIXELS = 40_000_000  # a 40-megapixel photo; anything larger is refused before it is decoded
+MAX_DECODED = 16_000_000  # pixels actually decoded: big JPEGs are decoded at a reduced size, others are refused
+MAX_PAGE_STREAM = 1_000_000  # bytes of drawing instructions on one PDF page; more is a trap, not a letter
+MAX_EMAIL_PARTS = 200  # MIME boundaries in one email, counted before it is parsed
 OCR_SIDE = 3000
 OCR_TARGET = 1800  # longer images are scaled down before OCR: enough for text, kinder to memory
 MAX_IMAGES = 6  # page images or attachments read from one file
@@ -119,7 +122,7 @@ def read_text(data: bytes) -> Extracted:
 
 
 MAX_DOCX_XML = 8_000_000  # bytes of word/document.xml read at most, whatever the zip claims
-_DOCX_TOKEN = re.compile(r"<w:t(?:\s[^>]*)?>([^<]*)</w:t>|</w:p>|<w:tab/>|<w:br/>|<w:cr/>")
+_DOCX_TOKEN = re.compile(r"<w:t(?:\s[^<>]{0,300})?>([^<]{0,100000})</w:t>|</w:p>|<w:tab/>|<w:br/>|<w:cr/>")
 
 
 def read_docx(data: bytes) -> Extracted:
@@ -194,6 +197,10 @@ def _open_image(data: bytes):
             warnings.simplefilter("error", Image.DecompressionBombWarning)
             img = Image.open(io.BytesIO(data))
             if img.width * img.height > MAX_PIXELS:
+                raise ExtractError("The image is too large. Take a screenshot of the offer instead.")
+            if img.width * img.height > MAX_DECODED and img.format == "JPEG":
+                img.draft("RGB", (4000, 4000))  # decode a big phone photo at half or quarter size: less memory
+            if img.width * img.height > MAX_DECODED:
                 raise ExtractError("The image is too large. Take a screenshot of the offer instead.")
             img.load()
     except ExtractError:
@@ -356,7 +363,12 @@ def read_pdf(data: bytes, deadline: _Deadline) -> Extracted:
         if reader.is_encrypted:
             raise ExtractError("The PDF is password-protected.")
         pages = reader.pages[:MAX_PAGES]
-        texts = [(page.extract_text() or "") for page in pages]
+        texts = []
+        for page in pages:
+            if deadline.left() <= 1:
+                _note(out, "Reading stopped early: the PDF took too long.")
+                break
+            texts.append(page_text(page))
         out.pdf = _pdf_info(reader)
         if len(reader.pages) > MAX_PAGES:
             _note(out, f"Only the first {MAX_PAGES} pages were read.")
@@ -430,9 +442,33 @@ class _HtmlText(HTMLParser):
             self.parts.append(data)
 
 
+def page_text(page) -> str:
+    """One PDF page's text, unless the page is a trap: megabytes of drawing instructions take minutes to read."""
+    contents = page.get_contents()
+    if contents is not None and len(contents.get_data()) > MAX_PAGE_STREAM:
+        return ""
+    return page.extract_text() or ""
+
+
+def _without_comments(markup: str) -> str:
+    """HTML with its <!-- comments --> cut out, in one pass (Python's parser is slow on many unclosed ones)."""
+    out, pos = [], 0
+    while True:
+        start = markup.find("<!--", pos)
+        if start == -1:
+            out.append(markup[pos:])
+            break
+        out.append(markup[pos:start])
+        end = markup.find("-->", start + 4)
+        if end == -1:
+            break
+        pos = end + 3
+    return "".join(out)
+
+
 def html_text(markup: str) -> str:
     parser = _HtmlText()
-    parser.feed(markup[: MAX_CHARS * 3])
+    parser.feed(_without_comments(markup[: MAX_CHARS * 3]))
     parser.close()
     return re.sub(r"\n\s*\n+", "\n\n", "".join(parser.parts))
 
@@ -444,6 +480,8 @@ def _address(value) -> str | None:
 
 def read_email(data: bytes, deadline: _Deadline) -> Extracted:
     out = Extracted(kind="email")
+    if data.count(b"\n--") > MAX_EMAIL_PARTS:
+        raise ExtractError("This email has too many parts to read. Paste the offer's text instead.")
     try:
         msg: EmailMessage = BytesParser(policy=policy.default).parsebytes(data)  # type: ignore[assignment]
         auth = msg.get_all("Authentication-Results") or []
@@ -482,7 +520,7 @@ def read_email(data: bytes, deadline: _Deadline) -> Extracted:
             out.pdf = out.pdf or inner.pdf
             for note in inner.notes:
                 _note(out, note)
-    except (ValueError, TypeError, LookupError, AttributeError, IndexError) as exc:
+    except (ValueError, TypeError, LookupError, AttributeError, IndexError, RecursionError) as exc:
         raise ExtractError("The email file could not be read.") from exc
     out.text = "\n\n".join(t.strip() for t in texts if t and t.strip())
     code = find_code(out.text)

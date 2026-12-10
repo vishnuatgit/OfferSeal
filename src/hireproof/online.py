@@ -35,10 +35,20 @@ class BlockedAddress(FetchError):
     pass
 
 
+# Forms that carry or route to another address (6to4, NAT64, IPv4-compatible, site-local) and two IPv4 blocks
+# that Python counts as global but no public website uses.
+NOT_PUBLIC = [
+    ipaddress.ip_network(n)
+    for n in ("2002::/16", "64:ff9b::/96", "64:ff9b:1::/48", "::/96", "fec0::/10", "192.0.0.0/24", "192.88.99.0/24")
+]
+
+
 def is_public(address: str) -> bool:
     ip = ipaddress.ip_address(address.split("%", 1)[0])
     if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
         ip = ip.ipv4_mapped
+    if any(ip.version == n.version and ip in n for n in NOT_PUBLIC):
+        return False
     return ip.is_global and not ip.is_multicast
 
 
@@ -124,6 +134,8 @@ class SafeFetcher:
             raise FetchError("only HTTPS addresses are fetched")
         if parts.username or parts.password:
             raise FetchError("addresses with a user name are not fetched")
+        if self.strict and parts.port not in (None, 443):
+            raise FetchError("only the standard HTTPS port is fetched")
         if self.strict and plain_domain(host) != host:
             raise BlockedAddress("only plain domain names are fetched, not IP addresses or localhost")
         return host

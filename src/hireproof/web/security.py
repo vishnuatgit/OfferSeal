@@ -124,11 +124,29 @@ class RateLimiter:
         self._hits: dict[str, deque[float]] = {}
         self._lock = threading.Lock()
 
+    @staticmethod
+    def key(client: str) -> str:
+        """One bucket per IPv4 address, and per /64 for IPv6: one home or phone gets a whole /64 to rotate through."""
+        try:
+            ip = ipaddress.ip_address(client)
+        except ValueError:
+            return client
+        if ip.version == 6 and not ip.ipv4_mapped:
+            return str(ipaddress.ip_network(f"{ip}/64", strict=False))
+        return str(ip.ipv4_mapped or ip)
+
     def allow(self, client: str) -> bool:
         now = time.monotonic()
+        client = self.key(client)
         with self._lock:
             if len(self._hits) > 10_000:
-                self._hits.clear()
+                # Forget only clients that have been quiet for a whole window, never everyone at once.
+                for old in [k for k, v in self._hits.items() if not v or now - v[-1] > self.window]:
+                    del self._hits[old]
+                if len(self._hits) > 10_000:  # still full: drop the half seen least recently
+                    by_age = sorted(self._hits, key=lambda k: self._hits[k][-1])
+                    for old in by_age[: len(by_age) // 2]:
+                        del self._hits[old]
             hits = self._hits.setdefault(client, deque())
             while hits and now - hits[0] > self.window:
                 hits.popleft()

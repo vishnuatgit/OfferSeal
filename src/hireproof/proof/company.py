@@ -26,6 +26,7 @@ class KeyEntry(_Model):
     x: str = Field(min_length=43, max_length=43)
     status: Literal["active", "retired", "revoked"] = "active"
     from_: str | None = Field(default=None, alias="from")
+    until: str | None = None  # for a retired key: the last day it signed letters
 
     def public_key(self) -> Ed25519PublicKey:
         raw = b64d(self.x)

@@ -23,8 +23,8 @@ CONTACT_WORDS = rx(
     r"reach|submit|forward|revert|"
     r"queries|questions|recruit\w*|hr|whatsapp|call|message|ping|sms|helpline|bhej\w*)\b"
 )
-HEADER_LINE = rx(r"^\s*(?:from|reply-to|sender)\s*:", IC | re.M)
-RECIPIENT_LINE = rx(r"^\s*(?:to|cc|bcc)\s*:", IC | re.M)
+HEADER_LINE = rx(r"^[ \t]*(?:from|reply-to|sender)[ \t]*:", IC | re.M)
+RECIPIENT_LINE = rx(r"^[ \t]*(?:to|cc|bcc)[ \t]*:", IC | re.M)
 
 
 def _line(text: str, pos: int) -> str:
@@ -88,7 +88,7 @@ BUY = rx(
 OVERSEAS = rx(
     r"\b(?:visa|medical|air ?tickets?|emigration|agent|documentation)\b[^.\n]{0,25}\b(?:fees?|charges?|cost)\b"
 )
-NUMBER_ONLY = rx(r"\b\d[\d,]{2,}\s?(?:/-)?\s?only\b")
+NUMBER_ONLY = rx(r"\b(?<![\d,])\d[\d,]{2,15}\s?(?:/-)?\s?only\b")
 # Devanagari (no \b: vowel signs are not word characters in Python's regex).
 DEV_FEE = re.compile(r"फीस|शुल्क|जमा\s*कर|भुगतान")
 DEV_FEE_NOT = re.compile(r"(?:कोई|बिना)\s*(?:फीस|शुल्क)|(?:फीस|शुल्क)\s*नहीं|निःशुल्क|मुफ्त|वेतन")
@@ -147,8 +147,8 @@ TASKS = [
 TASK_ALSO = rx(EARN + r"|\bpaid\b|\bcommission\b|\bpay(?:out|ment)?\b|" + AMOUNT.pattern)
 EASY = [
     # "Earn Rs 3000-8000 daily", "earn 5000 daily", "Rs 800-1500 daily kamaiye"
-    rx(r"\b" + EARN + r"\b[^.\n]{0,40}\d[\d,]*[^.\n]{0,25}\b" + PER_DAY + r"\b"),
-    rx(r"\d[\d,]*\s?(?:-|to|se)\s?\d[\d,]*\s?(?:rs\.?|rupees|/-)?\s*" + PER_DAY + r"\b"),
+    rx(r"\b" + EARN + r"\b[^.\n]{0,40}\d[\d,]{0,15}[^.\n]{0,25}\b" + PER_DAY + r"\b"),
+    rx(r"(?<![\d,])\d[\d,]{0,15}\s?(?:-|to|se)\s?\d[\d,]{0,15}\s?(?:rs\.?|rupees|/-)?\s{0,3}" + PER_DAY + r"\b"),
     rx(r"\b(?:no|zero|bina|without)\s+(?:any\s+)?investment\b"),
     rx(r"\bghar\s+baithe\b|\bdaily\s+(?:payout|payment|income|earning)s?\b"),
 ]
@@ -188,8 +188,8 @@ UPI_HANDLES = (
     "idfcbank|indus|federal|timecosmos|waaxis|waicici|wahdfcbank|wasbi|abfspay|naviaxis|superyes"
 )
 PAYMENT = [
-    rx(r"\b[a-z0-9._-]{2,}@(?:" + UPI_HANDLES + r")\b(?!\.[a-z])"),
-    rx(r"\bupi\s*(?:id|address)?\s*[:\-]?\s*[a-z0-9._-]{2,}@[a-z]{2,}\b(?!\.[a-z])"),
+    rx(r"(?<![a-z0-9._-])[a-z0-9_][a-z0-9._-]{1,63}@(?:" + UPI_HANDLES + r")\b(?!\.[a-z])"),
+    rx(r"\bupi\s{0,3}(?:id|address)?\s{0,3}[:\-]?\s{0,3}[a-z0-9._-]{2,64}@[a-z]{2,24}\b(?!\.[a-z])"),
     rx(r"\b(?:a/?c|account)\s*(?:no\.?|number|#)?\s*[:\-]?\s*\d[\d \-]{7,20}\d\b"),
     rx(r"\bupi://\S+"),
     rx(r"\b(?:scan|use)\b[^.\n]{0,30}\bqr\b[^.\n]{0,40}\b(?:pay|payment|fees?|deposit|amount)\b"),
@@ -385,7 +385,7 @@ def chat_only_process(ctx: Context) -> CheckResult:
 
 # ---- risky_links ----------------------------------------------------------------------------------
 
-APK = rx(r"\b[\w-]+\.apk\b")
+APK = rx(r"(?<![\w-])[\w-]{1,100}\.apk\b")
 FORM_HOSTS = ("forms.gle", "docs.google.com")
 
 

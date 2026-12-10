@@ -19,7 +19,7 @@ from pydantic import BaseModel, Field, computed_field
 from pypdf import PdfReader
 from pypdf.errors import PdfReadError
 
-from hireproof.extract import ExtractError, OcrUnavailable, extract, read_docx, read_text, sniff
+from hireproof.extract import ExtractError, OcrUnavailable, extract, page_text, read_docx, read_text, sniff
 from hireproof.text import normalise
 
 MAX_CVS = 20
@@ -130,7 +130,12 @@ def _min_cgpa(text: str) -> float | None:
     return None
 
 
-OR_GAP = re.compile(r"\s*(?:/|\||,?\s*\bor\b|,?\s*\beither\b)\s*", re.IGNORECASE)
+JOINERS = {"/", "|", "or", "either", "or either"}
+
+
+def _joined(gap: str) -> bool:
+    """The words between two skills say either will do: "/", "|" or "or". Plain string work: no regex to stall."""
+    return len(gap) <= 24 and " ".join(gap.replace(",", " ").split()).lower() in JOINERS
 
 
 def _line_terms(line: str, terms: list[Term]) -> list[str]:
@@ -144,7 +149,7 @@ def _line_terms(line: str, terms: list[Term]) -> list[str]:
             groups[-1].append(term)
             last_end = max(last_end, end)
             continue
-        joined = groups and OR_GAP.fullmatch(line[last_end:start])
+        joined = groups and _joined(line[last_end:start])
         if joined:
             groups[-1].append(term)
         else:
@@ -221,7 +226,7 @@ def _pdf_text(data: bytes) -> str:
         reader = PdfReader(io.BytesIO(data))
         if reader.is_encrypted:
             raise ExtractError("The PDF is password-protected.")
-        return "\n".join((page.extract_text() or "") for page in reader.pages[:MAX_CV_PAGES])
+        return "\n".join(page_text(page) for page in reader.pages[:MAX_CV_PAGES])
     except ExtractError:
         raise
     except (PdfReadError, ValueError, KeyError, TypeError, AttributeError, RecursionError, OSError) as exc:

@@ -177,7 +177,6 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
     app = FastAPI(title="HireProof", version=__version__, docs_url=None, redoc_url=None, openapi_url=None)
     big = screen.MAX_CVS * screen.MAX_CV_BYTES + 256 * 1024
     app.add_middleware(BodyLimit, limit=MAX_UPLOAD + 64 * 1024, paths={"/screen": big, "/api/v1/screen": big})
-    app.add_middleware(SecurityHeaders)
     # Only static files are compressed: pages can echo what a visitor sent, and compressing those invites BREACH.
     static = StaticCache(GZipMiddleware(StaticFiles(directory=HERE / "static"), minimum_size=1024))
     app.mount("/static", static, name="static")
@@ -220,6 +219,9 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
                 slow.headers.update(wait)
                 return slow
         return await call_next(request)
+
+    # Added last, so it is outermost: every response gets the headers, the rate limiter's 429 pages included.
+    app.add_middleware(SecurityHeaders)
 
     @app.exception_handler(RequestValidationError)
     async def invalid_request(request: Request, exc: RequestValidationError):

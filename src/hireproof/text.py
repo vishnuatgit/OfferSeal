@@ -23,13 +23,16 @@ def fold(text: str) -> str:
     return re.sub(r"\s+", " ", text.casefold()).strip()
 
 
-EMAIL = re.compile(r"\b[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,})\b")
+EMAIL = re.compile(
+    r"(?<![A-Za-z0-9._%+-])[A-Za-z0-9_%+-][A-Za-z0-9._%+-]{0,63}@"
+    r"([A-Za-z0-9-]{1,63}(?:\.[A-Za-z0-9-]{1,63}){0,8}\.[A-Za-z]{2,24})\b"
+)
 URL = re.compile(r"(?:https?://|upi://|www\.)[^\s<>\"'()\[\]]+", re.IGNORECASE)
-BARE_LINK = re.compile(r"\b(?:[a-z0-9-]+\.)+[a-z]{2,}/[^\s<>\"'()\[\]]*", re.IGNORECASE)
+BARE_LINK = re.compile(r"(?<![\w.-])(?:[a-z0-9-]{1,63}\.){1,8}[a-z]{2,24}/[^\s<>\"'()\[\]]*", re.IGNORECASE)
 PHONE = re.compile(r"(?<![\d+])(?:\+?91[\s-]?|0)?[6-9]\d{4}[\s-]?\d{5}(?!\d)")
 AMOUNT = re.compile(
-    r"(?:₹|\brs\.?|\binr)\s?\d[\d,]*(?:\.\d+)?|"
-    r"\b\d[\d,]*(?:\.\d+)?\s?(?:/-|rupees?|rupaye|rupay|rupiya|\brs\b|\binr\b|रुपये|रुपए|रु\.?)",
+    r"(?:₹|\brs\.?|\binr)\s?\d[\d,]{0,15}(?:\.\d{1,2})?|"
+    r"\b(?<![\d,.])\d[\d,]{0,15}(?:\.\d{1,2})?\s?(?:/-|rupees?|rupaye|rupay|rupiya|\brs\b|\binr\b|रुपये|रुपए|रु\.?)",
     re.IGNORECASE,
 )
 

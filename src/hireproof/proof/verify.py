@@ -67,7 +67,35 @@ def verify_code(text: str, files: CompanyFiles) -> Outcome:
             "signing, or it was signed with a different key."
         )
         return out
+    outside = _outside_key_dates(parsed.claims.get("iat"), key)
+    if outside:
+        out.status = Status.WARNING
+        out.reason = outside
+        return out
     out.status = Status.PASSED
     retired = " (a retired key: still valid for letters issued while it was in use)" if key.status == "retired" else ""
     out.reason = f"Signed by {parsed.iss} with key {parsed.kid!r}{retired}."
     return out
+
+
+def _outside_key_dates(iat, key) -> str | None:
+    """A letter dated before its key's "from" day or after a retired key's "until" day. The date is the signer's
+    own claim, so this catches mistakes and old keys reused, not a leaked key (that is what "revoked" is for)."""
+    if not isinstance(iat, int):
+        return None
+    from datetime import UTC, date, datetime
+
+    signed = datetime.fromtimestamp(iat, UTC).date()
+    try:
+        start = date.fromisoformat(key.from_) if key.from_ else None
+        end = date.fromisoformat(key.until) if key.until else None
+    except ValueError:
+        return None
+    if start and signed < start:
+        return f"The letter is dated {signed.isoformat()}, before its key {key.kid!r} was first used ({start})."
+    if end and key.status == "retired" and signed > end:
+        return (
+            f"The letter is dated {signed.isoformat()}, after its key {key.kid!r} was retired on {end.isoformat()}. "
+            "Confirm the offer with the company directly."
+        )
+    return None
