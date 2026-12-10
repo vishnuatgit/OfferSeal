@@ -666,3 +666,53 @@ textarea[data-grow] { max-height: 60vh; }
 .tone-not_checked .badge, .tone-short .badge { background: var(--info-soft); color: var(--info); }
 /* Hidden means hidden, whatever display a component sets. */
 [hidden] { display: none !important; }
+
+/* ---- Interaction: one feel for everything you can click ------------------------------------------------------------ */
+/* One rhythm: colours change in a quick beat, movement eases out, a press answers at once and springs back. */
+:root { --t-fast: .16s; --t: .24s; --t-slow: .4s; }
+/* Moving between a short page and a long one doesn't shift everything sideways. */
+html { scrollbar-gutter: stable; }
+/* Taps answer at once: no grey flash, no double-tap zoom delay. */
+a, button, summary, label, select, input, textarea, [role="button"] { -webkit-tap-highlight-color: transparent; }
+a, button, summary, label, select, [role="button"] { touch-action: manipulation; }
+summary, label[for], .drop, .check, select { cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+/* While a check runs, the whole page says so. */
+.btn.is-busy, html.is-busy, html.is-busy * { cursor: progress !important; }
+
+a, .btn, .pill, .nav a, .tabbar a, .theme-toggle, .tile, .checks-grid li, .flow li, .drop, summary, .check {
+  transition-property: color, background-color, border-color, box-shadow, opacity, transform, filter, text-decoration-color,
+    text-decoration-thickness;
+  transition-duration: var(--t-fast), var(--t-fast), var(--t-fast), var(--t), var(--t-fast), var(--t), var(--t), var(--t-fast),
+    var(--t-fast);
+  transition-timing-function: var(--ease-out);
+}
+a { text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); }
+a:hover { text-decoration-color: currentColor; }
+summary:hover { color: var(--ink); }
+
+/* The main button keeps its colours on hover and only brightens, so nothing jumps. */
+.btn-primary { --btn-bg: linear-gradient(180deg, color-mix(in srgb, var(--brand) 84%, white) 0%, var(--brand) 60%); }
+.band .btn-primary { --btn-bg: var(--brand); }
+.btn-primary:hover { background: var(--btn-bg); filter: brightness(1.08); }
+.btn:disabled:hover { filter: none; }
+
+/* A press: quick in, spring out. */
+.btn:active, .pill:active, .nav a:active, .theme-toggle:active, .tabbar a:active { transform: scale(.96); transition-duration: .06s; }
+.tile:active { transform: translateY(-1px) scale(.99); transition-duration: .06s; }
+
+/* Touch screens have no hover: a tapped card must not stay lifted. */
+@media (hover: none) {
+  .tile:hover, .checks-grid li:hover, .flow li:hover { transform: none; }
+  .btn-primary:hover { filter: none; }
+}
+
+/* With a mouse, cards light up softly where the pointer is (app.js sets --mx and --my). */
+@media (hover: hover) and (pointer: fine) {
+  .tile, .checks-grid li, .flow li { position: relative; isolation: isolate; }
+  .tile::after, .checks-grid li::after, .flow li::after { content: ""; position: absolute; inset: 0; border-radius: inherit; z-index: -1;
+    pointer-events: none; opacity: 0; transition: opacity var(--t-slow) var(--ease-out);
+    background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 0%), color-mix(in srgb, var(--brand) 14%, transparent), transparent 70%); }
+  .tile:hover::after, .checks-grid li:hover::after, .flow li:hover::after { opacity: 1; }
+}
+@media (forced-colors: active) { .tile::after, .checks-grid li::after, .flow li::after { display: none; } }

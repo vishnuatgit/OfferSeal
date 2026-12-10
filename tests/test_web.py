@@ -272,3 +272,12 @@ def test_upload_accepts_a_pasted_screenshot(client):
     assert 'data-paste-file="letter-file"' in verify
     r = client.post("/check", files={"file": ("pasted.png", b"\x89PNG\r\n\x1a\n broken", "image/png")})
     assert r.status_code == 400  # a pasted file goes through the same reader as a chosen one
+
+
+def test_pages_prefetch_their_links_on_hover(client):
+    r = client.get("/")
+    assert r.headers["speculation-rules"] == '"/speculation-rules.json"'
+    rules = client.get("/speculation-rules.json")
+    assert rules.headers["content-type"] == "application/speculationrules+json"
+    where = rules.json()["prefetch"][0]["where"]["and"]
+    assert {"not": {"href_matches": "/api/*"}} in where and rules.json()["prefetch"][0]["eagerness"] == "moderate"
