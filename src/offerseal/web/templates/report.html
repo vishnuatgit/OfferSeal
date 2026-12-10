@@ -111,6 +111,14 @@
           <p>Search for "{{ co.named }}" yourself and use contact details from its own website, not from this offer.</p>
         {% endif %}
         <a class="btn btn-ghost btn-sm" href="{{ co.search_url }}" target="_blank" rel="noopener noreferrer" data-no-prefetch>{{ icon("eye") }} Search the web for {{ co_name | truncate(40) }}</a>
+        {% if report.confirm_note %}
+        <details class="more draft">
+          <summary>Ask {{ co_name | truncate(40) }} to confirm this offer</summary>
+          <p class="small muted">Send this through an email address or contact form on {% if co.website %}<a href="{{ co.website }}" target="_blank" rel="noopener noreferrer" data-no-prefetch>{{ co.domain }}</a>{% else %}the company's own website{% endif %}, never by replying to the offer.</p>
+          <pre class="draft-text" id="confirm-note">{{ report.confirm_note }}</pre>
+          <button class="btn btn-ghost btn-sm" type="button" data-copy="confirm-note" hidden>{{ icon("clipboard") }}<span>Copy the note</span></button>
+        </details>
+        {% endif %}
       </section>
       {% endif %}
 
@@ -125,6 +133,17 @@
         {% for ev in c.evidence %}{{ quote(ev) }}{% endfor %}
       </section>
       {% endfor %}
+
+      {% if report.complaint %}
+      <section class="card">
+        <details class="more draft"{% if report.warnings.kind == "serious" %} open{% endif %}>
+          <summary>Already paid or shared details? Get a complaint ready</summary>
+          <p class="small">Report it at <a href="https://cybercrime.gov.in" target="_blank" rel="noopener noreferrer" data-no-prefetch>cybercrime.gov.in</a> or call <strong>1930</strong> as soon as you can: money is easier to stop early. Paste this into the description, fill in the [brackets], and remove your own phone number or email if they appear.</p>
+          <pre class="draft-text" id="complaint">{{ report.complaint }}</pre>
+          <button class="btn btn-ghost btn-sm" type="button" data-copy="complaint" hidden>{{ icon("clipboard") }}<span>Copy the complaint</span></button>
+        </details>
+      </section>
+      {% endif %}
 
       {% if report.notes %}
       <div class="notice notice-info">{{ icon("eye") }}<div>{% for note in report.notes %}<p>{{ note }}</p>{% endfor %}</div></div>

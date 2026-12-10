@@ -832,3 +832,7 @@ form.is-file-over { outline: 3px dashed color-mix(in srgb, var(--brand) 70%, tra
 /* Hick's law: one main next step; the others are smaller and grouped, so the choice is quick. */
 .actions-more { display: flex; flex-wrap: wrap; gap: .5rem; }
 .actions-more:not(:has(:not([hidden]))) { display: none; }
+/* Drafts to send: the confirm note and the complaint. */
+.draft > summary { color: var(--link); }
+.draft-text { white-space: pre-wrap; word-break: break-word; font-family: var(--sans); font-size: .9rem; line-height: 1.55; margin: .6rem 0 .75rem;
+  padding: .85rem 1rem; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius-sm); max-height: 22rem; overflow: auto; }

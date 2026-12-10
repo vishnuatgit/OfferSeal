@@ -286,6 +286,21 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
         """Back or Forward onto a result: the result isn't kept (it held the offer), so start again."""
         return RedirectResponse("/", status_code=303)
 
+    @app.post("/share", response_class=HTMLResponse)
+    async def share_page(
+        request: Request,
+        title: str = Form(""),
+        text: str = Form(""),
+        url: str = Form(""),
+        file: UploadFile | None = File(None),
+    ):
+        """Android's share sheet, once OfferSeal is installed: a screenshot or text shared from WhatsApp, Gmail or
+        the gallery is checked straight away, with no saving and uploading."""
+        has_file = file is not None and bool(file.filename)
+        shared = "\n".join(part for part in (title, text, url) if part.strip())
+        mode = "pdf" if has_file else "text"
+        return await check_page(request, text=shared[: MAX_TEXT + 1], company="", sample="", mode=mode, file=file)
+
     @app.post("/check", response_class=HTMLResponse)
     async def check_page(
         request: Request,
