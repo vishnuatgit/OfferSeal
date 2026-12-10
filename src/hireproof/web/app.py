@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import logging
 import os
@@ -11,6 +12,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, File, Form, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -33,6 +35,7 @@ from hireproof.web.security import BodyLimit, RateLimiter, SecurityHeaders, clie
 
 HERE = Path(__file__).parent
 MAX_UPLOAD = 5 * 1024 * 1024
+READ_QUEUE_SECONDS = 25
 MAX_TEXT = 100_000
 # Keep uploads in memory: never spooled to a temporary file on disk.
 MultiPartParser.spool_max_size = MAX_UPLOAD + 1024 * 1024
@@ -171,6 +174,12 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
                 )
         return await call_next(request)
 
+    @app.exception_handler(RequestValidationError)
+    async def invalid_request(request: Request, exc: RequestValidationError):
+        """Where and what was wrong, never the submitted value: it may be someone's offer letter."""
+        detail = [{"loc": list(e.get("loc", ())), "msg": e.get("msg", "")} for e in exc.errors()][:10]
+        return JSONResponse({"error": "The request is not valid.", "detail": detail}, status_code=422)
+
     @app.exception_handler(StarletteHTTPException)
     async def http_error(request: Request, exc: StarletteHTTPException):
         if request.url.path.startswith("/api/"):
@@ -183,16 +192,24 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
 
     # ---- pages ----------------------------------------------------------------------------------
 
+    # Reading images (OCR) takes memory: only a few uploads are read at once, so a burst can't exhaust a small server.
+    reading = asyncio.Semaphore(int(os.environ.get("HIREPROOF_READ_SLOTS", "2")))
+
     async def read_upload(file: UploadFile):
         """An upload's text and codes, read in a worker thread. Returns (extracted, problem)."""
         data = await file.read(MAX_UPLOAD + 1)
         if len(data) > MAX_UPLOAD:
             return None, ExtractError("The file is over 5 MB.")
         try:
+            await asyncio.wait_for(reading.acquire(), timeout=READ_QUEUE_SECONDS)
+        except TimeoutError:
+            return None, ExtractError("HireProof is busy reading other files. Try again in a minute.")
+        try:
             return await run_in_threadpool(extract, data, file.filename or ""), None
         except ExtractError as exc:
             return None, exc
         finally:
+            reading.release()
             del data
 
     @app.get("/", response_class=HTMLResponse)
@@ -371,7 +388,8 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
 
     @app.get("/health")
     def health():
-        return {"status": "ok", "version": __version__}
+        # Render sets RENDER_GIT_COMMIT; the deploy check waits for the new commit before testing the live site.
+        return {"status": "ok", "version": __version__, "commit": os.environ.get("RENDER_GIT_COMMIT", "")[:12]}
 
     @app.post("/api/v1/check")
     def api_check(body: CheckIn) -> Report:

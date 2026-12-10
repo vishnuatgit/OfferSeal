@@ -169,7 +169,7 @@ def run(
         )
     sig = next((c for c in checks if c.id == "signature"), None)
     report = Report(
-        proof=proof_line(sig, proof.iss if proof else None),
+        proof=proof_line(sig, proof.iss if proof else None, next((c for c in checks if c.id == "claims_match"), None)),
         warnings=warning_line([c for c in checks if c.id != "signature"]),
         signed=signed,
         checks=checks,

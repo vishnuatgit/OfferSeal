@@ -9,7 +9,8 @@ RUN pip wheel --no-cache-dir --wheel-dir /wheels -r requirements.txt \
 
 # Stage 2: the runtime image. No compilers; Tesseract with English for OCR; a non-root user.
 FROM python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34
-ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PIP_NO_CACHE_DIR=1
+# OMP_THREAD_LIMIT=1: Tesseract's threads only slow it down on a small shared CPU.
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PIP_NO_CACHE_DIR=1 OMP_THREAD_LIMIT=1
 COPY --from=build /wheels /wheels
 RUN apt-get update \
     && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng \
@@ -23,4 +24,6 @@ EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
     CMD python -c "import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:' + os.environ.get('PORT', '8000') + '/health', timeout=4)"
 # PORT is set by hosts such as Render. `exec` lets uvicorn receive SIGTERM directly.
-CMD ["sh", "-c", "exec uvicorn hireproof.web.app:app --host 0.0.0.0 --port ${PORT:-8000} --no-server-header"]
+# No access log: it would record every visitor's IP address, and the privacy page promises only check names
+# and timing are logged.
+CMD ["sh", "-c", "exec uvicorn hireproof.web.app:app --host 0.0.0.0 --port ${PORT:-8000} --no-server-header --no-access-log"]

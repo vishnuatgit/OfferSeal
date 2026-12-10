@@ -66,8 +66,12 @@ def test_verify_page_and_api(client, demo):
     r = client.post("/v", data={"code": f"https://x.example/v#{demo.code}"})
     assert r.status_code == 200 and demo.domain in r.text and "Ananya Rao" in r.text
     j = client.post("/api/v1/verify", json={"code": demo.code, "letter_text": demo.letter(edited=True)}).json()
-    assert j["proof"]["kind"] == "signed"
+    assert j["proof"]["kind"] == "mismatch"
     assert next(c for c in j["checks"] if c["id"] == "claims_match")["status"] == "warning"
+    r = client.post("/check", data={"text": demo.letter(edited=True) + f"\nVerify: https://x.example/v#{demo.code}"})
+    assert (
+        "Signature does not match" in r.text and "changed after signing" in r.text and "Signed by</div>" not in r.text
+    )
 
 
 def test_api_check(client):
@@ -225,3 +229,27 @@ def test_home_screen_manifest_and_icons(client):
     assert manifest["display"] == "standalone" and manifest["start_url"] == "/"
     for icon in manifest["icons"]:
         assert client.get(icon["src"]).headers["content-type"] == "image/png"
+
+
+def test_api_errors_never_echo_the_submitted_text(client):
+    secret = "Dear Ravi, your salary is INR 9,00,000. " * 3000
+    r = client.post("/api/v1/check", json={"text": secret})
+    assert r.status_code == 422 and "Dear Ravi" not in r.text and len(r.text) < 500
+    assert r.json()["detail"][0]["loc"] == ["body", "text"]
+
+
+def test_uploads_wait_their_turn(client, monkeypatch):
+    """With every reading slot taken, an upload gets a clear 'busy' message instead of piling up."""
+    import hireproof.web.app as web
+
+    monkeypatch.setattr(web, "READ_QUEUE_SECONDS", 0.05)
+    monkeypatch.setenv("HIREPROOF_READ_SLOTS", "0")
+    busy = TestClient(web.create_app(files=StaticCompanyFiles({})))
+    r = busy.post("/check", files={"file": ("x.pdf", b"%PDF-1.4 x", "application/pdf")})
+    assert r.status_code == 400 and "busy" in r.text
+
+
+def test_health_reports_the_deployed_commit(monkeypatch):
+    monkeypatch.setenv("RENDER_GIT_COMMIT", "0123456789abcdef0123")
+    j = TestClient(create_app(files=StaticCompanyFiles({}))).get("/health").json()
+    assert j["status"] == "ok" and j["commit"] == "0123456789ab"

@@ -223,3 +223,39 @@ def test_cli_checks_an_email_file(tmp_path, capsys):
     path.write_bytes(eml())
     assert main(["check", str(path)]) == 1  # serious: a fee
     assert "free email" in capsys.readouterr().out
+
+
+# ---- more edges ---------------------------------------------------------------------------------
+
+
+def test_password_protected_pdf_is_refused():
+    from pypdf import PdfWriter
+
+    writer = PdfWriter()
+    writer.add_blank_page(200, 200)
+    writer.encrypt("secret")
+    buf = io.BytesIO()
+    writer.write(buf)
+    with pytest.raises(ex.ExtractError, match="password-protected"):
+        ex.extract(buf.getvalue(), "locked.pdf")
+
+
+def test_email_with_a_scanned_pdf_and_a_broken_attachment(demo, ocr):
+    msg = EmailMessage()
+    msg["From"] = "HR <hr@cobalt.example>"
+    msg["Received"] = "by mx.example.net"
+    msg["Subject"] = "Your offer"
+    msg.set_content("Please find your offer attached.")
+    msg.add_attachment(as_pdf(qr_png(link_for(demo))), maintype="application", subtype="pdf", filename="offer.pdf")
+    msg.add_attachment(b"\x89PNG\r\n\x1a\n broken", maintype="image", subtype="png", filename="broken.png")
+    out = ex.extract(msg.as_bytes(), "offer.eml")
+    assert out.codes == [demo.code] and FEE in out.text and out.ocr
+    assert "An attachment could not be read." in out.notes and out.pdf is not None
+
+
+def test_links_in_html_emails_are_kept():
+    msg = EmailMessage()
+    msg["From"] = "hr@cobalt.example"
+    msg["Received"] = "by mx.example.net"
+    msg.set_content('<p>Register <a href="https://forms.gle/abc">here</a> today.</p>', subtype="html")
+    assert "https://forms.gle/abc" in ex.extract(msg.as_bytes(), "x.eml").text

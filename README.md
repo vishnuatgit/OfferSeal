@@ -56,10 +56,13 @@ Both POST endpoints return the same report: `proof` and `warnings` (the two summ
 ## Tests and the harness
 
 ```bash
-pytest --cov=hireproof          # 199 tests
-ruff check src tests eval
+pytest --cov=hireproof          # every unit test
+ruff check src tests eval scripts
 python -m eval.run              # fixture results, recall and false alarms
+python scripts/smoke.py http://127.0.0.1:8000   # end-to-end test of a running copy
 ```
+
+`scripts/smoke.py` uses only the standard library. It opens every page, checks the security headers, runs example offers, verifies both demo letters, uploads a photo of a QR code and an email file, and calls the API. CI runs it inside the Docker image and against the live site after each deploy.
 
 **Harness results, 9 Dec 2026. All samples are synthetic: these numbers show the checks are wired correctly, not how well they work on real offers.** The seed samples were written alongside the rules, so they are not a fair test; the real set comes in phase two.
 
@@ -77,7 +80,7 @@ python -m eval.run              # fixture results, recall and false alarms
 2. In the new service, **Settings > Deploy Hook**: copy the URL.
 3. In GitHub, **Settings > Secrets and variables > Actions**: add the secret `RENDER_DEPLOY_HOOK_URL` with that URL, and the variable `RENDER_SERVICE_URL` with the service's address (for example `https://hireproof.onrender.com`).
 
-After that, every push to `main` that passes CI deploys and is smoke-tested. Optional: set `HIREPROOF_DEMO_KEY` in Render to a key from `hireproof keys new`, so printed demo QR codes keep working after restarts.
+After that, every push to `main` that passes CI deploys. CI then waits until `/health` reports the new commit and runs `scripts/smoke.py` against the live site. Optional: set `HIREPROOF_DEMO_KEY` in Render to a key from `hireproof keys new`, so printed demo QR codes keep working after restarts.
 
 ## Documents
 
