@@ -202,6 +202,11 @@
 {% for c in warnings %}- {{ titles.get(c.id, c.title) }}: {{ c.status == "warning" and (c.severity == "serious" and "serious" or "caution") }}
 {% endfor %}{% if report.next_steps %}What to do: {{ report.next_steps[0] }}
 {% endif %}Not a verdict: check it yourself on the company's own website.</pre>
+      <div class="feedback no-print" data-feedback hidden>
+        <span>Was this result right?</span>
+        <button class="btn btn-ghost btn-sm" type="button" data-answer="yes">Yes</button>
+        <button class="btn btn-ghost btn-sm" type="button" data-answer="no">No</button>
+      </div>
       <p class="disclaimer">{{ report.disclaimer }} Nothing you sent was stored.</p>
     </aside>
   </div>

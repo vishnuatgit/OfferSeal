@@ -836,3 +836,14 @@ form.is-file-over { outline: 3px dashed color-mix(in srgb, var(--brand) 70%, tra
 .draft > summary { color: var(--link); }
 .draft-text { white-space: pre-wrap; word-break: break-word; font-family: var(--sans); font-size: .9rem; line-height: 1.55; margin: .6rem 0 .75rem;
   padding: .85rem 1rem; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius-sm); max-height: 22rem; overflow: auto; }
+/* Impact page */
+.stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: .9rem; margin: 0 0 1.5rem; }
+.stat { display: flex; flex-direction: column; gap: .25rem; padding: 1.25rem 1.35rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.stat strong { font-size: 2rem; font-weight: 800; letter-spacing: -.03em; line-height: 1.1; }
+.stat span { color: var(--ink-2); font-size: .9rem; }
+.stat-main { background: var(--grad); border-color: transparent; color: #fff; }
+.stat-main span { color: rgba(255, 255, 255, .88); }
+.sign-bars { list-style: none; padding: 0; margin: .5rem 0 0; display: grid; gap: .7rem; }
+.sign-bars li { display: grid; grid-template-columns: 1fr auto; gap: .2rem .75rem; align-items: center; }
+.sign-bars meter { grid-column: 1 / -1; width: 100%; height: .5rem; }
+.feedback { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: 1rem 0 .25rem; color: var(--ink-2); font-size: .9rem; }

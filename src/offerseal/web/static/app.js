@@ -127,6 +127,21 @@ const sizeText = (bytes) => bytes < MB ? `${Math.max(1, Math.round(bytes / 1024)
   }
 
 
+  // "Was this result right?": one tap sends only "yes" or "no" to the counts on /impact; nothing about the offer.
+  for (const box of document.querySelectorAll("[data-feedback]")) {
+    box.hidden = false;
+    for (const button of box.querySelectorAll("[data-answer]")) {
+      button.addEventListener("click", async () => {
+        box.textContent = "Thanks. That helps make OfferSeal more accurate.";
+        try {
+          await fetch("/api/v1/feedback", {
+            method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ answer: button.dataset.answer }),
+          });
+        } catch (e) { /* offline: the thanks still stands */ }
+      });
+    }
+  }
+
   // An error from the server: bring it into view, so on a phone it isn't hidden above the fold.
   const serverError = document.querySelector(".notice-error:not([hidden])");
   if (serverError) {

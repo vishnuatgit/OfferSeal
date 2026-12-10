@@ -10,6 +10,7 @@ import os
 from collections import Counter
 from datetime import date
 from pathlib import Path
+from typing import Literal
 
 from fastapi import FastAPI, File, Form, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
@@ -35,6 +36,7 @@ from offerseal.report import Contact, Document, Report, Status
 from offerseal.text import EMAIL, PHONE, normalise
 from offerseal.web.demo import Demo, make_demo
 from offerseal.web.security import BodyLimit, RateLimiter, SecurityHeaders, StaticCache, client_ip
+from offerseal.web.stats import Stats
 
 HERE = Path(__file__).parent
 MAX_UPLOAD = 5 * 1024 * 1024
@@ -164,6 +166,10 @@ def _demo_domain() -> str:
     return "demo.offerseal.test"
 
 
+class Feedback(BaseModel):
+    answer: Literal["yes", "no"]
+
+
 class QrRequest(BaseModel):
     link: str = Field(max_length=4400)
 
@@ -180,6 +186,8 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
     """The web app. With no arguments it is the live service: real company-file fetches and online checks.
     Tests pass their own `files` (and `lookups` when they want the online checks)."""
     demo = demo or make_demo(_demo_domain(), os.environ.get("OFFERSEAL_DEMO_KEY"))
+    stats = Stats(os.environ.get("OFFERSEAL_DATABASE_URL") or None)
+    stats.start()
     if files is None:
         files = OnlineCompanyFiles(local={demo.domain: demo.file})
         lookups = lookups or OnlineLookups(skip={demo.domain})
@@ -253,6 +261,7 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
         return page(request, "message.html", exc.status_code, title=str(exc.status_code), message=message)
 
     def show(request: Request, report: Report, mode: str) -> HTMLResponse:
+        stats.record(report, mode)
         return page(request, "report.html", report=report, mode=mode)
 
     # ---- pages ----------------------------------------------------------------------------------
@@ -299,6 +308,7 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
         has_file = file is not None and bool(file.filename)
         shared = "\n".join(part for part in (title, text, url) if part.strip())
         mode = "pdf" if has_file else "text"
+        stats.add("checks.shared")
         return await check_page(request, text=shared[: MAX_TEXT + 1], company="", sample="", mode=mode, file=file)
 
     @app.post("/check", response_class=HTMLResponse)
@@ -339,6 +349,8 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
             to_document(extracted, company_domain) if extracted else Document(text=text, company_domain=company_domain)
         )
         report = await run_in_threadpool(engine.run, doc, files, None, lookups)
+        if not example:  # the built-in examples aren't real checks
+            stats.record(report, "check")
         return page(
             request,
             "report.html",
@@ -504,6 +516,9 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
             result = await run_in_threadpool(screen.screen, cvs, req, blind=blind)
         finally:
             reading.release()
+        if not form.get("sample"):
+            stats.add("screen.batches")
+            stats.add("screen.cvs", len(cvs))
             del cvs
         log.info("screen cvs=%d must=%d nice=%d", len(result.results), len(req.must), len(req.nice))
         return page(
@@ -542,6 +557,8 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
             result = await run_in_threadpool(screen.screen, cvs, req, blind=bool(form.get("blind")))
         finally:
             reading.release()
+        stats.add("screen.batches")
+        stats.add("screen.cvs", len(cvs))
         return JSONResponse(result.model_dump())
 
     COMPANY_FIELDS = (
@@ -578,7 +595,41 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
         scheme, _, rest = link.partition("://")
         if scheme not in ("http", "https") or "/v#eyJ" not in rest or any(c.isspace() for c in link):
             return JSONResponse({"error": "Send a OfferSeal verify link."}, status_code=422)
+        stats.add("sealed.letters")
         return Response(qr.png(link, scale=6), media_type="image/png")  # POST answers are no-store already
+
+    @app.post("/api/v1/feedback")
+    def api_feedback(body: Feedback):
+        """ "Was this result right?": a yes or a no, counted. Nothing about the offer is sent or kept."""
+        stats.add(f"feedback.{body.answer}")
+        return {"ok": True}
+
+    @app.get("/impact", response_class=HTMLResponse)
+    def impact(request: Request):
+        signs = sorted(stats.starting("signs.").items(), key=lambda kv: -kv[1])
+        offers = stats.get("checks.check") + stats.get("checks.api")
+        yes, no = stats.get("feedback.yes"), stats.get("feedback.no")
+        numbers = {
+            "offers": offers,
+            "serious": stats.get("result.serious"),
+            "verified": stats.get("checks.verify"),
+            "recruiters": stats.get("checks.recruiter"),
+            "shared": stats.get("checks.shared"),
+            "sealed": stats.get("sealed.letters"),
+            "cvs": stats.get("screen.cvs"),
+            "batches": stats.get("screen.batches"),
+            "right": round(100 * yes / (yes + no)) if yes + no else None,
+            "answers": yes + no,
+        }
+        return page(
+            request,
+            "impact.html",
+            nav="",
+            numbers=numbers,
+            signs=[(CHECK_TITLES.get(k, k), v) for k, v in signs],
+            since=stats.since,
+            saved=stats.saved,
+        )
 
     @app.post("/companies", response_class=HTMLResponse)
     async def companies_post(request: Request):
@@ -673,7 +724,9 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
         doc = Document(
             text=body.text, company_domain=body.company_domain, code=body.code, contacts=body.contacts, source="api"
         )
-        return engine.run(doc, files, lookups=lookups)
+        report = engine.run(doc, files, lookups=lookups)
+        stats.record(report, "api")
+        return report
 
     @app.post("/api/v1/verify")
     def api_verify(body: VerifyIn) -> Report:
@@ -681,7 +734,9 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
             return JSONResponse(
                 {"error": "Send the code: the whole verify link, or the part after #."}, status_code=422
             )
-        return engine.run(Document(text=body.letter_text, code=body.code, source="code"), files, lookups=lookups)
+        report = engine.run(Document(text=body.letter_text, code=body.code, source="code"), files, lookups=lookups)
+        stats.record(report, "api")
+        return report
 
     @app.get("/favicon.ico", include_in_schema=False)
     def favicon():
