@@ -25,6 +25,7 @@ The first release: proof first, warning signs second.
 - English, Hinglish and basic Hindi (Devanagari) wording.
 
 **Everywhere**
+- A softer look: rounder corners, one bold gradient for the main action on each screen, lift and glow on hover. Steps are a progress line that fills in; a file dropped anywhere on the page goes to the upload box.
 - Offer letters are processed in memory, never stored and never logged.
 - A JSON API (`/api/v1/check`, `/api/v1/verify`, `/api/v1/screen`) and a Python library (`offerseal.check_text`, `check_file`, `verify`, `screen_cvs`).
 - Every text pattern runs in linear time, checked by a timing test; uploads that unpack into huge files are refused.

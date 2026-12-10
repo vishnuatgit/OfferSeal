@@ -735,3 +735,95 @@ summary:hover { color: var(--ink); }
 .break { word-break: break-all; }
 /* Footer links: big enough to tap */
 @media (max-width: 640px) { footer a { display: inline-block; padding: .55rem .35rem; } }
+
+/* ---- Style: soft corners, one bold gradient, motion on hover --------------------------------------------------------
+   Aesthetic-usability: a polished look makes the tool feel trustworthy and easier. Von Restorff: the gradient marks only
+   the one thing to do on each screen; everything else stays quiet. Similarity: every main action looks the same. */
+:root {
+  --radius: 26px; --radius-sm: 16px;
+  --grad: linear-gradient(115deg, #0040ff 0%, #3a2bff 45%, #8a1cff 100%);
+  --grad-text: linear-gradient(100deg, #0040ff 0%, #5a1cff 55%, #a3129f 100%);
+  --glow: rgba(64, 40, 255, .38);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --grad-text: linear-gradient(100deg, #7aa2ff 0%, #b18cff 55%, #ff7ad9 100%); --glow: rgba(110, 80, 255, .5); }
+}
+:root[data-theme="dark"] { --grad-text: linear-gradient(100deg, #7aa2ff 0%, #b18cff 55%, #ff7ad9 100%); --glow: rgba(110, 80, 255, .5); }
+
+input:not([type]), input[type="text"], input[type="url"], input[type="number"], input[type="date"], textarea, select,
+.textwrap, .file, .drop, .seg, .file-list li, .badge, .theme-toggle, .ways .dot { border-radius: var(--radius-sm); }
+.band { border-radius: calc(var(--radius) + 6px); }
+.seg-thumb { border-radius: calc(var(--radius-sm) - 4px); }
+
+/* The main action: a bold gradient that slides on hover, and a glow that grows. */
+.btn-primary, .btn-primary:hover, .band .btn-primary {
+  background-color: #3a2bff; background-image: var(--grad); background-size: 180% 100%; color: #fff; border-color: transparent;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25), 0 12px 28px -12px var(--glow); }
+.btn-primary { background-position: 0% 50%;
+  transition: background-position .5s var(--ease-out), box-shadow var(--t) var(--ease-out), transform var(--t) var(--ease-spring), filter var(--t-fast); }
+.btn-primary:hover { background-position: 100% 50%; filter: none; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25), 0 20px 42px -14px var(--glow); }
+.btn-ghost:hover { border-color: color-mix(in srgb, var(--brand) 55%, var(--line-2)); color: var(--link); background: var(--surface); }
+.nav a:hover:not([aria-current="page"]) { color: var(--ink); background: var(--surface-2); }
+a:hover { text-decoration-thickness: 2px; }
+
+/* Headline accents and the active nav item share the gradient's colour story. */
+.hero h1 .soft { background-image: var(--grad-text); background-size: 100% 100%; }
+.eyebrow-dot { background: var(--grad); }
+
+/* Lift on hover: buttons rise a little, an arrow nudges forward, cards you can open float up. */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .btn:hover, .pill:hover { transform: translateY(-2px); }
+  .btn:active, .pill:active { transform: translateY(0) scale(.97); }
+  .btn svg:last-child { transition: transform var(--t) var(--ease-spring); }
+  .btn:hover svg:last-child:not(:first-child) { transform: translateX(4px); }
+  .tile:hover, .checks-grid li:hover, .flow li:hover, .cv:hover, .file-list li:hover { transform: translateY(-4px); }
+  .cv, .file-list li { transition: transform var(--t) var(--ease-out), border-color var(--t-fast), box-shadow var(--t); }
+}
+.tile:hover, .flow li:hover, .cv:hover, .file-list li:hover, .checks-grid li:hover {
+  border-color: color-mix(in srgb, var(--brand) 45%, var(--line)); box-shadow: 0 26px 50px -30px var(--glow), var(--shadow); }
+
+/* Goal gradient, Zeigarnik and uniform connectedness: the steps are one line that fills as you go, and the whole
+   path is visible from the start. */
+.steps { display: flex; gap: 0; flex-wrap: nowrap; margin: 0 0 1.75rem; font-size: .82rem; }
+.steps li { flex: 1; position: relative; display: flex; flex-direction: column; align-items: center; gap: .45rem; text-align: center;
+  padding: 0 .25rem; border: 0; background: none; color: var(--muted); font-weight: 550; }
+.steps li::before { content: ""; position: absolute; top: calc(1rem - 2px); right: calc(50% + 1.35rem); left: calc(-50% + 1.35rem);
+  height: 4px; border-radius: 4px; background: var(--line); }
+.steps li:first-child::before { display: none; }
+.steps li.is-done::before, .steps li.is-now::before { background: var(--grad); }
+.steps span { width: 2rem; height: 2rem; font-size: .82rem; background: var(--surface-2); color: var(--muted); border: 1px solid var(--line);
+  transition: background-color var(--t), color var(--t), box-shadow var(--t); }
+.steps .is-now { color: var(--ink); }
+.steps .is-now span, .steps .is-done span { background: var(--grad); color: #fff; border-color: transparent; }
+.steps .is-now span { box-shadow: 0 0 0 5px color-mix(in srgb, #3a2bff 18%, transparent), 0 8px 20px -8px var(--glow); }
+.steps .is-done span { font-size: 0; }
+.steps .is-done span::after { content: "✓"; font-size: .9rem; font-weight: 800; }
+.steps .is-done { color: var(--ink-2); }
+
+/* Peak-end: the finish is clear and kind. */
+.sealed-mark { display: flex; align-items: center; gap: .6rem; margin: 0 0 1rem; font-weight: 650; color: var(--ok); }
+.sealed-mark svg { width: 28px; height: 28px; padding: 5px; border-radius: 50%; background: var(--ok-soft); flex: none; }
+@media (prefers-reduced-motion: no-preference) {
+  [data-sign-result]:not([hidden]) .sealed-mark svg { animation: seal-pop .5s var(--ease-spring) both; }
+  @keyframes seal-pop { from { transform: scale(.3) rotate(-30deg); opacity: 0; } to { transform: none; opacity: 1; } }
+}
+.end-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; margin: 1.5rem 0 0; }
+
+/* Tesler's law: a file dragged anywhere over the page shows where it will go. */
+form.is-file-over { outline: 3px dashed color-mix(in srgb, var(--brand) 70%, transparent); outline-offset: 6px; }
+
+@media (hover: none) {
+  .btn-primary:hover { background-position: 0% 50%; }
+  .tile:hover, .flow li:hover, .cv:hover, .file-list li:hover, .checks-grid li:hover { box-shadow: var(--shadow); border-color: var(--line); }
+}
+@media (forced-colors: active) {
+  .btn-primary, .steps span { background: ButtonFace; color: ButtonText; border: 1px solid ButtonText; }
+  .steps li::before { background: CanvasText; }
+}
+/* Proximity: the actions belong to the page, not to the last step card. Similarity: numbered steps share the gradient. */
+.flow + .cta-row { margin-top: 1.75rem; }
+.flow li::before { background: var(--grad); color: #fff; }
+/* Peak-end: the "Sealed" line lands in view, below the sticky header; the long link stays a small, scrollable box. */
+[data-sign-result] { scroll-margin-top: 6rem; }
+.sealed [data-link] { max-height: 6.5em; overflow: auto; padding: .5rem .7rem; border: 1px solid var(--line); border-radius: var(--radius-sm);
+  background: var(--surface-2); font-size: .78rem; }

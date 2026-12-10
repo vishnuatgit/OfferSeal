@@ -111,3 +111,14 @@ def test_too_big_uploads_get_a_page_people_can_read(client):
 
 def test_upload_fields_say_their_limit(client):
     assert 'data-max-mb="5"' in client.get("/").text and 'data-max-mb="5"' in client.get("/v").text
+
+
+def test_steps_show_the_whole_path_and_the_endings_offer_a_next_step(client):
+    screen_page = client.get("/screen").text
+    assert screen_page.count("<span>3</span>Shortlist") == 1 and 'aria-current="step"' in screen_page
+    sign = client.get("/sign").text
+    assert sign.count("data-sign-step=") == 3 and "Sealed. Anyone can now check this letter." in sign
+    report = client.post("/check", data={"text": "Pay Rs 999 registration fee now"}).text
+    assert "data-share-site" in report and "Check another offer" in report
+    companies = client.get("/companies").text
+    assert "<summary>Use the command line instead</summary>" in companies and 'href="/sign"' in companies

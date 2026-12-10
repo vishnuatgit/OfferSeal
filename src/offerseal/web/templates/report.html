@@ -175,6 +175,7 @@
         {% if mode != "verify" %}<a class="btn btn-ghost" href="/v">Verify a letter</a>{% endif %}
         <button class="btn btn-ghost" type="button" data-copy="share-summary" hidden>Copy summary</button>
         <button class="btn btn-ghost" type="button" data-print hidden>Print or save as PDF</button>
+        <button class="btn btn-ghost" type="button" data-share-site hidden>{{ icon("arrow") }}<span>Send OfferSeal to a friend</span></button>
       </div>
       <pre id="share-summary" hidden>OfferSeal check: {% if mode == "recruiter" %}recruiter{% else %}{{ report.proof.text }}{% endif %}. {{ wk == "none" and "No warning signs found" or report.warnings.text }}.
 {% for c in warnings %}- {{ titles.get(c.id, c.title) }}: {{ c.status == "warning" and (c.severity == "serious" and "serious" or "caution") }}
