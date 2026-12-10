@@ -79,6 +79,6 @@
   </ol>
 
   <div class="notice notice-info">{{ icon("eye") }}<div><p>{{ screening.note }}</p><p>The CVs were read in memory and are already gone. Nothing was saved.</p></div></div>
-  {% if not read %}<p class="center"><a class="btn btn-ghost" href="/screen?step=cvs">Try other files</a></p>{% endif %}
+  <p class="end-actions">{% if not read %}<a class="btn btn-primary" href="/screen?step=cvs">Try other files</a>{% else %}<a class="btn btn-ghost" href="/screen">Screen for another job</a>{% endif %}</p>
 </div>
 {% endblock %}

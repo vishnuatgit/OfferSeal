@@ -109,6 +109,24 @@ const sizeText = (bytes) => bytes < MB ? `${Math.max(1, Math.round(bytes / 1024)
     show();
   }
 
+  // Peak-end: a result ends with something kind to do next. Only the site's address is shared, never the result.
+  for (const button of document.querySelectorAll("[data-share-site]")) {
+    button.hidden = false;
+    button.addEventListener("click", async () => {
+      const url = location.origin + "/";
+      const label = button.querySelector("span");
+      try {
+        if (navigator.share) {
+          await navigator.share({ title: "OfferSeal", text: "Check a job offer for warning signs before you reply. Free, nothing stored.", url });
+          return;
+        }
+        await navigator.clipboard.writeText(url);
+        label.textContent = "Link copied";
+      } catch (e) { /* closed the share sheet */ }
+    });
+  }
+
+
   // An error from the server: bring it into view, so on a phone it isn't hidden above the fold.
   const serverError = document.querySelector(".notice-error:not([hidden])");
   if (serverError) {
@@ -209,6 +227,32 @@ const sizeText = (bytes) => bytes < MB ? `${Math.max(1, Math.round(bytes / 1024)
     if (navigator.clipboard && navigator.clipboard.read && typeof DataTransfer !== "undefined") {
       for (const row of document.querySelectorAll("[data-paste-file-row]")) row.hidden = false;
     }
+  // Tesler's law: the person shouldn't have to find the upload box. A file dropped anywhere on the page goes to it,
+  // and the form switches to upload by itself.
+  if (pasteTarget && typeof DataTransfer !== "undefined") {
+    const box = pasteTarget.closest("form");
+    const hasFiles = (event) => event.dataTransfer && [...event.dataTransfer.types].includes("Files");
+    let depth = 0;
+    window.addEventListener("dragenter", (event) => { if (hasFiles(event)) { depth += 1; box.classList.add("is-file-over"); } });
+    window.addEventListener("dragleave", () => { depth = Math.max(0, depth - 1); if (!depth) box.classList.remove("is-file-over"); });
+    window.addEventListener("dragover", (event) => { if (hasFiles(event)) event.preventDefault(); });
+    window.addEventListener("drop", (event) => {
+      depth = 0;
+      box.classList.remove("is-file-over");
+      if (event.defaultPrevented || !hasFiles(event) || !event.dataTransfer.files.length) return;
+      event.preventDefault();
+      const list = new DataTransfer();
+      list.items.add(event.dataTransfer.files[0]);
+      pasteTarget.files = list.files;
+      const mode = pasteTarget.dataset.pasteMode && document.getElementById(pasteTarget.dataset.pasteMode);
+      if (mode) { mode.checked = true; mode.dispatchEvent(new Event("change", { bubbles: true })); }
+      const details = pasteTarget.closest("details");
+      if (details) details.open = true;
+      pasteTarget.dispatchEvent(new Event("change", { bubbles: true }));
+      box.scrollIntoView({ behavior: "smooth", block: "center" });
+    });
+  }
+
     for (const button of document.querySelectorAll("[data-paste-file]")) {
       button.addEventListener("click", async () => {
         try {
@@ -649,6 +693,7 @@ document.addEventListener("touchstart", () => {}, { passive: true });
     const jwk = await subtle.exportKey("jwk", privateKey);
     $("[data-public-x]").textContent = jwk.x;
     $("[data-key-public]").hidden = false;
+    step("letter");
     const kid = $("[data-kid]").value.trim() || new Date().toISOString().slice(0, 7);
     $("[data-kid]").value = kid;
     $("[data-to-companies]").href = `/companies?key=${encodeURIComponent(jwk.x)}&kid=${encodeURIComponent(kid)}#build`;
@@ -659,9 +704,20 @@ document.addEventListener("touchstart", () => {}, { passive: true });
   };
   const say = (text) => { const box = $("[data-sign-error]"); box.textContent = text || ""; box.hidden = !text; };
 
+  const step = (name) => {
+    const order = ["key", "letter", "qr"];
+    for (const item of document.querySelectorAll("[data-sign-step]")) {
+      const at = order.indexOf(item.dataset.signStep);
+      const now = order.indexOf(name);
+      item.classList.toggle("is-done", at < now || (name === "qr" && at === now));
+      item.classList.toggle("is-now", at === now && name !== "qr");
+      if (at === now) item.setAttribute("aria-current", "step"); else item.removeAttribute("aria-current");
+    }
+  };
   supported().then((ok) => {
     if (!ok) { $("[data-sign-unsupported]").hidden = false; return; }
     app.hidden = false;
+    $("[data-sign-steps]").hidden = false;
   });
 
   $("[data-make-key]").addEventListener("click", async () => {
@@ -740,6 +796,7 @@ document.addEventListener("touchstart", () => {}, { passive: true });
     $("[data-open-link]").href = link;
     const result = $("[data-sign-result]");
     result.hidden = false;
+    step("qr");
     result.scrollIntoView({ behavior: "smooth", block: "start" });
   });
 })();

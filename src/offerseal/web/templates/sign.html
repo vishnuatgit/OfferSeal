@@ -12,6 +12,12 @@
   <div class="notice notice-caution" data-sign-unsupported hidden>{{ icon("alert") }}<div><p>This browser can't make Ed25519 signatures yet. Use a current Chrome, Edge, Brave, Firefox or Safari, or the command-line tool on the <a href="/companies">companies page</a>.</p></div></div>
   <noscript><div class="notice notice-caution">{{ icon("alert") }}<div><p>Sealing runs in your browser and needs JavaScript. Or use the command-line tool on the <a href="/companies">companies page</a>.</p></div></div></noscript>
 
+  <ol class="steps" aria-label="Steps" data-sign-steps hidden>
+    <li class="is-now" aria-current="step" data-sign-step="key"><span>1</span>Signing key</li>
+    <li data-sign-step="letter"><span>2</span>The letter</li>
+    <li data-sign-step="qr"><span>3</span>QR code</li>
+  </ol>
+
   <section class="card card-lg" data-sign-app hidden>
     <h2 class="h-sm">1. Your signing key</h2>
     <p class="small muted">Make one once, keep the file safe (not in email or shared drives), and use it for every letter.</p>
@@ -48,6 +54,7 @@
   </section>
 
   <section class="card card-lg" data-sign-result hidden aria-live="polite">
+    <p class="sealed-mark">{{ icon("check") }}<span>Sealed. Anyone can now check this letter.</span></p>
     <h2 class="h-sm">3. Print this on the letter</h2>
     <div class="sealed">
       <img data-qr alt="QR code for this letter's verify link" width="220" height="220">
