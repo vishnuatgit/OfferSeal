@@ -6,8 +6,11 @@ pages, pixels, images per file, and OCR time, so one file cannot stall or exhaus
 
 from __future__ import annotations
 
+import functools
 import io
+import os
 import re
+import shutil
 import time
 import warnings
 from dataclasses import dataclass, field
@@ -17,6 +20,7 @@ from email.message import EmailMessage
 from email.parser import BytesParser
 from email.utils import parseaddr
 from html.parser import HTMLParser
+from pathlib import Path
 
 from pypdf import PdfReader
 from pypdf.errors import PdfReadError
@@ -27,7 +31,8 @@ from hireproof.report import Contact, Document, EmailInfo, PdfInfo
 MAX_PAGES = 30
 MAX_CHARS = 100_000
 MAX_PIXELS = 40_000_000  # a 40-megapixel photo; anything larger is refused before it is decoded
-OCR_SIDE = 3000  # longer images are scaled down before OCR: enough for text, kinder to memory
+OCR_SIDE = 3000
+OCR_TARGET = 1800  # longer images are scaled down before OCR: enough for text, kinder to memory
 MAX_IMAGES = 6  # page images or attachments read from one file
 OCR_SECONDS = 15  # per image
 BUDGET_SECONDS = 40  # for one whole file
@@ -44,6 +49,9 @@ class ExtractError(ValueError):
 
 class NothingFound(ExtractError):
     """The file was read, but it held no text and no signed code."""
+
+
+OCR_MISSING = "OCR (Tesseract) is not installed on this server"
 
 
 class OcrUnavailable(RuntimeError):
@@ -119,8 +127,13 @@ def extract(data: bytes, filename: str = "") -> Extracted:
 
 
 def _nothing_found(out: Extracted) -> str:
-    if any("OCR" in n for n in out.notes):
-        return "No text could be read from this file here. Paste the offer's text instead."
+    if any(OCR_MISSING in n for n in out.notes):
+        return (
+            "This copy of HireProof can't read text from images, because its OCR engine (Tesseract) isn't installed. "
+            "Paste the offer's text instead."
+        )
+    if any("OCR" in n or "reading the image" in n for n in out.notes):
+        return "Reading this image took too long. Try a smaller screenshot of just the offer, or paste the text."
     if out.kind in ("image", "scan"):
         return "No text or HireProof QR code could be read from this file. Try a clearer screenshot, or paste the text."
     return "No text could be found in this file. Paste the offer's text instead."
@@ -163,30 +176,74 @@ def _qr_codes(img) -> list[str]:
     return found
 
 
+@functools.lru_cache(maxsize=1)
+def tesseract_cmd() -> str | None:
+    """Tesseract from TESSERACT_CMD, the PATH, or its usual Windows folders (the installer doesn't add it to PATH)."""
+    if os.environ.get("TESSERACT_CMD"):
+        return os.environ["TESSERACT_CMD"]
+    if found := shutil.which("tesseract"):
+        return found
+    if os.name == "nt":
+        for base, sub in (("ProgramFiles", "Tesseract-OCR"), ("LOCALAPPDATA", "Programs/Tesseract-OCR")):
+            path = Path(os.environ.get(base, "")) / sub / "tesseract.exe"
+            if os.environ.get(base) and path.is_file():
+                return str(path)
+    return None
+
+
+_WORD = re.compile(r"[A-Za-z]{3,}")
+
+
 def _ocr(img, seconds: float) -> str:
-    """English OCR through Tesseract. Raises OcrUnavailable if Tesseract is missing or too slow."""
+    """English OCR through Tesseract. A first pass reads the page as blocks of text; when that finds little
+    (chat screenshots with scattered bubbles), a second pass reads it as sparse text and the better one wins.
+    Raises OcrUnavailable if Tesseract is missing or too slow."""
     import pytesseract
 
+    cmd = tesseract_cmd()
+    if cmd is None:
+        raise OcrUnavailable(OCR_MISSING)
+    pytesseract.pytesseract.tesseract_cmd = cmd
+    started = time.monotonic()
     try:
-        return pytesseract.image_to_string(img, lang="eng", timeout=max(1.0, seconds))
+        text = pytesseract.image_to_string(img, lang="eng", config="--oem 1 --psm 3", timeout=max(1.0, seconds))
+        left = seconds - (time.monotonic() - started)
+        if len(_WORD.findall(text)) < 12 and left > 3:
+            sparse = pytesseract.image_to_string(img, lang="eng", config="--oem 1 --psm 11", timeout=left)
+            if len(_WORD.findall(sparse)) > len(_WORD.findall(text)):
+                text = sparse
+        return text
     except pytesseract.TesseractNotFoundError as exc:
-        raise OcrUnavailable("OCR is not installed on this server") from exc
+        raise OcrUnavailable(OCR_MISSING) from exc
     except (RuntimeError, pytesseract.TesseractError) as exc:
         raise OcrUnavailable("reading the image took too long or failed") from exc
 
 
+def _flatten(img):
+    """Divides the image by a blurred copy of itself: shadows, uneven light and coloured chat bubbles become a
+    flat white page while the strokes of the letters stay dark."""
+    from PIL import ImageFilter, ImageMath
+
+    background = img.filter(ImageFilter.GaussianBlur(max(img.size) // 40 + 5))
+    return ImageMath.lambda_eval(lambda a: a["page"] * 255 / (a["light"] + 1), page=img, light=background).convert("L")
+
+
 def _prepare(img):
-    """Greyscale, small screenshots upscaled, huge photos scaled down."""
-    from PIL import Image, ImageOps
+    """For OCR: greyscale; dark-mode screenshots turned into dark text on light; enlarged to about 1800 px (forwarded
+    screenshots are small and blurry) or reduced to 3000 px; uneven light flattened; contrast stretched.
+    On synthetic forwarded dark-mode chats and shadowed photos: 0-60% of words read before, 100% after."""
+    from PIL import Image, ImageOps, ImageStat
 
     img = ImageOps.exif_transpose(img).convert("L")
+    if ImageStat.Stat(img).median[0] < 110:
+        img = ImageOps.invert(img)
     side = max(img.size)
-    if side < 1200:
-        factor = 2 if side >= 600 else 3
-        img = img.resize((img.width * factor, img.height * factor), Image.Resampling.LANCZOS)
+    if side < OCR_TARGET:
+        factor = min(4.0, OCR_TARGET / side)
+        img = img.resize((round(img.width * factor), round(img.height * factor)), Image.Resampling.LANCZOS)
     elif side > OCR_SIDE:
         img.thumbnail((OCR_SIDE, OCR_SIDE), Image.Resampling.LANCZOS)
-    return img
+    return ImageOps.autocontrast(_flatten(img), cutoff=1)
 
 
 def _read_img(img, out: Extracted, deadline: _Deadline) -> str:

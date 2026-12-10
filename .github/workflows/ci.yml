@@ -96,6 +96,14 @@ jobs:
           out = extract(buf.getvalue(), "shot.png")
           assert out.ocr and "registration" in out.text.lower(), out
           print("OCR read:", out.text.strip())
+          # A dark-mode chat, forwarded: small and heavily compressed
+          img = Image.new("RGB", (720, 300), "#0b141a"); d = ImageDraw.Draw(img)
+          d.rounded_rectangle((20, 60, 700, 160), 18, fill="#005c4b")
+          d.text((40, 85), "Pay the registration fee of Rs 1500", font=ImageFont.load_default(size=36), fill="#e9edef")
+          img = img.resize((360, 150)); buf = io.BytesIO(); img.save(buf, "JPEG", quality=35)
+          out = extract(buf.getvalue(), "forwarded.jpg")
+          assert "registration" in out.text.lower(), out
+          print("OCR read (dark, forwarded):", out.text.strip())
           '
       - if: always()
         run: docker logs hireproof || true
