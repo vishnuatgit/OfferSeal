@@ -52,10 +52,9 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt -e ".[dev]"
       - run: pytest --cov=hireproof --cov-report=term-missing --cov-fail-under=92
-      # The harness prints synthetic numbers. Phase one does not gate on them.
-      - name: Harness (synthetic, not a gate)
-        run: python -m eval.run
-        continue-on-error: true
+      # The accuracy gate: fails if a fixture fails or the (synthetic) seed results get worse than eval/baseline.json.
+      - name: Accuracy gate (synthetic samples)
+        run: python -m eval.run --gate
 
   docker:
     runs-on: ubuntu-latest

@@ -10,7 +10,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from stdnum.in_ import gstin
 
-from eval.fixtures import load_seed, seed_dirs
+from eval.fixtures import seed_dirs, seed_report
 from hireproof import engine
 from hireproof.lookups import AgeResult, OnlineLookups, SiteResult
 from hireproof.online import FetchError
@@ -300,6 +300,21 @@ def test_website_lookup_reads_two_pages_at_most():
 
 @pytest.mark.parametrize("folder", [d for d in seed_dirs() if "genuine" in d.name], ids=lambda p: p.name)
 def test_no_new_check_fires_on_a_genuine_sample(folder):
-    _meta, text = load_seed(folder)
-    fired = {c.id for c in engine.run(Document(text=text)).checks if c.status == Status.WARNING}
-    assert not fired & NEW
+    fired = {c.id for c in seed_report(folder).checks if c.status == Status.WARNING}
+    allowed = {"company_ids"} if folder.name == "seed-genuine-019" else set()  # a very new company: expected caution
+    assert not (fired & NEW) - allowed
+
+
+def test_the_sender_of_an_email_file_counts_as_company_identity():
+    """An offer uploaded as .eml: the From address is a contact, not text, but still says who the company is."""
+    from hireproof.report import Contact
+
+    text = "Offer letter. We are happy to offer you the role of Analyst. Reply to accept."
+    alone = engine.run(Document(text=text)).by_id("missing_identity")
+    sent = engine.run(
+        Document(text=text, contacts=[Contact(kind="email", value="talent@bluecrate.example", channel="email")])
+    ).by_id("missing_identity")
+    free = engine.run(
+        Document(text=text, contacts=[Contact(kind="email", value="hr.desk@gmail.com", channel="email")])
+    ).by_id("missing_identity")
+    assert alone.status == Status.WARNING and sent.status == Status.PASSED and free.status == Status.WARNING

@@ -1,0 +1,6 @@
+From: Onboarding <onboarding@bluecrate.example>
+Subject: Documents for your joining
+Hi Nisha,
+Thank you for accepting our offer. Our background verification partner will email you a secure upload link from bluecrate.example.
+Please keep ready: a copy of your PAN card, Aadhaar (masked), degree certificates and a cancelled cheque for your salary account.
+We will never ask for your OTP, PIN or passwords.

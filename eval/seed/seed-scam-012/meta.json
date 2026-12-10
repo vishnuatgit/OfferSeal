@@ -1,0 +1,16 @@
+{
+  "id": "seed-scam-012",
+  "label": "scam_reported",
+  "synthetic": true,
+  "pattern": "Gmail sender posing as a large consulting company, with a chat-only interview (the brand is real; this letter is made up)",
+  "expected_signals": [
+    "brand_impersonation",
+    "free_mail_sender",
+    "chat_only_process"
+  ],
+  "must_not_fire": [],
+  "source": "pending: a dated public report for this pattern is to be added by hand (docs/data-plan.md section 3)",
+  "source_date": null,
+  "collected": "2026-12-10",
+  "consent": "n/a"
+}

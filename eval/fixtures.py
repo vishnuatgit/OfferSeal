@@ -86,6 +86,18 @@ def seed_dirs() -> list[Path]:
     return sorted(p for p in SEED.glob("seed-*") if p.is_dir())
 
 
+def _sample(folder: Path) -> Path:
+    return next(p for p in (folder / "sample.txt", folder / "sample.eml") if p.exists())
+
+
 def load_seed(folder: Path) -> tuple[dict, str]:
     meta = json.loads((folder / "meta.json").read_text(encoding="utf-8"))
-    return meta, (folder / "sample.txt").read_text(encoding="utf-8")
+    return meta, _sample(folder).read_text(encoding="utf-8")
+
+
+def seed_report(folder: Path) -> Report:
+    """Runs a seed sample offline, read the way an upload is (an .eml sample is read as an email file)."""
+    from hireproof.api import read_document
+
+    path = _sample(folder)
+    return engine.run(read_document(path.read_bytes(), path.name))

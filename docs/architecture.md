@@ -1,6 +1,6 @@
 # HireProof: how it is built
 
-Phase one, 9 Dec 2026; phase two inputs and checks, 10 Dec 2026. The design decisions and their reasons are in [scope.md](scope.md) sections 3 and 8.
+Phase one, 9 Dec 2026; phase two inputs, checks, the companies form and the library, 10 Dec 2026. The design decisions and their reasons are in [scope.md](scope.md) sections 3 and 8.
 
 ## Repository layout
 
@@ -12,6 +12,7 @@ src/hireproof/
   online.py        the safe HTTP client: HTTPS only, public IPs only, same-site redirects, size and time caps
   lookups.py       the online lookups: registration dates (RDAP via the IANA bootstrap) and the company website
   extract.py       text and QR codes from PDFs, scans, images (Tesseract OCR, zxing-cpp) and email files, in memory
+  api.py           the library: check_text, check_file, verify (also importable as hireproof.check_text, ...)
   cli.py           hireproof keys new | init | sign | verify | check
   proof/
     jws.py         compact JWS, EdDSA only; parse refuses bad headers and issuers before any fetch
@@ -20,6 +21,7 @@ src/hireproof/
     verify.py      a code + a company file -> passed / warning / unverified, with the reason
     keys.py        make, save and load Ed25519 keys; publish them as JWK
     qr.py          verify links and QR codes (PNG and SVG, segno)
+    builder.py     the /companies form -> hiring.json; takes only a public key, refuses a private one
   checks/
     __init__.py    the registry and shared helpers (sentence quotes, scanning with negations)
     proof.py       signature, claims_match, official_channels
@@ -41,11 +43,12 @@ src/hireproof/
                    theme.js (applies a saved theme before paint), app.js (progressive enhancement
                    only), favicon, og.png (link-preview image)
 eval/
-  seed/            20 synthetic samples (10 scam patterns, 10 genuine), each with meta.json
+  seed/            40 synthetic samples (20 scam patterns, 20 genuine; text or .eml), each with meta.json
   proof/           28 signed-letter fixtures and the test-only keys that made them
   make_fixtures.py regenerates eval/proof (deterministic)
   fixtures.py      loads fixtures and runs them against a fake company-file server
-  run.py           the harness: python -m eval.run
+  run.py           the harness: python -m eval.run [--gate | --update-baseline]
+  baseline.json    the last recorded results; CI fails if they get worse
 tests/             unit, proof, CLI, web and seed tests
 docs/              scope, BRD, plans, the hiring.json spec and schema
 ```

@@ -5,7 +5,7 @@
 
 Standard library only, so it runs anywhere: on a laptop, inside the Docker image in CI, and against the live
 site after every deploy. It reads pages, checks the security headers, runs example offers, verifies both demo
-letters, uploads the demo QR code as an image and an email file, and calls the JSON API. It makes 8 POST
+letters, uploads the demo QR code as an image and an email file, and calls the JSON API. It makes 10 POST
 requests, well under the default rate limit (30 a minute). Exit code 0 when everything passes, 1 otherwise.
 """
 
@@ -138,6 +138,20 @@ class Smoke:
         if self.expect("GET /demo/qr.png", code == 200 and png.startswith(b"\x89PNG"), f"HTTP {code}"):
             code, _, body = self.upload("/v", "qr.png", png, "image/png", {"code": ""})
             self.expect("a photo of the QR code verifies", code == 200 and "Signed by" in body, f"HTTP {code}")
+
+        print("\nFor companies")
+        _, _, demo_file = self.request("GET", "/.well-known/hiring.json")
+        try:
+            x = json.loads(demo_file)["keys"][0]["x"]
+        except (ValueError, KeyError, IndexError, TypeError):
+            x = ""
+        fields = {"name": "Smoke Test Labs", "domain": "smoke.example", "key": x, "never_charges": "on"}
+        code, _, body = self.form("/companies", {**fields, "action": "preview"})
+        self.expect("the form makes a hiring.json", code == 200 and "Your hiring.json is ready" in body, f"HTTP {code}")
+        code, _, body = self.form(
+            "/companies", {**fields, "key": "-----BEGIN PRIVATE KEY-----\nMC4CAQ\n-----END PRIVATE KEY-----"}
+        )
+        self.expect("the form refuses a private key", code == 400 and "That is a private key" in body, f"HTTP {code}")
 
         print("\nOther inputs")
         code, _, body = self.upload("/check", "offer.eml", EML.encode(), "message/rfc822")

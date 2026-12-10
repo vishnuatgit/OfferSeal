@@ -433,7 +433,10 @@ def missing_identity(ctx: Context) -> CheckResult:
     if not formal:
         return result(cid, title, Status.NOT_APPLICABLE, reason="This doesn't read like a formal offer letter.")
     free = load("free_mail")
-    company_email = any(m.group(1).lower() not in free for m in EMAIL.finditer(text))
+    # The sender of an uploaded email file is a contact, not part of the text: count it too.
+    addresses = [m.group(0) for m in EMAIL.finditer(text)]
+    addresses += [c.value for c in ctx.doc.contacts if c.kind == "email"]
+    company_email = any(a.rpartition("@")[2].lower() not in free for a in addresses)
     has = {
         "address": bool(ADDRESS.search(text)),
         "website": bool(links(text)) or company_email or bool(ctx.company_domain),
