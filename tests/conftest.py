@@ -1,19 +1,19 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from hireproof.proof.company import StaticCompanyFiles
-from hireproof.web.app import create_app
-from hireproof.web.demo import make_demo
+from offerseal.proof.company import StaticCompanyFiles
+from offerseal.web.app import create_app
+from offerseal.web.demo import make_demo
 
 
 @pytest.fixture()
 def demo():
-    return make_demo("demo.hireproof.test", None)
+    return make_demo("demo.offerseal.test", None)
 
 
 @pytest.fixture()
 def client(demo, monkeypatch):
-    monkeypatch.setenv("HIREPROOF_RATE_LIMIT", "1000")
+    monkeypatch.setenv("OFFERSEAL_RATE_LIMIT", "1000")
     return TestClient(create_app(files=StaticCompanyFiles({demo.domain: demo.file}), demo=demo))
 
 

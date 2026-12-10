@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% from "_ui.html" import icon %}
+{% block title %}Shortlist · OfferSeal{% endblock %}
+{% block main %}
+{% set req = screening.requirements %}
+{% set read = screening.results | rejectattr("error") | list %}
+<div class="wrap stage">
+  <div class="page-head tight">
+    <div class="eyebrow">Screen CVs{% if sample %}: the sample job (made up){% endif %}</div>
+    <h1>Shortlist</h1>
+    <p>{{ screening.results | length }} {{ screening.results | length == 1 and "CV" or "CVs" }} against {{ req.must | length }} must-{{ req.must | length == 1 and "have" or "haves" }}{% if req.nice %} and {{ req.nice | length }} nice-to-{{ req.nice | length == 1 and "have" or "haves" }}{% endif %}{% if req.min_cgpa is not none %}, minimum CGPA {{ req.min_cgpa }}{% endif %}. Open a CV to see the lines that matched.</p>
+  </div>
+
+  <ol class="steps" aria-label="Steps">
+    <li class="is-done"><span>1</span>Job description</li>
+    <li class="is-done"><span>2</span>Requirements and CVs</li>
+    <li class="is-now" aria-current="step"><span>3</span>Shortlist</li>
+  </ol>
+
+  <div class="shortlist-actions">
+    <button class="btn btn-primary btn-sm" type="button" data-download-csv="screen-csv" data-filename="shortlist.csv">{{ icon("doc") }}Download as a spreadsheet (CSV)</button>
+    <button class="btn btn-ghost btn-sm" type="button" data-copy="screen-csv">{{ icon("clipboard") }}<span>Copy the table</span></button>
+    <form method="post" action="/screen" class="inline-form">
+      <input type="hidden" name="step" value="edit">
+      <input type="hidden" name="must" value="{{ req.must | join('\n') }}">
+      <input type="hidden" name="nice" value="{{ req.nice | join('\n') }}">
+      <input type="hidden" name="min_cgpa" value="{{ req.min_cgpa if req.min_cgpa is not none else '' }}">
+      {% if blind %}<input type="hidden" name="blind" value="1">{% endif %}
+      {% if sample %}<input type="hidden" name="sample" value="1">{% endif %}
+      <button class="btn btn-ghost btn-sm" type="submit">Change the requirements</button>
+    </form>
+  </div>
+  <pre id="screen-csv" hidden>{{ csv }}</pre>
+
+  <ol class="shortlist">
+    {% for r in screening.results %}
+    <li class="cv{% if r.error %} cv-error{% endif %}">
+      <details{% if loop.first and not r.error %} open{% endif %}>
+        <summary>
+          <span class="cv-rank" aria-label="Rank {{ loop.index }}">{{ loop.index }}</span>
+          <span class="cv-main">
+            <span class="cv-name">{{ r.label }}</span>
+            {% if r.error %}
+            <span class="small cv-why">{{ r.error }}</span>
+            {% else %}
+            <span class="cv-dots" aria-label="{{ r.must_found }} of {{ req.must | length }} must-haves">{% for f in r.must %}<span class="dot{% if f.found %} on{% endif %}" title="{{ f.name }}"></span>{% endfor %}</span>
+            {% endif %}
+          </span>
+          {% if not r.error %}
+          <span class="cv-stats">
+            <span><strong>{{ r.must_found }}/{{ req.must | length }}</strong> must</span>
+            {% if req.nice %}<span><strong>{{ r.nice_found }}/{{ req.nice | length }}</strong> nice</span>{% endif %}
+            {% if req.min_cgpa is not none %}<span class="{{ r.cgpa_ok == false and 'below' or '' }}">{% if r.cgpa is not none %}CGPA <strong>{{ '%g' % r.cgpa }}</strong>{% else %}CGPA not found{% endif %}</span>{% endif %}
+            {% if r.ocr %}<span class="tag" title="Read from a photo or scan, so small mistakes are possible">from image</span>{% endif %}
+          </span>
+          {% endif %}
+        </summary>
+        {% if not r.error %}
+        <div class="cv-detail">
+          {% if r.missing %}<p class="cv-missing"><strong>Missing must-haves:</strong> {{ r.missing | join(", ") }}</p>{% endif %}
+          <ul class="checklist">
+            {% for f in r.must + r.nice %}
+            <li><span class="st-{{ f.found and 'passed' or 'not_applicable' }}">{{ icon(f.found and "check" or "dash") }}</span>
+              <div><strong>{{ f.name }}</strong>{% if loop.index > r.must | length %} <span class="small muted">nice-to-have</span>{% endif %}
+                <span>{% if f.found %}"{{ f.quote }}"{% if f.via %} (via {{ f.via }}){% endif %}{% else %}Not mentioned.{% endif %}</span></div></li>
+            {% endfor %}
+            {% if req.min_cgpa is not none %}
+            <li><span class="st-{{ r.cgpa_ok and 'passed' or 'not_applicable' }}">{{ icon(r.cgpa_ok and "check" or "dash") }}</span>
+              <div><strong>CGPA {{ req.min_cgpa }} or more</strong><span>{% if r.cgpa_quote %}"{{ r.cgpa_quote }}"{% if r.cgpa_ok == false %} ({{ '%g' % r.cgpa }} is below {{ req.min_cgpa }}){% endif %}{% else %}No CGPA found in this CV.{% endif %}</span></div></li>
+            {% endif %}
+          </ul>
+          {% if r.ocr %}<p class="small muted">Read from a photo or scan, so a word may be misread. Open the file if something looks off.</p>{% endif %}
+          {% if r.words < 80 %}<p class="small muted">This CV is short ({{ r.words }} words), so it may say less than the person knows.</p>{% endif %}
+        </div>
+        {% endif %}
+      </details>
+    </li>
+    {% endfor %}
+  </ol>
+
+  <div class="notice notice-info">{{ icon("eye") }}<div><p>{{ screening.note }}</p><p>The CVs were read in memory and are already gone. Nothing was saved.</p></div></div>
+  {% if not read %}<p class="center"><a class="btn btn-ghost" href="/screen?step=cvs">Try other files</a></p>{% endif %}
+</div>
+{% endblock %}

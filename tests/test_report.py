@@ -1,5 +1,5 @@
-from hireproof import engine
-from hireproof.report import CheckResult, Document, Report, Severity, Status, proof_line, warning_line
+from offerseal import engine
+from offerseal.report import CheckResult, Document, Report, Severity, Status, proof_line, warning_line
 
 
 def test_empty_registry_gives_a_valid_report():
@@ -45,7 +45,7 @@ def test_empty_text_marks_text_checks_not_applicable():
 def test_spec_example_parses():
     from pathlib import Path
 
-    from hireproof.proof.company import parse_file
+    from offerseal.proof.company import parse_file
 
     example = Path(__file__).parents[1] / "docs/examples/hiring.json"
     file = parse_file(example.read_bytes())

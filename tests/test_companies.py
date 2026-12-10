@@ -8,9 +8,9 @@ from datetime import date
 import pytest
 from fastapi.testclient import TestClient
 
-from hireproof.proof import builder, keys
-from hireproof.proof.company import StaticCompanyFiles, parse_file
-from hireproof.web.app import create_app
+from offerseal.proof import builder, keys
+from offerseal.proof.company import StaticCompanyFiles, parse_file
+from offerseal.web.app import create_app
 
 KEY = keys.new_key()
 ENTRY = json.dumps(keys.jwk_entry(KEY, "2026-12", start="2026-12-01"), indent=2)

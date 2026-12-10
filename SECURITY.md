@@ -4,7 +4,7 @@
 
 This repository is private until v0.1. To report a vulnerability, contact the owner, [@vishnuatgit](https://github.com/vishnuatgit), through GitHub. Please don't include real offer letters or personal data in a report.
 
-## What HireProof protects
+## What OfferSeal protects
 
 | Asset | Protection |
 |---|---|
@@ -23,4 +23,4 @@ This repository is private until v0.1. To report a vulnerability, contact the ow
 
 ## What a signature does not prove
 
-A valid signature proves who controls the signing domain, not that the employer is honest. HireProof always shows the domain and runs the warning-sign checks alongside it.
+A valid signature proves who controls the signing domain, not that the employer is honest. OfferSeal always shows the domain and runs the warning-sign checks alongside it.

@@ -6,12 +6,12 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 from starlette.testclient import TestClient
 
-from hireproof import employer, engine
-from hireproof.checks.more import brands_named
-from hireproof.lookups import AgeResult, CompanyResult, OnlineLookups, SiteResult, pick_website, short_name
-from hireproof.online import FetchError
-from hireproof.report import Document
-from hireproof.web.app import create_app
+from offerseal import employer, engine
+from offerseal.checks.more import brands_named
+from offerseal.lookups import AgeResult, CompanyResult, OnlineLookups, SiteResult, pick_website, short_name
+from offerseal.online import FetchError
+from offerseal.report import Document
+from offerseal.web.app import create_app
 
 
 def named(text):
@@ -138,9 +138,9 @@ def test_company_lookup_failures_are_results():
 
 
 def test_wikidata_is_used_only_with_a_contact(monkeypatch):
-    monkeypatch.delenv("HIREPROOF_CONTACT", raising=False)
+    monkeypatch.delenv("OFFERSEAL_CONTACT", raising=False)
     assert OnlineLookups(min_gap=0).wikidata_fetcher is None
-    monkeypatch.setenv("HIREPROOF_CONTACT", "ops@cobalt.example")
+    monkeypatch.setenv("OFFERSEAL_CONTACT", "ops@cobalt.example")
     assert OnlineLookups(min_gap=0).wikidata_fetcher is not None
     search = {
         "search": [
@@ -239,7 +239,7 @@ def test_listed_brands_use_the_checked_list_and_are_not_searched():
     report = engine.run(
         Document(text="Wipro Talent Team: you are selected. Write to hr@wipro-careers.in"), lookups=fake
     )
-    assert fake.asked == [] and report.company.source == "HireProof's checked list"
+    assert fake.asked == [] and report.company.source == "OfferSeal's checked list"
     assert report.company.confidence == "listed" and report.company.agrees == "differs"
 
 

@@ -1,7 +1,7 @@
 import pytest
 
 from eval.fixtures import load_seed, seed_dirs, seed_report
-from hireproof.report import Status
+from offerseal.report import Status
 
 SEEDS = seed_dirs()
 

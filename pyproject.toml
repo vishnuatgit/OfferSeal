@@ -3,7 +3,7 @@ requires = ["setuptools>=75", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "hireproof"
+name = "offerseal"
 version = "0.1.0"
 description = "Proof that a job or internship offer is real: signed offer letters, a company hiring file, and warning signs with evidence."
 readme = "README.md"
@@ -45,22 +45,22 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/vishnuatgit/HireProof"
-Source = "https://github.com/vishnuatgit/HireProof"
-Issues = "https://github.com/vishnuatgit/HireProof/issues"
-Changelog = "https://github.com/vishnuatgit/HireProof/blob/main/CHANGELOG.md"
+Homepage = "https://github.com/vishnuatgit/OfferSeal"
+Source = "https://github.com/vishnuatgit/OfferSeal"
+Issues = "https://github.com/vishnuatgit/OfferSeal/issues"
+Changelog = "https://github.com/vishnuatgit/OfferSeal/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
 dev = ["httpx==0.29.0", "pytest==9.2.0", "pytest-cov==7.1.0", "ruff==0.17.6"]
 
 [project.scripts]
-hireproof = "hireproof.cli:main"
+offerseal = "offerseal.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-hireproof = ["data/*.txt", "data/*.json", "web/templates/*.html", "web/static/*"]
+offerseal = ["data/*.txt", "data/*.json", "web/templates/*.html", "web/static/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -68,7 +68,7 @@ pythonpath = ["."]
 addopts = "-q"
 
 [tool.coverage.run]
-source = ["hireproof"]
+source = ["offerseal"]
 
 [tool.ruff]
 line-length = 120

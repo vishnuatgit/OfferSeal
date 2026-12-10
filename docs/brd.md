@@ -1,4 +1,4 @@
-# HireProof: business requirements (BRD)
+# OfferSeal: business requirements (BRD)
 
 Version 1.0, 9 Dec 2026. Covers v0.1, with phase one (the prototype) marked. The detailed design is in [scope.md](scope.md); the evidence behind every market claim is in its section 15, with dates.
 
@@ -65,14 +65,14 @@ A free, open way for any company to make its offers checkable, plus a checker fo
 
 | ID | Requirement | Phase |
 |---|---|---|
-| BR-1 | A company can publish its hiring keys and channels on its own domain without any HireProof account. | 1 |
+| BR-1 | A company can publish its hiring keys and channels on its own domain without any OfferSeal account. | 1 |
 | BR-2 | A company can sign an offer letter's details and print the signature as a QR code, using free tools on its own computer. | 1 |
 | BR-3 | A student can scan the QR code with a phone camera and see the signing domain, the signed details, and whether the letter matches them. | 1 |
 | BR-4 | A student can check whether a phone number, WhatsApp number, email address or agency is one the company lists. | 1 |
 | BR-5 | A student can paste an offer, or upload a text PDF, and see each warning sign with the exact words that triggered it. | 1 |
 | BR-6 | The product never calls a company a fraud. It reports signs about the document, and "could not verify" is a normal result. | 1 |
 | BR-7 | Nothing a user sends is stored or logged. | 1 |
-| BR-8 | Anyone can verify a letter without HireProof, from the open spec. | 1 |
+| BR-8 | Anyone can verify a letter without OfferSeal, from the open spec. | 1 |
 | BR-9 | Running cost stays at ₹0. | 1 |
 | BR-10 | Accuracy is measured on labelled samples and published, with synthetic numbers labelled as synthetic. | 1 (harness), 2 (real set) |
 
@@ -80,10 +80,10 @@ A free, open way for any company to make its offers checkable, plus a checker fo
 
 | ID | Requirement | Meets | Where |
 |---|---|---|---|
-| FR-1 | `hireproof keys new` makes an Ed25519 key and refuses to overwrite one | BR-2 | `src/hireproof/cli.py` |
-| FR-2 | `hireproof init` writes a valid `hiring.json` | BR-1 | `cli.py`, [hiring-json.md](hiring-json.md) |
-| FR-3 | `hireproof sign` outputs the code, the verify link, and QR codes as PNG and SVG | BR-2 | `cli.py`, `proof/qr.py` |
-| FR-4 | `hireproof verify` checks a code or link, online or offline with `--key-file` | BR-3, BR-8 | `cli.py`, `proof/verify.py` |
+| FR-1 | `offerseal keys new` makes an Ed25519 key and refuses to overwrite one | BR-2 | `src/offerseal/cli.py` |
+| FR-2 | `offerseal init` writes a valid `hiring.json` | BR-1 | `cli.py`, [hiring-json.md](hiring-json.md) |
+| FR-3 | `offerseal sign` outputs the code, the verify link, and QR codes as PNG and SVG | BR-2 | `cli.py`, `proof/qr.py` |
+| FR-4 | `offerseal verify` checks a code or link, online or offline with `--key-file` | BR-3, BR-8 | `cli.py`, `proof/verify.py` |
 | FR-5 | Only EdDSA is accepted; keys are never taken from the code (`jku`, `jwk`, `x5u`, `x5c`); codes over 4 KB are refused; the issuer must be a plain domain | BR-3 | `proof/jws.py` |
 | FR-6 | The company file is fetched over HTTPS only, from public addresses only, with redirects only within the same site (max 3), 64 KB, 5 s, cached 10 minutes | BR-3 | `online.py`, `proof/company.py` |
 | FR-7 | Key status `active`, `retired` (still verifies) and `revoked` (could not verify) | BR-3 | `proof/verify.py` |
@@ -92,7 +92,7 @@ A free, open way for any company to make its offers checkable, plus a checker fo
 | FR-10 | Seven warning checks, each quoting its evidence and tested on a hit, a near miss, empty input and Hinglish | BR-5, BR-6 | `checks/signs.py` |
 | FR-11 | Web pages: check an offer, verify a letter (`/v`, code read from the URL fragment), check a recruiter, for companies, about, demo | BR-3 to BR-5 | `web/` |
 | FR-12 | API: `POST /api/v1/check`, `POST /api/v1/verify`, `GET /health` | BR-8 | `web/app.py` |
-| FR-13 | A demo issuer: the app serves its own `hiring.json` for "HireProof Demo Labs (fictional)", a genuine letter and one edited after signing | BR-3 | `web/demo.py` |
+| FR-13 | A demo issuer: the app serves its own `hiring.json` for "OfferSeal Demo Labs (fictional)", a genuine letter and one edited after signing | BR-3 | `web/demo.py` |
 | FR-14 | A harness prints fixture results, recall and false alarms, all labelled synthetic | BR-10 | `eval/run.py` |
 
 ## 8. Non-functional requirements
@@ -119,7 +119,7 @@ A free, open way for any company to make its offers checkable, plus a checker fo
 | Risk | Mitigation |
 |---|---|
 | A scammer signs from a look-alike domain | The domain is shown in large type; look-alike and domain-age checks arrive in phase two; a signature never hides a warning |
-| A fake "verifier" page behind a QR code | Students are told to open HireProof themselves; pasting a code works too |
+| A fake "verifier" page behind a QR code | Students are told to open OfferSeal themselves; pasting a code works too |
 | A real code copied onto another letter | The verify page asks "Is this your name?"; `claims_match` catches it when the letter is given |
 | A company's key leaks | It marks the key `revoked`; letters then show "could not verify" |
 | Rules tuned on synthetic data look better than they are | Every number is labelled synthetic; the real set and a held-out split come in phase two |

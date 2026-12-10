@@ -1,4 +1,4 @@
-# HireProof
+# OfferSeal
 
 Proof that a job or internship offer is real. Companies publish `/.well-known/hiring.json` (signing keys and official hiring channels) and sign offer letters as a QR code; students verify. Offers with no proof get a warning-sign check that shows its evidence. It never calls a company a fraud. Built first for Indian students, freshers and small companies.
 

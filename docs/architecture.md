@@ -1,21 +1,21 @@
-# HireProof: how it is built
+# OfferSeal: how it is built
 
 Phase one, 9 Dec 2026; phase two inputs, checks, the companies form and the library, 10 Dec 2026. The design decisions and their reasons are in [scope.md](scope.md) sections 3 and 8.
 
 ## Repository layout
 
 ```
-src/hireproof/
+src/offerseal/
   report.py        result model (pydantic): Document, CheckResult, Report; the proof line and warning line
   engine.py        verifies any signed code, loads the company file, runs every check, builds the report
   text.py          normalisation (NFKC, invisible characters removed) and shared parsers
   online.py        the safe HTTP client: HTTPS only, public IPs only, same-site redirects, size and time caps
   lookups.py       the online lookups: registration dates (RDAP via the IANA bootstrap), the company website, and a
-                   named company's official website (DuckDuckGo Instant Answer; Wikidata if HIREPROOF_CONTACT is set)
+                   named company's official website (DuckDuckGo Instant Answer; Wikidata if OFFERSEAL_CONTACT is set)
   employer.py      finds the company an offer names and compares the offer's addresses with its official website
   extract.py       text and QR codes from PDFs, scans, images (Tesseract OCR, zxing-cpp) and email files, in memory
-  api.py           the library: check_text, check_file, verify (also importable as hireproof.check_text, ...)
-  cli.py           hireproof keys new | init | sign | verify | check
+  api.py           the library: check_text, check_file, verify (also importable as offerseal.check_text, ...)
+  cli.py           offerseal keys new | init | sign | verify | check
   proof/
     jws.py         compact JWS, EdDSA only; parse refuses bad headers and issuers before any fetch
     domains.py     what counts as a plain domain; registrable domains (bundled public suffix list)
@@ -38,7 +38,7 @@ src/hireproof/
   web/
     app.py         FastAPI: pages, JSON API, the demo issuer
     security.py    security headers, body-size cap, rate limit, proxy-aware client address
-    demo.py        "HireProof Demo Labs (fictional)": its key, hiring.json and two letters
+    demo.py        "OfferSeal Demo Labs (fictional)": its key, hiring.json and two letters
     templates/     Jinja pages; no inline script or style (strict CSP)
     static/        app.css (60/30/10: white, black, electric blue; dark swaps white
                    and black),
@@ -90,8 +90,8 @@ Each check is a pure function of a `Context` (the document, its normalised text,
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `HIREPROOF_RATE_LIMIT` | `30` | POST requests per minute per client |
-| `HIREPROOF_TRUSTED_PROXIES` | `0` | Proxy hops to trust in `X-Forwarded-For` (Render: `1`) |
-| `HIREPROOF_PUBLIC_HOST` | Render's `RENDER_EXTERNAL_HOSTNAME`, else `demo.hireproof.test` | The demo company's domain |
-| `HIREPROOF_DEMO_KEY` | a new key at start | An Ed25519 PEM, so printed demo QR codes survive restarts |
+| `OFFERSEAL_RATE_LIMIT` | `30` | POST requests per minute per client |
+| `OFFERSEAL_TRUSTED_PROXIES` | `0` | Proxy hops to trust in `X-Forwarded-For` (Render: `1`) |
+| `OFFERSEAL_PUBLIC_HOST` | Render's `RENDER_EXTERNAL_HOSTNAME`, else `demo.offerseal.test` | The demo company's domain |
+| `OFFERSEAL_DEMO_KEY` | a new key at start | An Ed25519 PEM, so printed demo QR codes survive restarts |
 | `FORWARDED_ALLOW_IPS` | `127.0.0.1` | uvicorn: whose `X-Forwarded-Proto` to trust (Render: `*`) |

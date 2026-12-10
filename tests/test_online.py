@@ -3,8 +3,8 @@ from contextlib import contextmanager
 
 import pytest
 
-from hireproof.online import BlockedAddress, FetchError, HttpcoreOpener, PublicOnlyBackend, SafeFetcher, is_public
-from hireproof.proof.company import CompanyFileError, OnlineCompanyFiles
+from offerseal.online import BlockedAddress, FetchError, HttpcoreOpener, PublicOnlyBackend, SafeFetcher, is_public
+from offerseal.proof.company import CompanyFileError, OnlineCompanyFiles
 
 
 class Fake:

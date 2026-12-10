@@ -6,10 +6,10 @@ import zipfile
 import pytest
 from starlette.testclient import TestClient
 
-import hireproof
-from hireproof import screen
-from hireproof.extract import ExtractError
-from hireproof.web.app import create_app
+import offerseal
+from offerseal import screen
+from offerseal.extract import ExtractError
+from offerseal.web.app import create_app
 
 
 def req(must="", nice="", cgpa=None):
@@ -63,7 +63,7 @@ def test_requirements_typed_by_hand():
 
 
 def test_screening_ranks_quotes_and_uses_implied_skills():
-    s = hireproof.screen_cvs(screen.sample_cvs(), jd=screen.samples()["jd"])
+    s = offerseal.screen_cvs(screen.sample_cvs(), jd=screen.samples()["jd"])
     assert [r.label for r in s.results] == ["sample-cv-meera.txt", "sample-cv-arjun.txt", "sample-cv-farah.txt"]
     meera = s.results[0]
     assert meera.must_found == len(s.requirements.must) and meera.cgpa == 8.1 and meera.cgpa_ok
@@ -112,7 +112,7 @@ def test_scans_go_to_ocr_and_are_capped(monkeypatch):
 
 
 def test_a_server_without_ocr_says_so(monkeypatch):
-    from hireproof.extract import OcrUnavailable
+    from offerseal.extract import OcrUnavailable
 
     def missing(data, name):
         raise OcrUnavailable("no tesseract")

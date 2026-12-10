@@ -11,27 +11,27 @@ import time
 
 import pytest
 
-from hireproof import screen
-from hireproof.checks.more import brand_list
+from offerseal import screen
+from offerseal.checks.more import brand_list
 
 N = 3000
 LIMIT = 0.05  # seconds for one pattern over one input; a quadratic pattern takes many times this
 
 MODULES = [
-    "hireproof.text",
-    "hireproof.checks",
-    "hireproof.checks.signs",
-    "hireproof.checks.more",
-    "hireproof.checks.proof",
-    "hireproof.checks.network",
-    "hireproof.engine",
-    "hireproof.extract",
-    "hireproof.employer",
-    "hireproof.lookups",
-    "hireproof.screen",
-    "hireproof.proof.jws",
-    "hireproof.proof.domains",
-    "hireproof.web.app",
+    "offerseal.text",
+    "offerseal.checks",
+    "offerseal.checks.signs",
+    "offerseal.checks.more",
+    "offerseal.checks.proof",
+    "offerseal.checks.network",
+    "offerseal.engine",
+    "offerseal.extract",
+    "offerseal.employer",
+    "offerseal.lookups",
+    "offerseal.screen",
+    "offerseal.proof.jws",
+    "offerseal.proof.domains",
+    "offerseal.web.app",
 ]
 
 
@@ -112,8 +112,8 @@ def test_pattern_is_linear(name, pattern):
 
 @pytest.mark.parametrize("unit", ["1", "1,", "a.", "a-", "\n", "₹1,", "earn 1 ", "a@a.a ", "<w:t "])
 def test_the_whole_engine_is_fast_on_the_largest_hostile_paste(unit):
-    from hireproof import engine
-    from hireproof.report import Document
+    from offerseal import engine
+    from offerseal.report import Document
 
     text = (unit * (100_000 // len(unit) + 1))[:100_000]
     started = time.perf_counter()

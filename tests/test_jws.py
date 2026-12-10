@@ -3,7 +3,7 @@ import json
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 
-from hireproof.proof import jws, keys
+from offerseal.proof import jws, keys
 
 # RFC 8037 appendix A: the Ed25519 key from RFC 8032 and the JWS of "Example of Ed25519 signing".
 D = "nWGxne_9WmC6hEr0kuwsxERJxWl7MmkZcDusAxyuf2A"

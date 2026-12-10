@@ -1,6 +1,6 @@
-# HireProof: build plan, from zero to production
+# OfferSeal: build plan, from zero to production
 
-Companion to [scope.md](scope.md), which says what HireProof does and why. This file says how to build it, in order, and what "done" means at each step.
+Companion to [scope.md](scope.md), which says what OfferSeal does and why. This file says how to build it, in order, and what "done" means at each step.
 
 Estimates are focused hours for one person writing the code by hand, about 75 in total. When Claude Code writes most of the code, the calendar is set by something else: the author's reviews, and the steps only the author can do.
 
@@ -23,7 +23,7 @@ Building starts when the author says so.
 
 - **Seed set:** the 40 synthetic samples in `eval/seed/` ([data-plan.md](data-plan.md) section 6), written first, because steps 2 and 3 are only done when no check fires on the synthetic genuine offers.
 - **Repository:**
-  - `pyproject.toml` with a `src/hireproof` layout, Python 3.11 and 3.12, pinned dependencies;
+  - `pyproject.toml` with a `src/offerseal` layout, Python 3.11 and 3.12, pinned dependencies;
   - Ruff for lint and format, pytest with coverage.
 - **CI (GitHub Actions):**
   - lint, tests on 3.11 and 3.12, and `pip-audit` on every pull request and on `main`;
@@ -77,10 +77,10 @@ Building starts when the author says so.
 
    Steps 5 and 6 reuse this client.
 4. **The CLI and QR codes (4 h):**
-   - **`hireproof keys new`:** writes the private key with owner-only permissions where the OS allows, and prints the public JWK.
-   - **`hireproof init`:** asks a few questions and writes `hiring.json`.
-   - **`hireproof sign`:** outputs the signed code, a PNG and an SVG (segno).
-   - **`hireproof verify CODE|FILE`:** uses `--key-file` for fully offline checks.
+   - **`offerseal keys new`:** writes the private key with owner-only permissions where the OS allows, and prints the public JWK.
+   - **`offerseal init`:** asks a few questions and writes `hiring.json`.
+   - **`offerseal sign`:** outputs the signed code, a PNG and an SVG (segno).
+   - **`offerseal verify CODE|FILE`:** uses `--key-file` for fully offline checks.
    - **Reading QR codes** from images and from images inside PDFs (zxing-cpp).
 5. **The checks (3 h):** `signature`, `claims_match` and `official_channels`, with the fixtures from [data-plan.md](data-plan.md) section 7.
 
@@ -129,15 +129,15 @@ Build in this order, most valuable first. Each check gets unit tests for:
 - **`domain_age`:** RDAP through the IANA bootstrap file, then the TLD's RDAP server. Where a TLD has no RDAP service, the result is `unverified` with the reason. Runs on the sender, website and signing domains.
 - **`website`:** HTTPS homepage loads within 5 s; looks for careers, jobs or contact links. No crawling beyond two pages.
 - **Shared:** the safe client from step 2, with a per-host rate limit. Online checks never block the report; a failure becomes `unverified`.
-- **Switches:** off by default in the CLI (`--online` to enable, for privacy) and on in the web app. `hireproof verify` fetches the company file unless `--key-file` is given.
+- **Switches:** off by default in the CLI (`--online` to enable, for privacy) and on in the web app. `offerseal verify` fetches the company file unless `--key-file` is given.
 
 **Done when:** the network is mocked in tests (no real calls in CI), and timeouts and errors produce `unverified`.
 
 ## Step 6. Interfaces (10 h)
 
-- **Library:** `hireproof.check_text(...)`, `hireproof.check_file(...)` and `hireproof.verify(...)`.
+- **Library:** `offerseal.check_text(...)`, `offerseal.check_file(...)` and `offerseal.verify(...)`.
 - **CLI:**
-  - `hireproof check FILE|-` with `--online`, `--json` and an exit code for scripts;
+  - `offerseal check FILE|-` with `--online`, `--json` and an exit code for scripts;
   - the proof commands from step 2;
   - readable plain-text output.
 - **Web app (FastAPI and Jinja):**
@@ -146,7 +146,7 @@ Build in this order, most valuable first. Each check gets unit tests for:
   - `/v`, the verify page a QR code opens: it reads the code from the URL fragment with a static script and posts it; it shows the domain in large type, the signed name and "Is this your name?";
   - a "check a recruiter" form: a company domain plus a number, email address or agency;
   - a page for companies: what the file is, a form that builds `hiring.json`, and how to sign with the CLI;
-  - the demo issuer: `/.well-known/hiring.json` for "HireProof Demo Labs (fictional)", with demo letters;
+  - the demo issuer: `/.well-known/hiring.json` for "OfferSeal Demo Labs (fictional)", with demo letters;
   - an About page (method, limits, privacy);
   - `POST /api/v1/check` and `POST /api/v1/verify` (JSON);
   - `GET /health`.
@@ -228,7 +228,7 @@ Build in this order, most valuable first. Each check gets unit tests for:
   - the 2 or 3 pilot issuers publish `hiring.json` and sign a few letters; time how long it takes them and note which website hosts worked.
 - **Go public:**
   - repository public under MIT;
-  - `hireproof` released on PyPI;
+  - `offerseal` released on PyPI;
   - portfolio card and case study;
   - one résumé line, with numbers only from the benchmark;
   - LinkedIn post.

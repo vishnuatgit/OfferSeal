@@ -26,4 +26,4 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
 # PORT is set by hosts such as Render. `exec` lets uvicorn receive SIGTERM directly.
 # No access log: it would record every visitor's IP address, and the privacy page promises only check names
 # and timing are logged.
-CMD ["sh", "-c", "exec uvicorn hireproof.web.app:app --host 0.0.0.0 --port ${PORT:-8000} --no-server-header --no-access-log"]
+CMD ["sh", "-c", "exec uvicorn offerseal.web.app:app --host 0.0.0.0 --port ${PORT:-8000} --no-server-header --no-access-log"]

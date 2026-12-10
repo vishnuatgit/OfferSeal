@@ -2,8 +2,8 @@
 
 import pytest
 
-from hireproof import engine
-from hireproof.report import Document, Status
+from offerseal import engine
+from offerseal.report import Document, Status
 
 CASES = {
     "fee_request": [
@@ -22,7 +22,7 @@ CASES = {
         ("devanagari", "बधाई हो! आपका चयन हो गया है। रजिस्ट्रेशन फीस 500 रुपये भेजें।", True),
         ("near miss", "The company will pay Rs 5,000 towards your travel to Pune.", False),
         ("near miss", "Medical insurance cover of Rs 3,00,000 for you and your family.", False),
-        ("near miss", "HireProof never asks you to buy a kit or pay any fee.", False),
+        ("near miss", "OfferSeal never asks you to buy a kit or pay any fee.", False),
         ("near miss", "आपको कोई फीस नहीं देनी है। वेतन का भुगतान हर महीने होगा।", False),
     ],
     "easy_money": [

@@ -20,7 +20,7 @@ from datetime import date
 from pathlib import Path
 
 from eval.fixtures import fixture_dirs, load_seed, run_fixture, seed_dirs, seed_report
-from hireproof.report import Status
+from offerseal.report import Status
 
 BASELINE = Path(__file__).parent / "baseline.json"
 
@@ -71,7 +71,7 @@ def show(m: dict) -> None:
     f, s, g = m["fixtures"], m["scams"], m["genuine"]
     flagged = s["caught"] + g["false_alarms"]
     total = s["total"] + g["total"]
-    print("HireProof harness. All samples are SYNTHETIC.\n")
+    print("OfferSeal harness. All samples are SYNTHETIC.\n")
     print(f"Signed-letter fixtures: {f['passed']}/{f['total']} give their expected result")
     for line in m["failed_fixtures"]:
         print(f"  FAIL {line}")

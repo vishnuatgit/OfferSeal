@@ -1,6 +1,6 @@
-# HireProof: phase one plan (the prototype)
+# OfferSeal: phase one plan (the prototype)
 
-Phase one builds a working prototype of HireProof as a personal project. It shows the new idea from start to finish:
+Phase one builds a working prototype of OfferSeal as a personal project. It shows the new idea from start to finish:
 - a company signs an offer letter;
 - a student scans the QR code on it and sees who signed it and whether it was changed.
 
@@ -8,7 +8,7 @@ It also includes the seven most common scam checks.
 
 **Status, 9 Dec 2026:** steps 0, 1, 2, 3, 6 and 7 are done, and step 8 is done except the Render setup, which needs the author (see the README). All of it is in one pull request. The [BRD](brd.md) section 11 tracks acceptance.
 
-Phase two is the rest of v0.1, then the beta and the public launch; it follows the steps in [build-plan.md](build-plan.md). What HireProof is and why is in [scope.md](scope.md).
+Phase two is the rest of v0.1, then the beta and the public launch; it follows the steps in [build-plan.md](build-plan.md). What OfferSeal is and why is in [scope.md](scope.md).
 
 ## Goal
 
@@ -41,7 +41,7 @@ Each step is one pull request. The step numbers match [build-plan.md](build-plan
 
 ### Step 0. Setup and seed set (4 h): done
 
-- **Project:** `pyproject.toml` with a `src/hireproof` layout, Python 3.11 and 3.12, pinned dependencies; Ruff; pytest with coverage.
+- **Project:** `pyproject.toml` with a `src/offerseal` layout, Python 3.11 and 3.12, pinned dependencies; Ruff; pytest with coverage.
 - **CI:** lint, tests on 3.11 and 3.12, and `pip-audit`; Dependabot.
 - **Seed set:** 20 synthetic samples in `eval/seed/`, chosen from the patterns in [data-plan.md](data-plan.md) section 6:
   - 10 scam patterns, each citing the public report it follows;
@@ -69,9 +69,9 @@ Each step is one pull request. The step numbers match [build-plan.md](build-plan
   - redirects only within the same registrable domain;
   - a size cap, a timeout and a cache.
 - **The CLI (2 h):**
-  - `hireproof keys new` and `hireproof init`;
-  - `hireproof sign`, which outputs the code plus a PNG and an SVG (segno);
-  - `hireproof verify`, with `--key-file` for offline use.
+  - `offerseal keys new` and `offerseal init`;
+  - `offerseal sign`, which outputs the code plus a PNG and an SVG (segno);
+  - `offerseal verify`, with `--key-file` for offline use.
 - **The checks (2 h):** `signature`, `claims_match` and `official_channels`, with about 12 fixtures:
   - a valid letter;
   - a valid letter signed with a retired key;
@@ -114,7 +114,7 @@ Each step is one pull request. The step numbers match [build-plan.md](build-plan
   - the recruiter check;
   - an About page.
 - **The demo issuer:**
-  - `/.well-known/hiring.json` for "HireProof Demo Labs (fictional)";
+  - `/.well-known/hiring.json` for "OfferSeal Demo Labs (fictional)";
   - one valid demo letter and one edited after signing.
 - **API:** `POST /api/v1/check`, `POST /api/v1/verify` and `GET /health`.
 - **Security:**

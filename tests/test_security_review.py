@@ -7,14 +7,14 @@ import zipfile
 import pytest
 from starlette.testclient import TestClient
 
-from hireproof import extract
-from hireproof.online import FetchError, SafeFetcher, is_public
-from hireproof.proof import jws, keys
-from hireproof.proof.company import StaticCompanyFiles
-from hireproof.proof.verify import verify_code
-from hireproof.report import Status
-from hireproof.web.app import create_app
-from hireproof.web.security import RateLimiter
+from offerseal import extract
+from offerseal.online import FetchError, SafeFetcher, is_public
+from offerseal.proof import jws, keys
+from offerseal.proof.company import StaticCompanyFiles
+from offerseal.proof.verify import verify_code
+from offerseal.report import Status
+from offerseal.web.app import create_app
+from offerseal.web.security import RateLimiter
 
 
 def docx_with(xml: str) -> bytes:
@@ -88,7 +88,7 @@ def test_ipv6_clients_share_a_bucket_per_64():
 
 
 def test_too_many_requests_page_has_the_security_headers(monkeypatch):
-    monkeypatch.setenv("HIREPROOF_RATE_LIMIT", "1")
+    monkeypatch.setenv("OFFERSEAL_RATE_LIMIT", "1")
     client = TestClient(create_app(files=StaticCompanyFiles({})))
     client.post("/check", data={"text": "x"})
     slow = client.post("/check", data={"text": "x"})
@@ -97,7 +97,7 @@ def test_too_many_requests_page_has_the_security_headers(monkeypatch):
 
 def _file(key, **extra):
     entry = {"kid": "k1", "kty": "OKP", "crv": "Ed25519", "x": keys.public_x(key)} | extra
-    from hireproof.proof.company import HiringFile
+    from offerseal.proof.company import HiringFile
 
     return HiringFile.model_validate(
         {

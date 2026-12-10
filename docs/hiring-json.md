@@ -1,6 +1,6 @@
 # hiring.json and signed hiring documents
 
-Specification, draft 0.1, 9 Dec 2026. MIT licence. Anyone may implement it; HireProof is one verifier among any number.
+Specification, draft 0.1, 9 Dec 2026. MIT licence. Anyone may implement it; OfferSeal is one verifier among any number.
 
 The key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
 

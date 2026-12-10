@@ -10,12 +10,12 @@ import socket
 import httpcore
 import pytest
 
-from hireproof import engine
-from hireproof.online import BlockedAddress, FetchError, HttpcoreOpener, PublicOnlyBackend, SafeFetcher
-from hireproof.proof import jws
-from hireproof.proof.company import StaticCompanyFiles, parse_file
-from hireproof.report import Contact, Document, Status
-from hireproof.web.security import BodyLimit, RateLimiter, client_ip
+from offerseal import engine
+from offerseal.online import BlockedAddress, FetchError, HttpcoreOpener, PublicOnlyBackend, SafeFetcher
+from offerseal.proof import jws
+from offerseal.proof.company import StaticCompanyFiles, parse_file
+from offerseal.report import Contact, Document, Status
+from offerseal.web.security import BodyLimit, RateLimiter, client_ip
 
 # ---- the network guard --------------------------------------------------------------------------
 
@@ -88,7 +88,7 @@ def test_tls_errors_are_never_bypassed():
 
 def test_the_fetch_deadline_covers_the_whole_download(monkeypatch):
     clock = iter([0.0, 0.0, 0.0, 10.0, 10.0])
-    monkeypatch.setattr("hireproof.online.time.monotonic", lambda: next(clock))
+    monkeypatch.setattr("offerseal.online.time.monotonic", lambda: next(clock))
 
     class Opener:
         from contextlib import contextmanager
@@ -140,7 +140,7 @@ def test_upload_cap_trusts_a_declared_size():
 
 def test_rate_limit_window_and_memory_cap(monkeypatch):
     now = [0.0]
-    monkeypatch.setattr("hireproof.web.security.time.monotonic", lambda: now[0])
+    monkeypatch.setattr("offerseal.web.security.time.monotonic", lambda: now[0])
     limiter = RateLimiter(2, window=60)
     assert limiter.allow("a") and limiter.allow("a") and not limiter.allow("a")
     now[0] = 61
@@ -208,8 +208,8 @@ def test_a_code_whose_parts_are_not_objects():
         (Contact(kind="agency", value="Example Staffing"), True),
         (Contact(kind="agency", value="examplestaffing.example"), True),
         (Contact(kind="agency", value="Quick Jobs Consultancy"), False),
-        (Contact(kind="link", value="https://careers.demo.hireproof.test/apply"), True),
-        (Contact(kind="link", value="https://demo-hireproof-jobs.example/apply"), False),
+        (Contact(kind="link", value="https://careers.demo.offerseal.test/apply"), True),
+        (Contact(kind="link", value="https://demo-offerseal-jobs.example/apply"), False),
     ],
 )
 def test_reported_agencies_and_links(demo, contact, listed):
