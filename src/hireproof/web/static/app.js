@@ -82,6 +82,7 @@ const pulse = (element) => {
   for (const form of document.querySelectorAll("form[data-busy]")) {
     form.addEventListener("submit", (event) => setTimeout(() => {
       if (event.defaultPrevented) return;
+      document.documentElement.classList.add("is-busy");
       const button = form.querySelector("button[type=submit]");
       if (!button) return;
       const label = [...button.childNodes].find((node) => node.nodeType === 3 && node.textContent.trim());
@@ -101,6 +102,7 @@ const pulse = (element) => {
   }
   window.addEventListener("pageshow", (event) => {
     if (!event.persisted) return;
+    document.documentElement.classList.remove("is-busy");
     for (const button of document.querySelectorAll("button.is-busy")) {
       const label = [...button.childNodes].find((node) => node.nodeType === 3 && node.textContent.trim());
       if (label) label.textContent = button.dataset.label;
@@ -278,9 +280,18 @@ const pulse = (element) => {
       if (next === "system") localStorage.removeItem("hp-theme");
       else localStorage.setItem("hp-theme", next);
     } catch (e) { /* storage blocked: the choice lasts for this page only */ }
-    if (next === "system") delete root.dataset.theme;
-    else root.dataset.theme = next;
-    render();
+    const apply = () => {
+      if (next === "system") delete root.dataset.theme;
+      else root.dataset.theme = next;
+      render();
+    };
+    // A soft cross-fade between themes where the browser can, instead of a flash.
+    if (document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      // A quick second click skips the first fade; that is fine, not an error.
+      document.startViewTransition(apply).ready.catch(() => {});
+    } else {
+      apply();
+    }
     pulse(toggle);
   });
   render();
@@ -434,4 +445,30 @@ const pulse = (element) => {
   const later = () => ("requestIdleCallback" in window ? requestIdleCallback(go, { timeout: 1500 }) : setTimeout(go, 400));
   if (document.readyState === "complete") later();
   else window.addEventListener("load", later, { once: true });
+})();
+
+// Pointer feel: presses show on iPhones too, and cards light up where the mouse is.
+(() => {
+  "use strict";
+  // iOS Safari only applies :active styles when the page listens for touches.
+  document.addEventListener("touchstart", () => {}, { passive: true });
+  if (!window.matchMedia || !matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+  const CARDS = ".tile, .checks-grid li, .flow li";
+  let card = null;
+  let x = 0;
+  let y = 0;
+  let frame = 0;
+  const paint = () => {
+    frame = 0;
+    if (!card) return;
+    const box = card.getBoundingClientRect();
+    card.style.setProperty("--mx", `${Math.round(x - box.left)}px`);
+    card.style.setProperty("--my", `${Math.round(y - box.top)}px`);
+  };
+  document.addEventListener("pointermove", (event) => {
+    card = event.target instanceof Element ? event.target.closest(CARDS) : null;
+    x = event.clientX;
+    y = event.clientY;
+    if (card && !frame) frame = requestAnimationFrame(paint);
+  }, { passive: true });
 })();

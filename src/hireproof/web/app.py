@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import json
 import logging
 import os
 from collections import Counter
@@ -64,6 +65,28 @@ CHECK_TITLES = {
     "missing_identity": "Company name and address",
     "pdf_metadata": "How the PDF was made",
 }
+
+
+# Prefetch our own pages on hover (moderate) or press: plain GET pages only, never the API, files or downloads.
+SPECULATION_RULES = json.dumps(
+    {
+        "prefetch": [
+            {
+                "where": {
+                    "and": [
+                        {"href_matches": "/*"},
+                        {"not": {"href_matches": "/api/*"}},
+                        {"not": {"href_matches": "/static/*"}},
+                        {"not": {"href_matches": "/demo/qr.*"}},
+                        {"not": {"href_matches": "/.well-known/*"}},
+                        {"not": {"selector_matches": "[download], [data-no-prefetch]"}},
+                    ]
+                },
+                "eagerness": "moderate",
+            }
+        ]
+    }
+)
 
 
 class CheckIn(BaseModel):
@@ -167,7 +190,10 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
     )
 
     def page(request: Request, name: str, status: int = 200, **ctx) -> HTMLResponse:
-        return templates.TemplateResponse(request, name, ctx, status_code=status)
+        response = templates.TemplateResponse(request, name, ctx, status_code=status)
+        # Browsers that support it fetch a page as soon as the pointer rests on its link, so clicks land fast.
+        response.headers["speculation-rules"] = '"/speculation-rules.json"'
+        return response
 
     @app.middleware("http")
     async def rate_limit(request: Request, call_next):
@@ -472,6 +498,10 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
     @app.get("/favicon.ico", include_in_schema=False)
     def favicon():
         return RedirectResponse("/static/favicon.svg", status_code=301)
+
+    @app.get("/speculation-rules.json", include_in_schema=False)
+    def speculation_rules():
+        return Response(SPECULATION_RULES, media_type="application/speculationrules+json")
 
     @app.get("/robots.txt")
     def robots():
