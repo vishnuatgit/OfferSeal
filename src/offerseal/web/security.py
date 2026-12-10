@@ -131,9 +131,11 @@ class RateLimiter:
             ip = ipaddress.ip_address(client)
         except ValueError:
             return client
-        if ip.version == 6 and not ip.ipv4_mapped:
+        if ip.version == 6:
+            if ip.ipv4_mapped:
+                return str(ip.ipv4_mapped)
             return str(ipaddress.ip_network(f"{ip}/64", strict=False))
-        return str(ip.ipv4_mapped or ip)
+        return str(ip)
 
     def allow(self, client: str) -> bool:
         now = time.monotonic()

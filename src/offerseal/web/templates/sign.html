@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% from "_ui.html" import icon %}
+{% block title %}Seal an offer letter · OfferSeal{% endblock %}
+{% block main %}
+<div class="wrap narrow">
+  <div class="page-head">
+    <div class="eyebrow">For people hiring</div>
+    <h1>Seal an offer letter</h1>
+    <p>Make a signing key, fill in the candidate's details, and get a QR code to print on the letter. Everything happens in this browser: your private key never leaves your computer, and nothing is sent to OfferSeal except the finished, public code to draw its QR image.</p>
+  </div>
+
+  <div class="notice notice-caution" data-sign-unsupported hidden>{{ icon("alert") }}<div><p>This browser can't make Ed25519 signatures yet. Use a current Chrome, Edge, Brave, Firefox or Safari, or the command-line tool on the <a href="/companies">companies page</a>.</p></div></div>
+  <noscript><div class="notice notice-caution">{{ icon("alert") }}<div><p>Sealing runs in your browser and needs JavaScript. Or use the command-line tool on the <a href="/companies">companies page</a>.</p></div></div></noscript>
+
+  <section class="card card-lg" data-sign-app hidden>
+    <h2 class="h-sm">1. Your signing key</h2>
+    <p class="small muted">Make one once, keep the file safe (not in email or shared drives), and use it for every letter.</p>
+    <div class="file-actions">
+      <button class="btn btn-ghost btn-sm" type="button" data-make-key>{{ icon("key") }}Make a new key</button>
+      <label class="btn btn-ghost btn-sm" for="key-file">{{ icon("upload") }}Use my key file</label>
+      <input class="file-input" id="key-file" type="file" accept=".pem,.key,.txt" data-key-file>
+      <span class="small muted" data-key-status role="status" aria-live="polite">No key yet.</span>
+    </div>
+    <div class="notice notice-info" data-key-public hidden>{{ icon("check") }}<div>
+      <p><strong>Public key</strong> (safe to share; it goes in your hiring.json): <code class="mono break" data-public-x></code></p>
+      <p><a data-to-companies href="/companies#build">Put it in your hiring.json</a></p>
+    </div></div>
+
+    <h2 class="h-sm">2. The letter</h2>
+    <form data-sign-form>
+      <div class="grid-2">
+        <label class="field"><span>Your website (where hiring.json is)</span>
+          <input name="iss" required placeholder="example.com" autocomplete="off" spellcheck="false" inputmode="url"></label>
+        <label class="field"><span>Key name (kid)</span>
+          <input name="kid" required placeholder="2026-12" autocomplete="off" spellcheck="false" data-kid></label>
+      </div>
+      <div class="grid-2">
+        <label class="field"><span>Candidate's name, as on the letter</span><input name="name" required maxlength="200" autocomplete="off"></label>
+        <label class="field"><span>Role</span><input name="role" required maxlength="200" autocomplete="off"></label>
+      </div>
+      <div class="grid-2">
+        <label class="field"><span>Start date</span><input name="start" type="date" required></label>
+        <label class="field"><span>Pay, as printed on the letter</span><input name="pay" maxlength="200" placeholder="INR 25,000 per month" autocomplete="off"></label>
+      </div>
+      <p class="notice notice-error" data-sign-error role="alert" hidden></p>
+      <button class="btn btn-primary btn-block" type="submit">Seal this letter {{ icon("arrow") }}</button>
+    </form>
+  </section>
+
+  <section class="card card-lg" data-sign-result hidden aria-live="polite">
+    <h2 class="h-sm">3. Print this on the letter</h2>
+    <div class="sealed">
+      <img data-qr alt="QR code for this letter's verify link" width="220" height="220">
+      <div>
+        <p class="small muted">Verify link (also print it under the QR code):</p>
+        <p class="mono break small" data-link></p>
+        <div class="file-actions">
+          <a class="btn btn-primary btn-sm" data-qr-download download="offerseal-qr.png" href="#">{{ icon("doc") }}Download the QR code</a>
+          <button class="btn btn-ghost btn-sm" type="button" data-copy="sealed-link">{{ icon("clipboard") }}<span>Copy the link</span></button>
+          <a class="btn btn-ghost btn-sm" data-open-link target="_blank" rel="noopener" href="#">Check it</a>
+        </div>
+      </div>
+    </div>
+    <pre id="sealed-link" hidden></pre>
+    <p class="small muted">"Check it" works once your hiring.json with this public key is live on your website.</p>
+  </section>
+</div>
+{% endblock %}

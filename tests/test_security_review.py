@@ -80,6 +80,13 @@ def test_only_the_standard_https_port_is_fetched():
         SafeFetcher().get("https://example.com:8080/.well-known/hiring.json")
 
 
+def test_ipv4_clients_each_get_their_own_bucket():
+    limiter = RateLimiter(1, window=60)
+    assert limiter.allow("203.0.113.7") and not limiter.allow("203.0.113.7")
+    assert limiter.allow("203.0.113.8") and not limiter.allow("::ffff:203.0.113.8")  # the same address, mapped
+    assert RateLimiter.key("not an ip") == "not an ip"
+
+
 def test_ipv6_clients_share_a_bucket_per_64():
     limiter = RateLimiter(2, window=60)
     assert limiter.allow("2001:db8:1:2::1") and limiter.allow("2001:db8:1:2::ffff")

@@ -12,6 +12,7 @@ from offerseal import employer
 from offerseal.checks import REGISTRY, Check, Context
 from offerseal.checks.more import brands_named, offer_domains
 from offerseal.checks.network import age_domains, site_domain
+from offerseal.extract import garbled
 from offerseal.lookups import AgeResult, CompanyResult, Lookups, SiteResult
 from offerseal.proof import jws
 from offerseal.proof.company import CompanyFileError, CompanyFiles, HiringFile
@@ -159,20 +160,40 @@ def _company(ctx: Context, named: list) -> CompanyMatch | None:
     are on it. A signed letter already names its company, so this is for offers without proof."""
     if ctx.proof and ctx.proof.iss:
         return None
+    hosts = [s.host for s in offer_domains(ctx)]
+    if ctx.company_domain and ctx.doc.source != "recruiter":
+        # The person typed the website they know is the company's: compare the offer with that, and with the
+        # email domains in the company's own hiring file if it has one.
+        domain = ctx.company_domain
+        name = named[0].name if named else domain
+        listed = list(ctx.company.email_domains) if ctx.company else []
+        match = CompanyMatch(
+            named=name,
+            website=f"https://{domain}/",
+            domain=domain,
+            domains=list(dict.fromkeys([domain, *listed])),
+            source="the website you entered",
+            confidence="listed",
+            looked_up=True,
+            search_url=employer.search_url(name),
+        )
+        return employer.compare(match, hosts)
     found = {ctx.found.name: ctx.found} if ctx.found else {}
     match = employer.best_match(named, found, ctx.online)
     if match is None:
         return None
-    return employer.compare(match, [s.host for s in offer_domains(ctx)])
+    return employer.compare(match, hosts)
 
 
-def _warning_line(checks: list[CheckResult], text: str) -> Line:
+def _warning_line(checks: list[CheckResult], text: str, ocr: bool = False) -> Line:
     """The warnings headline. "No warning signs" is only said when there was enough text to look at."""
     line = warning_line([c for c in checks if c.id != "signature"])
     if line.kind != "none":
         return line
     if not text:
         return Line(kind="not_checked", text="No offer text was checked")
+    if ocr and garbled(text):
+        return Line(kind="unreadable", text="The image couldn't be read clearly")
     if len(re.findall(r"\w+", text)) < 12:
         return Line(kind="short", text="Too little text to check")
     return line
@@ -256,7 +277,7 @@ def run(
     sig = next((c for c in checks if c.id == "signature"), None)
     report = Report(
         proof=proof_line(sig, proof.iss if proof else None, next((c for c in checks if c.id == "claims_match"), None)),
-        warnings=_warning_line(checks, text),
+        warnings=_warning_line(checks, text, doc.ocr),
         signed=signed,
         company=_company(ctx, named),
         checks=checks,

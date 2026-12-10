@@ -164,6 +164,18 @@ def _demo_domain() -> str:
     return "demo.offerseal.test"
 
 
+class QrRequest(BaseModel):
+    link: str = Field(max_length=4400)
+
+
+def letter_words(text: str, code: str) -> int:
+    """Real words (four letters or more) in an upload besides its code and links. A screenshot of just the QR code
+    has almost none: OCR reads the code's squares as short noise such as "Efe acm fi um et es"."""
+    text = (text or "").replace(code, " ")
+    words = (w.strip(".,;:!?()\"'") for w in text.split() if "://" not in w and "#" not in w)
+    return len([w for w in words if len(w) >= 4 and w.isalpha()])
+
+
 def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = None) -> FastAPI:
     """The web app. With no arguments it is the live service: real company-file fetches and online checks.
     Tests pass their own `files` (and `lookups` when they want the online checks)."""
@@ -337,7 +349,9 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
                     nav="verify",
                     error="No OfferSeal QR code was found in that file. Try a sharper screenshot of the QR code.",
                 )
-            code, letter = extracted.code, letter or extracted.text
+            code = extracted.code
+            if not letter and letter_words(extracted.text, code) >= 12:
+                letter = extracted.text  # a whole letter: compare it with what was signed; a bare QR code isn't one
         if not code.strip():
             return page(request, "verify.html", 400, nav="verify", error="Paste the code or the verify link.")
         if len(code) > 8192 or len(letter) > MAX_TEXT:
@@ -512,8 +526,23 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
     COMPANY_FIELDS = ("name", "domain", "cin", "careers", "emails", "phones", "agencies", "portals", "key", "kid")
 
     @app.get("/companies", response_class=HTMLResponse)
-    def companies(request: Request):
-        return page(request, "companies.html", nav="companies", demo_domain=demo.domain, form={"never_charges": "on"})
+    def companies(request: Request, key: str = "", kid: str = ""):
+        """`key` and `kid` come from the sign page: the public key it just made, to put in hiring.json."""
+        form = {"never_charges": "on", "key": key[:64], "kid": kid[:64]}
+        return page(request, "companies.html", nav="companies", demo_domain=demo.domain, form=form)
+
+    @app.get("/sign", response_class=HTMLResponse)
+    def sign_page(request: Request):
+        return page(request, "sign.html", nav="companies")
+
+    @app.post("/api/v1/qr")
+    def api_qr(body: QrRequest):
+        """A QR image for a verify link made by the sign page. The link holds only the public, signed code."""
+        link = body.link.strip()
+        scheme, _, rest = link.partition("://")
+        if scheme not in ("http", "https") or "/v#eyJ" not in rest or any(c.isspace() for c in link):
+            return JSONResponse({"error": "Send a OfferSeal verify link."}, status_code=422)
+        return Response(qr.png(link, scale=6), media_type="image/png")  # POST answers are no-store already
 
     @app.post("/companies", response_class=HTMLResponse)
     async def companies_post(request: Request):

@@ -83,17 +83,20 @@ def _outside_key_dates(iat, key) -> str | None:
     own claim, so this catches mistakes and old keys reused, not a leaked key (that is what "revoked" is for)."""
     if not isinstance(iat, int):
         return None
-    from datetime import UTC, date, datetime
+    from datetime import UTC, date, datetime, timedelta
 
+    # The dates are calendar days in the company's own time zone and the letter's time is UTC, so allow a day
+    # either side: a key made just after midnight in India signs letters still dated the day before in UTC.
+    day = timedelta(days=1)
     signed = datetime.fromtimestamp(iat, UTC).date()
     try:
         start = date.fromisoformat(key.from_) if key.from_ else None
         end = date.fromisoformat(key.until) if key.until else None
     except ValueError:
         return None
-    if start and signed < start:
+    if start and signed < start - day:
         return f"The letter is dated {signed.isoformat()}, before its key {key.kid!r} was first used ({start})."
-    if end and key.status == "retired" and signed > end:
+    if end and key.status == "retired" and signed > end + day:
         return (
             f"The letter is dated {signed.isoformat()}, after its key {key.kid!r} was retired on {end.isoformat()}. "
             "Confirm the offer with the company directly."

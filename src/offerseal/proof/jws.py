@@ -86,8 +86,10 @@ def extract(text: str) -> str:
         raise CodeError("The code is larger than 4 KB.")
     if "#" in text:
         text = text.rsplit("#", 1)[1]
-    text = re.sub(r"\s+", "", text)
-    return text
+    found = CODE_IN_TEXT.search(text)  # a code among other words: "Scan this: <link> thanks", or in quotes
+    if found:
+        return found.group(0)
+    return re.sub(r"\s+", "", text)
 
 
 def find_code(text: str) -> str | None:

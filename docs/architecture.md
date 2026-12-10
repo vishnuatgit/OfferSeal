@@ -1,6 +1,6 @@
 # OfferSeal: how it is built
 
-Phase one, 9 Dec 2026; phase two inputs, checks, the companies form and the library, 10 Dec 2026. The design decisions and their reasons are in [scope.md](scope.md) sections 3 and 8.
+Phase one, 9 Dec 2026; phase two inputs, checks, the companies form, the library, the company lookup, the CV screener and browser signing, 10–11 Dec 2026. The design decisions and their reasons are in [scope.md](scope.md) sections 3 and 8.
 
 ## Repository layout
 
@@ -14,7 +14,9 @@ src/offerseal/
                    named company's official website (DuckDuckGo Instant Answer; Wikidata if OFFERSEAL_CONTACT is set)
   employer.py      finds the company an offer names and compares the offer's addresses with its official website
   extract.py       text and QR codes from PDFs, scans, images (Tesseract OCR, zxing-cpp) and email files, in memory
-  api.py           the library: check_text, check_file, verify (also importable as offerseal.check_text, ...)
+  screen.py        CVs against a job description: requirements from the JD (must / nice / either-or, CGPA),
+                   matches with quoted lines, ranking, blind mode, CSV; skills.json is the vocabulary
+  api.py           the library: check_text, check_file, verify, screen_cvs (also importable as offerseal.check_text, ...)
   cli.py           offerseal keys new | init | sign | verify | check
   proof/
     jws.py         compact JWS, EdDSA only; parse refuses bad headers and issuers before any fetch
@@ -34,9 +36,10 @@ src/offerseal/
     network.py     domain_age, website: they read the lookups' results, never the network
   data/            reviewed lists (free-mail domains, link shorteners, payment hosts), brands.json
                    (big employers' hiring domains, each with a dated source) and samples.json,
-                   the synthetic example offers shown at /examples
+                   the synthetic example offers shown at /examples; skills.json (121 skills, 14 degrees,
+                   with aliases) and screen_samples.json (a synthetic JD and three CVs)
   web/
-    app.py         FastAPI: pages, JSON API, the demo issuer
+    app.py         FastAPI: pages, JSON API, the demo issuer, the CV screener, /sign and its QR endpoint
     security.py    security headers, body-size cap, rate limit, proxy-aware client address
     demo.py        "OfferSeal Demo Labs (fictional)": its key, hiring.json and two letters
     templates/     Jinja pages; no inline script or style (strict CSP)
@@ -83,9 +86,10 @@ Each check is a pure function of a `Context` (the document, its normalised text,
 
 ## The web app
 
-- Server-rendered pages; every form works without JavaScript. `app.js` only reads the code from the verify link's `#fragment`, removes it from the address bar, and submits it in a POST body.
+- Server-rendered pages; every form works without JavaScript except `/sign`. `app.js` reads the code from the verify link's `#fragment`, removes it from the address bar and submits it in a POST body; it also adds multi-file and folder upload to the screener.
+- `/sign` makes the Ed25519 key and the signature in the browser (WebCrypto). Only the finished, public code is sent, to `/api/v1/qr`, to draw its QR image; the key never leaves the browser.
 - The app serves its own `/.well-known/hiring.json` for the demo company and answers for that domain from memory, so it never fetches itself.
-- Middleware order: body cap (5 MB), security headers, rate limit on POST (30 a minute per client by default).
+- Middleware order: security headers (outermost), rate limit on POST (30 a minute per client by default; IPv6 per /64), body cap (5 MB, or 20 MB for a batch of CVs).
 - Settings, all optional, from the environment:
 
 | Variable | Default | Meaning |
@@ -94,4 +98,6 @@ Each check is a pure function of a `Context` (the document, its normalised text,
 | `OFFERSEAL_TRUSTED_PROXIES` | `0` | Proxy hops to trust in `X-Forwarded-For` (Render: `1`) |
 | `OFFERSEAL_PUBLIC_HOST` | Render's `RENDER_EXTERNAL_HOSTNAME`, else `demo.offerseal.test` | The demo company's domain |
 | `OFFERSEAL_DEMO_KEY` | a new key at start | An Ed25519 PEM, so printed demo QR codes survive restarts |
+| `OFFERSEAL_READ_SLOTS` | `2` | Uploads read (OCR) at once; others wait up to 25 s (Render free: `1`) |
+| `OFFERSEAL_CONTACT` | unset | A contact URL or email; when set, companies are also looked up on Wikidata, whose policy asks for one |
 | `FORWARDED_ALLOW_IPS` | `127.0.0.1` | uvicorn: whose `X-Forwarded-Proto` to trust (Render: `*`) |

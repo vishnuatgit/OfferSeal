@@ -109,7 +109,7 @@ def sniff(data: bytes, filename: str = "") -> str:
         return "image"
     if name.endswith(".eml") or looks_like_email(data[:20_000].decode("utf-8", "replace")):
         return "email"
-    if data.startswith(b"PK\x03\x04") and name.endswith(".docx"):
+    if name.endswith(".docx"):  # a damaged one then says "could not be opened", not "not supported"
         return "docx"
     if name.endswith(".txt") and b"\x00" not in data[:4096]:
         return "text"
@@ -247,6 +247,30 @@ def tesseract_cmd() -> str | None:
 
 
 _WORD = re.compile(r"[A-Za-z]{3,}")
+_TOKEN = re.compile(r"[^\W\d_]{2,}")
+_VOWEL = re.compile(r"[aeiouy]", re.IGNORECASE)
+
+
+def garbled(text: str) -> bool:
+    """OCR output that is mostly noise ("OOOO OO! 0000 GQOOO"): too few word-like tokens to check anything.
+    A Latin token counts when it mixes vowels and consonants; a token in another script always counts."""
+    tokens = _TOKEN.findall(text or "")
+    good = [
+        t
+        for t in tokens
+        if not t.isascii() or (_VOWEL.search(t) and not _VOWEL.fullmatch(t[0] * len(t)) and len(set(t.lower())) > 1)
+    ]
+    return len(good) < 6 or len(good) < 0.5 * max(1, len(tokens))
+
+
+@functools.cache
+def _languages() -> frozenset[str]:
+    import pytesseract
+
+    try:
+        return frozenset(pytesseract.get_languages(config=""))
+    except Exception:  # noqa: BLE001 - an old or broken Tesseract: English only
+        return frozenset({"eng"})
 
 
 def _ocr(img, seconds: float) -> str:
@@ -267,6 +291,12 @@ def _ocr(img, seconds: float) -> str:
             sparse = pytesseract.image_to_string(img, lang="eng", config="--oem 1 --psm 11", timeout=left)
             if len(_WORD.findall(sparse)) > len(_WORD.findall(text)):
                 text = sparse
+        left = seconds - (time.monotonic() - started)
+        if garbled(text) and "hin" in _languages() and left > 3:
+            # Mostly noise in English: perhaps Hindi. Only then is the slower Hindi model run.
+            hindi = pytesseract.image_to_string(img, lang="hin+eng", config="--oem 1 --psm 3", timeout=left)
+            if not garbled(hindi):
+                text = hindi
         return text
     except pytesseract.TesseractNotFoundError as exc:
         raise OcrUnavailable(OCR_MISSING) from exc

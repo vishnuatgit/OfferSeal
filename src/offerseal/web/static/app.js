@@ -568,3 +568,119 @@ const pulse = (element) => {
 
 // Presses show on iPhones too: iOS Safari only applies :active styles when the page listens for touches.
 document.addEventListener("touchstart", () => {}, { passive: true });
+
+// Sealing an offer letter in the browser (/sign). The private key is made or opened here and never sent anywhere;
+// only the finished code, which is public and printed on the letter anyway, is sent to draw its QR image.
+(() => {
+  "use strict";
+  const app = document.querySelector("[data-sign-app]");
+  if (!app) return;
+  const subtle = window.crypto && crypto.subtle;
+  const ED = { name: "Ed25519" };
+  const $ = (selector) => document.querySelector(selector);
+  const b64url = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  const utf8 = (text) => new TextEncoder().encode(text);
+  let key = null;
+
+  const supported = async () => {
+    if (!subtle) return false;
+    try { await subtle.generateKey(ED, false, ["sign"]); return true; } catch (e) { return false; }
+  };
+  const showPublic = async (privateKey) => {
+    const jwk = await subtle.exportKey("jwk", privateKey);
+    $("[data-public-x]").textContent = jwk.x;
+    $("[data-key-public]").hidden = false;
+    const kid = $("[data-kid]").value.trim() || new Date().toISOString().slice(0, 7);
+    $("[data-kid]").value = kid;
+    $("[data-to-companies]").href = `/companies?key=${encodeURIComponent(jwk.x)}&kid=${encodeURIComponent(kid)}#build`;
+  };
+  const pem = (der) => {
+    const body = btoa(String.fromCharCode(...new Uint8Array(der))).match(/.{1,64}/g).join("\n");
+    return `-----BEGIN PRIVATE KEY-----\n${body}\n-----END PRIVATE KEY-----\n`;
+  };
+  const say = (text) => { const box = $("[data-sign-error]"); box.textContent = text || ""; box.hidden = !text; };
+
+  supported().then((ok) => {
+    if (!ok) { $("[data-sign-unsupported]").hidden = false; return; }
+    app.hidden = false;
+  });
+
+  $("[data-make-key]").addEventListener("click", async () => {
+    const pair = await subtle.generateKey(ED, true, ["sign", "verify"]);
+    key = pair.privateKey;
+    const kid = $("[data-kid]").value.trim() || new Date().toISOString().slice(0, 7);
+    $("[data-kid]").value = kid;
+    const file = new Blob([pem(await subtle.exportKey("pkcs8", key))], { type: "application/x-pem-file" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(file);
+    link.download = `offerseal-key-${kid}.pem`;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(link.href), 2000);
+    $("[data-key-status]").textContent = `New key made and downloaded as ${link.download}. Keep that file safe.`;
+    await showPublic(key);
+  });
+
+  $("[data-key-file]").addEventListener("change", async (event) => {
+    const file = event.target.files[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const body = text.replace(/-----(BEGIN|END) PRIVATE KEY-----/g, "").replace(/\s+/g, "");
+      const der = Uint8Array.from(atob(body), (c) => c.charCodeAt(0));
+      key = await subtle.importKey("pkcs8", der, ED, true, ["sign"]);
+      $("[data-key-status]").textContent = `Using ${file.name}. It stays in this browser.`;
+      await showPublic(key);
+    } catch (e) {
+      key = null;
+      $("[data-key-status]").textContent = "That file isn't an OfferSeal private key (a PEM file from 'Make a new key' or 'offerseal keys new').";
+    }
+    event.target.value = "";
+  });
+
+  $("[data-sign-form]").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    say("");
+    if (!key) { say("Make a key or open your key file first (step 1)."); return; }
+    const form = new FormData(event.target);
+    const iss = String(form.get("iss")).trim().toLowerCase().replace(/^https?:\/\//, "").replace(/[/?#].*$/, "").replace(/^www\./, "").replace(/\.$/, "");
+    if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(iss)) { say("Enter your website as a plain domain, such as example.com."); return; }
+    const random = crypto.getRandomValues(new Uint8Array(8));
+    const claims = {
+      iss,
+      jti: [...random].map((b) => b.toString(16).padStart(2, "0")).join(""),
+      iat: Math.floor(Date.now() / 1000),
+      doc: "offer",
+      name: String(form.get("name")).trim(),
+      role: String(form.get("role")).trim(),
+      start: String(form.get("start")).trim(),
+      pay: String(form.get("pay")).trim(),
+    };
+    for (const name of Object.keys(claims)) if (claims[name] === "") delete claims[name];
+    const header = { alg: "EdDSA", kid: String(form.get("kid")).trim(), typ: "hiring-doc+jws" };
+    const input = `${b64url(utf8(JSON.stringify(header)))}.${b64url(utf8(JSON.stringify(claims)))}`;
+    const signature = await subtle.sign(ED, key, utf8(input));
+    const code = `${input}.${b64url(signature)}`;
+    if (code.length > 4096) { say("The details are too long for a QR code. Shorten the role or pay text."); return; }
+    const link = `${location.origin}/v#${code}`;
+    const response = await fetch("/api/v1/qr", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ link }),
+    });
+    if (!response.ok) { say("The QR code couldn't be drawn. Try again in a minute."); return; }
+    const image = await new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      response.blob().then((blob) => reader.readAsDataURL(blob));
+    });
+    $("[data-qr]").src = image;
+    $("[data-qr-download]").href = image;
+    $("[data-qr-download]").download = `offerseal-${claims.name ? claims.name.toLowerCase().replace(/[^a-z0-9]+/g, "-") : "letter"}.png`;
+    $("[data-link]").textContent = link;
+    $("#sealed-link").textContent = link;
+    $("[data-open-link]").href = link;
+    const result = $("[data-sign-result]");
+    result.hidden = false;
+    result.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+})();

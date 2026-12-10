@@ -8,13 +8,13 @@ A student holding an offer letter in India can't tell whether the company really
 
 ## The solution
 
-- **For companies, free:** publish one small file, `/.well-known/hiring.json`, on your own website. It lists your signing keys and your official hiring channels: email domains, hiring numbers, agencies, and "we never charge a fee". Then sign each offer letter; the signature goes on the letter as a QR code.
-- **For students:** scan the QR code to see who signed the letter and whether it was changed. Or check whether the number, email or agency that contacted you is one the company lists.
+- **For companies, free:** publish one small file, `/.well-known/hiring.json`, on your own website. It lists your signing keys and your official hiring channels: email domains, hiring numbers, agencies, and "we never charge a fee". Then seal each offer letter in the browser at `/sign` (nothing to install); the signature goes on the letter as a QR code. Companies can also screen CVs against a job description at `/screen`, with the matching lines quoted for every requirement.
+- **For students:** scan the QR code to see who signed the letter and whether it was changed. Or check whether the number, email or agency that contacted you is one the company lists. OfferSeal also finds the company an offer names, links its official website and says whether the offer's addresses match it.
 - **No proof?** Paste the offer or upload the PDF, and OfferSeal shows the usual warning signs (fees, payment details, OTP requests, free-mail senders, pressure, chat-only hiring, risky links), each with the exact words that triggered it.
 
 It never calls a company a fraud. A signature proves who sent a letter, not that the employer is honest, so the domain and the warning signs are always shown too. Open standards (JWS and JWK with Ed25519), no database, nothing stored.
 
-**Status: phase one (the prototype) is built.** The repository stays private until v0.1.
+**Status: v0.1 is built and being tested.** The repository stays private until v0.1.
 
 ## Run it locally
 
@@ -56,19 +56,21 @@ report.checks[0].evidence   # the quoted words behind each signal
 
 offerseal.check_file("offer.pdf")                                     # PDF, screenshot, photo, .docx, .txt or .eml
 offerseal.verify("https://…/v#eyJ…", letter_text=open("letter.txt").read())
+offerseal.screen_cvs(["cv1.pdf", "cv2.docx"], jd=open("jd.txt").read(), blind=True)  # a ranked shortlist
 ```
 
-A OfferSeal QR code is checked against the company's `hiring.json` (one HTTPS request). `online=True` also looks up the domain's age and the company's website. Nothing is stored.
+An OfferSeal QR code is checked against the company's `hiring.json` (one HTTPS request). `online=True` also looks up the domain's age, the company's website and the official website of the company the offer names (only the name is sent). Nothing is stored.
 
 ## API
 
 ```bash
 curl -s localhost:8000/api/v1/check  -H 'content-type: application/json' -d '{"text": "Pay Rs. 999 registration fee"}'
 curl -s localhost:8000/api/v1/verify -H 'content-type: application/json' -d '{"code": "<code or link>", "letter_text": ""}'
+curl -s localhost:8000/api/v1/screen -F jd='Must have: SQL, Python' -F cvs=@cv1.pdf -F cvs=@cv2.pdf
 curl -s localhost:8000/health
 ```
 
-Both POST endpoints return the same report: `proof` and `warnings` (the two summary lines), `signed` (the signed details), `checks` (each with `status`, `severity` and quoted `evidence`) and `next_steps`.
+`/api/v1/screen` takes `cvs` (files) and either `jd` or `must` and `nice` (one per line), with optional `min_cgpa` and `blind`, and returns the ranked shortlist. The check and verify endpoints return the same report: `proof` and `warnings` (the two summary lines), `signed` (the signed details), `checks` (each with `status`, `severity` and quoted `evidence`) and `next_steps`.
 
 ## Tests and the harness
 
@@ -100,7 +102,7 @@ CI fails if a fixture fails or if these results get worse than the recorded base
 2. In the new service, **Settings > Deploy Hook**: copy the URL.
 3. In GitHub, **Settings > Secrets and variables > Actions**: add the secret `RENDER_DEPLOY_HOOK_URL` with that URL, and the variable `RENDER_SERVICE_URL` with the service's address (for example `https://offerseal.onrender.com`).
 
-After that, every push to `main` that passes CI deploys. CI then waits until `/health` reports the new commit and runs `scripts/smoke.py` against the live site. Optional: set `OFFERSEAL_DEMO_KEY` in Render to a key from `offerseal keys new`, so printed demo QR codes keep working after restarts.
+After that, every push to `main` that passes CI deploys. CI then waits until `/health` reports the new commit and runs `scripts/smoke.py` against the live site. Optional: set `OFFERSEAL_DEMO_KEY` in Render to a key from `offerseal keys new`, so printed demo QR codes keep working after restarts, and `OFFERSEAL_CONTACT` to a contact URL or email to also look companies up on Wikidata (its policy asks for one).
 
 ## Documents
 

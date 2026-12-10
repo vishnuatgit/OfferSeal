@@ -10,6 +10,8 @@ The first release: proof first, warning signs second.
 - `hiring.json`: a small file at `/.well-known/hiring.json` with a company's signing keys and official hiring emails, numbers, agencies and portals (spec draft 0.1, JSON Schema).
 - A form at `/companies` that builds the file, and refuses a private key pasted by mistake.
 - Signed offer letters: an Ed25519 signature over the candidate's name, role, start date and pay, printed as a QR code with a verify link.
+- Seal a letter in the browser at `/sign`: the key is made there and never leaves the computer, so no install is needed.
+- Screen CVs against a job description at `/screen`: the requirements are read from the JD and can be edited, each CV is ranked with the lines that matched quoted, and there is a blind mode, a CSV download, an API (`/api/v1/screen`) and a library call (`offerseal.screen_cvs`). Up to 20 CVs as PDF, Word, text or photos.
 - The `offerseal` command line: `keys new`, `sign`, `verify`, `check`.
 
 **For people getting hired**
@@ -17,9 +19,13 @@ The first release: proof first, warning signs second.
 - Check any offer, signed or not: paste text, or upload a PDF, screenshot, photo, Word file, text file or email (.eml). Images are read with OCR, including dark-mode chat screenshots.
 - 22 checks that quote the words that triggered them, including fees, UPI IDs and bank details, OTP and ID requests, task scams, free-mail senders, look-alike domains, brand impersonation, pressure and secrecy, chat-only hiring, risky links, government claims, company IDs, domain age and the company website. OfferSeal never calls a company a fraud: "could not verify" is a normal result.
 - Check a recruiter's number, email, agency or link against the company's official list.
+- The company an offer names is found, with its official website (DuckDuckGo's free instant answers; only the name is sent), and the offer's email and link addresses are compared with it. A website you type in is compared the same way.
+- A photo too blurry to read says so, instead of showing no warning signs.
 - English, Hinglish and basic Hindi (Devanagari) wording.
 
 **Everywhere**
 - Offer letters are processed in memory, never stored and never logged.
-- A JSON API (`/api/v1/check`, `/api/v1/verify`) and a Python library (`offerseal.check_text`, `check_file`, `verify`).
+- A JSON API (`/api/v1/check`, `/api/v1/verify`, `/api/v1/screen`) and a Python library (`offerseal.check_text`, `check_file`, `verify`, `screen_cvs`).
+- Every text pattern runs in linear time, checked by a timing test; uploads that unpack into huge files are refused.
+- Named HireProof until 10 Dec 2026; renamed because other projects use that name.
 - 40 synthetic samples and an accuracy gate in CI.

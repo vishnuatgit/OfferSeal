@@ -40,10 +40,10 @@
     {% set others = warnings | rejectattr("id", "equalto", "official_channels") | list %}
     {% if not (mode == "recruiter" and (wk in ("none", "not_checked") or not others)) %}
     <div class="summary-row tone-{{ wk }}">
-      <span class="badge">{{ icon({"none": "check", "not_checked": "dash", "short": "question"}.get(wk, "alert")) }}</span>
+      <span class="badge">{{ icon({"none": "check", "not_checked": "dash", "short": "question", "unreadable": "question"}.get(wk, "alert")) }}</span>
       <div>
         <div class="summary-title">{{ wk == "none" and "No warning signs found" or report.warnings.text }}</div>
-        <p>{% if wk == "none" %}This does not prove the offer is real. It only means none of the usual scam signs appear in this text.{% elif wk == "not_checked" %}Only the code was checked. To look for warning signs too, paste the letter's text or check it on the home page.{% elif wk == "short" %}There are only a few words here, so there's little to look for. Paste the whole message or letter for a useful check.{% else %}{{ warnings | length }} {{ warnings | length == 1 and "check" or "checks" }} found something. Each one quotes the words that triggered it.{% endif %}</p>
+        <p>{% if wk == "none" %}This does not prove the offer is real. It only means none of the usual scam signs appear in this text.{% elif wk == "not_checked" %}Only the code was checked. To look for warning signs too, paste the letter's text or check it on the home page.{% elif wk == "short" %}There are only a few words here, so there's little to look for. Paste the whole message or letter for a useful check.{% elif wk == "unreadable" %}Most of what was read looks like noise, so warning signs could be missed. Paste the text instead, or upload a sharper screenshot.{% else %}{{ warnings | length }} {{ warnings | length == 1 and "check" or "checks" }} found something. Each one quotes the words that triggered it.{% endif %}</p>
       </div>
     </div>
     {% endif %}

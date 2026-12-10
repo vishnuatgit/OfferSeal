@@ -78,6 +78,9 @@ FEE_NOT = rx(
 # "Pay Rs 999 for processing", "transfer Rs 4,999 as onboarding amount", "299 rupaye UPI karo".
 PAY_AMOUNT = rx(r"\b(?:pay|transfer|send|deposit|remit|bhej\w*|jama kar\w*)\b[^.\n]{0,30}(?:" + AMOUNT.pattern + r")")
 UPI_AMOUNT = rx(
+    # "send 499 on GPay": a bare number, sent to a payment app
+    r"\b(?:send|pay|transfer|deposit)(?:ing)?\s{1,3}(?:rs\.?\s?|₹\s?)?\d{2,6}\b[^.\n]{0,20}"
+    r"\b(?:upi|gpay|google pay|phonepe|paytm)\b|"
     r"(?:" + AMOUNT.pattern + r")[^.\n]{0,25}\b(?:upi|gpay|google pay|phonepe|paytm)\b|"
     r"\b(?:gpay|google pay|phonepe|paytm)\b[^.\n]{0,25}(?:" + AMOUNT.pattern + r")"
 )
