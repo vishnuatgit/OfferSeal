@@ -7,8 +7,40 @@ const pulse = (element) => {
   element.addEventListener("animationend", () => element.classList.remove("pulse"), { once: true });
 };
 
+// Phone photos are often over the upload limit. Shrink one in the browser (long side at most 2600 px, which keeps
+// letters and QR codes readable) and save it as JPEG. Anything else, or a photo the browser can't open, comes back as is.
+const MB = 1048576;
+const fitImage = async (file, maxBytes) => {
+  if (file.size <= maxBytes || !/^image\/(jpeg|png|webp)$/.test(file.type)) return file;
+  try {
+    const bitmap = await createImageBitmap(file);
+    for (const [side, quality] of [[2600, 0.88], [2000, 0.8], [1600, 0.72]]) {
+      const scale = Math.min(1, side / Math.max(bitmap.width, bitmap.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(bitmap.width * scale);
+      canvas.height = Math.round(bitmap.height * scale);
+      const g = canvas.getContext("2d");
+      g.fillStyle = "#fff";
+      g.fillRect(0, 0, canvas.width, canvas.height);
+      g.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise((done) => canvas.toBlob(done, "image/jpeg", quality));
+      if (blob && blob.size <= maxBytes) {
+        return new File([blob], file.name.replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg", lastModified: file.lastModified });
+      }
+    }
+  } catch (e) { /* the browser can't decode it: leave it to the size check */ }
+  return file;
+};
+const sizeText = (bytes) => bytes < MB ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / MB).toFixed(1)} MB`;
+
 (() => {
   "use strict";
+
+  // The page is the answer to a form: make its history entry a plain one, so Back and Forward don't send the
+  // form again (the browser keeps no copy of the answer, to keep the offer private).
+  if (document.body.hasAttribute("data-posted") && history.replaceState) {
+    history.replaceState(history.state, "", location.href);
+  }
 
   // The verify link carries the signed code after "#", which browsers never send to a server.
   // Read it here, drop it from the address bar and history, and send it in a POST body.
@@ -29,6 +61,31 @@ const pulse = (element) => {
     input.addEventListener("change", () => {
       const out = document.getElementById(input.dataset.nameTarget);
       if (out) out.textContent = input.files && input.files[0] ? input.files[0].name : "";
+    });
+  }
+
+  // One file at a time (check and verify): a big photo is shrunk to fit; anything else too big is explained now,
+  // not after a long upload.
+  for (const input of document.querySelectorAll("input[type=file][data-max-mb]:not([multiple])")) {
+    const limit = Number(input.dataset.maxMb) * MB;
+    const note = document.querySelector(`[data-paste-file-msg="${input.id}"]`);
+    let busy = false;
+    input.addEventListener("change", async () => {
+      const file = input.files && input.files[0];
+      if (busy || !file || file.size <= limit || typeof DataTransfer === "undefined") return;
+      busy = true;
+      if (note) note.textContent = `Making ${file.name} smaller to upload…`;
+      const fitted = await fitImage(file, limit);
+      const list = new DataTransfer();
+      if (fitted.size <= limit) {
+        list.items.add(fitted);
+        if (note) note.textContent = `${file.name} was ${sizeText(file.size)}, so it was made smaller (${sizeText(fitted.size)}) to upload.`;
+      } else if (note) {
+        note.textContent = `${file.name} is ${sizeText(file.size)}; the limit is ${input.dataset.maxMb} MB. Upload a screenshot of the page with the offer, or paste its text.`;
+      }
+      input.files = list.files;
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+      busy = false;
     });
   }
 
@@ -326,7 +383,9 @@ const pulse = (element) => {
         return row;
       }));
     };
-    const add = (files) => {
+    // Big photos are made smaller first, then everything is checked and listed.
+    const add = async (files) => addFitted(await Promise.all([...files].map((f) => fitImage(f, maxMb * MB))));
+    const addFitted = (files) => {
       const skipped = [];
       for (const file of files) {
         if (file.name.startsWith(".")) continue; // hidden files from a folder

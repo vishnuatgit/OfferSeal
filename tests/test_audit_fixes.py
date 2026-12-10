@@ -92,3 +92,22 @@ def test_a_key_made_just_after_midnight_in_india_signs_letters_dated_the_day_bef
     just_before = int(datetime(2026, 12, 10, 18, 35, tzinfo=UTC).timestamp())  # 00:05 on 11 Dec in India
     assert _outside_key_dates(just_before, key) is None
     assert "before its key" in _outside_key_dates(int(datetime(2026, 12, 8, tzinfo=UTC).timestamp()), key)
+
+
+def test_answers_to_forms_are_marked_so_back_and_forward_do_not_send_them_again(client):
+    assert "data-posted" in client.post("/check", data={"text": "Pay Rs 999 now"}).text
+    assert "data-posted" not in client.get("/").text
+    back = client.get("/check", follow_redirects=False)
+    assert back.status_code == 303 and back.headers["location"] == "/"
+
+
+def test_too_big_uploads_get_a_page_people_can_read(client):
+    page = client.post("/check", files={"file": ("big.pdf", b"%PDF-" + b"0" * 6_000_000, "application/pdf")})
+    assert page.status_code == 413 and "text/html" in page.headers["content-type"]
+    assert "That file is too big" in page.text and 'href="/"' in page.text
+    api = client.post("/api/v1/check", content=b"x" * 6_000_000, headers={"content-type": "application/json"})
+    assert api.status_code == 413 and "too big" in api.json()["error"]
+
+
+def test_upload_fields_say_their_limit(client):
+    assert 'data-max-mb="5"' in client.get("/").text and 'data-max-mb="5"' in client.get("/v").text

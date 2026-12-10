@@ -21,6 +21,7 @@ The first release: proof first, warning signs second.
 - Check a recruiter's number, email, agency or link against the company's official list.
 - The company an offer names is found, with its official website (DuckDuckGo's free instant answers; only the name is sent), and the offer's email and link addresses are compared with it. A website you type in is compared the same way.
 - A photo too blurry to read says so, instead of showing no warning signs.
+- Phone photos over the upload limit are made smaller in the browser before they are sent; a file that can't be made smaller is explained before uploading. Back and Forward never send a form again.
 - English, Hinglish and basic Hindi (Devanagari) wording.
 
 **Everywhere**
