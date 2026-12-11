@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from offerseal.proof import jws, keys
+from offerseal.proof.college import PlacementFile
 from offerseal.proof.company import HiringFile
 
 KID = "demo-2026-12"
@@ -66,6 +67,41 @@ class Demo:
                 "job_portals": [],
                 "never_charges_candidates": True,
                 "keys": [keys.jwk_entry(self.key, KID, start="2026-12-01")],
+            }
+        )
+
+    @property
+    def college(self) -> PlacementFile:
+        """The demo college's recruiter list, served at this domain's /.well-known/placements.json."""
+        return PlacementFile.model_validate(
+            {
+                "version": "0.1",
+                "updated": "2026-12-01",
+                "college": "OfferSeal Demo College (fictional)",
+                "contact": f"placements@{self.domain}",
+                "recruiters": [
+                    {
+                        "name": ORG,
+                        "aliases": ["OfferSeal Demo Labs"],
+                        "domains": [self.domain],
+                        "visited": "2026-11-20",
+                        "roles": ["Software Engineering Intern"],
+                    },
+                    {
+                        "name": "Quanta Analytics (fictional)",
+                        "aliases": ["Quanta Analytics"],
+                        "domains": ["quanta.example"],
+                        "visited": "2026-09-03",
+                        "roles": ["Research Intern", "Data Analyst Intern"],
+                    },
+                    {
+                        "name": "Brightpath (fictional)",
+                        "aliases": ["Brightpath"],
+                        "domains": ["brightpath.example"],
+                        "visited": "2026-10-14",
+                        "roles": ["Graduate Trainee"],
+                    },
+                ],
             }
         )
 

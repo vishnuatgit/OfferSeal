@@ -31,6 +31,14 @@ def _lookups(online: bool):
     return OnlineLookups()
 
 
+def _colleges(college_domain: str | None):
+    if not college_domain:
+        return None
+    from offerseal.proof.college import college_files
+
+    return college_files()
+
+
 def read_document(data: bytes, filename: str = "", company_domain: str | None = None) -> Document:
     """The offer in a file's bytes: PDF, image, email file, or plain text (including pasted email source)."""
     from offerseal.extract import email_from_paste, extract, sniff, to_document
@@ -49,12 +57,15 @@ def check_text(
     code: str | None = None,
     online: bool = False,
     files: CompanyFiles | None = None,
+    college_domain: str | None = None,
 ) -> Report:
-    """Check an offer's text. `company_domain` is the website you know is the company's (optional)."""
+    """Check an offer's text. `company_domain` is the website you know is the company's (optional);
+    `college_domain` is your college's website, to compare the offer with its recruiter list (placements.json)."""
     doc = read_document(text.encode("utf-8"), "", company_domain)
     if code:
         doc.code = code
-    return engine.run(doc, files or OnlineCompanyFiles(), lookups=_lookups(online))
+    doc.college_domain = college_domain
+    return engine.run(doc, files or OnlineCompanyFiles(), lookups=_lookups(online), colleges=_colleges(college_domain))
 
 
 def check_file(
@@ -64,6 +75,7 @@ def check_file(
     company_domain: str | None = None,
     online: bool = False,
     files: CompanyFiles | None = None,
+    college_domain: str | None = None,
 ) -> Report:
     """Check an offer in a file: a path, or the file's bytes (then pass `filename` if you know it).
     Raises offerseal.extract.ExtractError when the file can't be read."""
@@ -72,9 +84,9 @@ def check_file(
     else:
         path = Path(file)
         data, filename = path.read_bytes(), filename or path.name
-    return engine.run(
-        read_document(data, filename, company_domain), files or OnlineCompanyFiles(), lookups=_lookups(online)
-    )
+    doc = read_document(data, filename, company_domain)
+    doc.college_domain = college_domain
+    return engine.run(doc, files or OnlineCompanyFiles(), lookups=_lookups(online), colleges=_colleges(college_domain))
 
 
 def verify(

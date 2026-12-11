@@ -39,6 +39,7 @@ India's Digital Personal Data Protection Act, 2023 governs digital personal data
 - The only things saved are counts with no personal data: checks run, kinds of warning sign, yes or no answers to "Was this right?".
 - Visitors' IP addresses are held in memory for about a minute, only for rate limiting, and are never written down. Access logs are off.
 - The CV screener is for companies screening their own applicants. The company stays responsible for having those CVs lawfully; the page reminds them.
+- A college's recruiter list (`placements.json`) holds company names and domains only. The `/college` page and the spec tell placement cells never to put students' names, results or packages in it, and to give a shared contact, not a staff member's own. The college's website, if a student gives it, is remembered in their browser only.
 - The Telegram bot's messages pass through Telegram, under Telegram's terms. The About page says so.
 
 ## 5. To do by hand before launch

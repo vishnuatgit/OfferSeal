@@ -21,6 +21,11 @@ The first release: proof first, warning signs second.
 - Check a published hiring.json at `/companies/check`: what candidates' checks will see, and what could be better.
 - The CV screener flags a CV sent twice, and shows each CV's email and phone when names are shown.
 
+**For placement cells**
+- `placements.json`: a college's list of campus recruiters and the domains each wrote from, at `/.well-known/placements.json` on the college's own website (spec draft 0.1). No student data.
+- `/college` makes the file from spreadsheet rows; `/college/<college>` is the link to share with students, and `/college/<college>/poster` a printable notice-board poster with a QR code.
+- A new check, "Your college's recruiter list": on the list, not matching (a listed name from another address, a caution), or not on the list (not a warning). The college is remembered on the student's device only. A demo college is built in.
+
 **For people getting hired**
 - Verify a signed letter by scanning its QR code with a phone camera, uploading a screenshot or pasting the code. A letter edited after signing is caught and the changed field named.
 - Check any offer, signed or not: paste text, or upload a PDF, screenshot, photo, Word file, text file or email (.eml). Images are read with OCR, including dark-mode chat screenshots.

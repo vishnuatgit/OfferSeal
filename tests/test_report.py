@@ -34,7 +34,9 @@ def test_warning_line():
 
 def test_every_check_runs_and_is_ordered():
     report = engine.run(Document(text="We are pleased to offer you the role."))
-    assert [c.id for c in report.checks] == engine.ORDER
+    assert [c.id for c in report.checks] == [n for n in engine.ORDER if n != "college_list"]
+    with_college = engine.run(Document(text="We are pleased to offer you the role.", college_domain="c.example"))
+    assert [c.id for c in with_college.checks] == engine.ORDER  # the college check only when a college was given
 
 
 def test_empty_text_marks_text_checks_not_applicable():

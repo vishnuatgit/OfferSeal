@@ -8,7 +8,7 @@
     <p>Each example follows a pattern seen in real job scams in India, or an ordinary genuine offer. All of them are made up: every person, number, payment ID and link is fictional, and the websites use the reserved <code>.example</code> ending, so none of them can be real. Where a scam example names a well-known company, it shows how scammers misuse that company's name; the company has nothing to do with it.</p>
   </div>
   <div class="examples">
-    {% for s in samples %}
+    {% for s in samples if not s.college %}
     <article class="card example">
       <div><span class="chip {{ 'chip-ok' if s.kind == 'genuine' else 'chip-serious' }}">{{ "Genuine offer" if s.kind == "genuine" else "Scam pattern" }}</span></div>
       <h2 class="as-h3">{{ s.title }}</h2>

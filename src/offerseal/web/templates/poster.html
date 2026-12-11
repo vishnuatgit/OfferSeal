@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% from "_ui.html" import icon %}
+{% block title %}Poster: {{ college.college }} · OfferSeal{% endblock %}
+{% block main %}
+<div class="wrap narrow">
+  <p class="no-print mt"><button class="btn btn-primary" type="button" data-print hidden>{{ icon("doc") }}Print or save as PDF</button> <a class="btn btn-ghost" href="/college/{{ college_site }}">Back</a></p>
+  <article class="card poster">
+    <p class="poster-college">{{ college.college }} · Placement cell</p>
+    <h1>Got a job or internship offer?</h1>
+    <p class="poster-lede">Check it before you reply or pay anything.</p>
+    <img class="poster-qr" src="/college/{{ college_site }}/qr.svg" alt="QR code that opens {{ link }}" width="240" height="240">
+    <p class="poster-link">{{ link }}</p>
+    <ul class="poster-points">
+      <li>{{ icon("check") }}Compared with our list of companies that recruited on campus</li>
+      <li>{{ icon("check") }}Warning signs quoted from the offer itself</li>
+      <li>{{ icon("check") }}Free, nothing stored, no sign-up</li>
+    </ul>
+    <p class="poster-foot">No real company asks for a fee to give you a job. Lost money? Report it at cybercrime.gov.in or call 1930.{% if college.contact %} Unsure? Ask us: {{ college.contact }}.{% endif %}</p>
+  </article>
+</div>
+{% endblock %}

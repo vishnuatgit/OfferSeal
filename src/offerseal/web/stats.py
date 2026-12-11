@@ -139,3 +139,5 @@ class Stats:
         for check in report.checks:
             if check.status == Status.WARNING:
                 self.add(f"signs.{check.id}")
+            if check.id == "college_list" and check.status != Status.NOT_APPLICABLE:
+                self.add(f"college.{check.status.value}")  # compared with a college's list: on it, not, or a mismatch

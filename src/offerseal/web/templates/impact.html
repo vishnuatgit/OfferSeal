@@ -16,6 +16,7 @@
     <div class="stat"><strong>{{ "{:,}".format(numbers.cvs) }}</strong><span>CVs screened, in {{ "{:,}".format(numbers.batches) }} {{ numbers.batches == 1 and "batch" or "batches" }}</span></div>
     <div class="stat"><strong>{% if numbers.right is not none %}{{ numbers.right }}%{% else %}–{% endif %}</strong><span>said the result was right{% if numbers.answers %} ({{ "{:,}".format(numbers.answers) }} {{ numbers.answers == 1 and "answer" or "answers" }}){% endif %}</span></div>
     <div class="stat"><strong>{{ "{:,}".format(numbers.shared) }}</strong><span>shared straight from a phone</span></div>
+    <div class="stat"><strong>{{ "{:,}".format(numbers.college) }}</strong><span>compared with a college's recruiter list, {{ "{:,}".format(numbers.college_caught) }} not matching it</span></div>
   </div>
   {% if signs %}
   <section class="card">

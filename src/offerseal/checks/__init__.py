@@ -7,6 +7,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from offerseal.lookups import AgeResult, CompanyResult, SiteResult
+from offerseal.proof.college import PlacementFile
 from offerseal.proof.company import CompanyFileError, HiringFile
 from offerseal.proof.verify import Outcome
 from offerseal.report import CheckResult, Document, Evidence, Severity, Status
@@ -25,6 +26,9 @@ class Context:
     ages: dict[str, AgeResult] = field(default_factory=dict)
     site: SiteResult | None = None
     found: CompanyResult | None = None  # the named company's official website, if looked up
+    college_domain: str | None = None  # the student's college, when they gave one
+    college: PlacementFile | None = None  # its recruiter list
+    college_error: CompanyFileError | None = None
 
 
 Check = Callable[[Context], CheckResult]
@@ -80,4 +84,4 @@ def warn_or_pass(cid: str, title: str, evidence: list[Evidence], severity: Sever
 
 
 # Registration order is report order: proof checks first.
-from offerseal.checks import more, network, proof, signs  # noqa: E402,F401
+from offerseal.checks import college, more, network, proof, signs  # noqa: E402,F401

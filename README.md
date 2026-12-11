@@ -10,9 +10,10 @@ A student holding an offer letter in India can't tell whether the company really
 
 - **For companies, free:** publish one small file, `/.well-known/hiring.json`, on your own website. It lists your signing keys and your official hiring channels: email domains, hiring numbers, agencies, and "we never charge a fee". Then seal each offer letter in the browser at `/sign` (nothing to install); the signature goes on the letter as a QR code. Companies can also screen CVs against a job description at `/screen`, with the matching lines quoted for every requirement.
 - **For students:** scan the QR code to see who signed the letter and whether it was changed. Or check whether the number, email or agency that contacted you is one the company lists. OfferSeal also finds the company an offer names, links its official website and says whether the offer's addresses match it.
+- **For placement cells, free:** publish your list of campus recruiters and the domains they wrote from as `/.well-known/placements.json` on the college's website (the `/college` page makes it from your spreadsheet rows), then share one link, `/college/<your college>`, and print the poster. Every offer a student checks is compared with the list: an offer that uses a campus recruiter's name but writes from another address is flagged. No student data goes in the file.
 - **No proof?** Paste the offer or upload the PDF, and OfferSeal shows the usual warning signs (fees, payment details, OTP requests, free-mail senders, pressure, chat-only hiring, risky links), each with the exact words that triggered it.
 
-It never calls a company a fraud. A signature proves who sent a letter, not that the employer is honest, so the domain and the warning signs are always shown too. Open standards (JWS and JWK with Ed25519), no database, nothing stored.
+It never calls a company a fraud. A signature proves who sent a letter, not that the employer is honest, so the domain and the warning signs are always shown too. Open standards (JWS and JWK with Ed25519). Offers are never stored; the only optional database holds counts.
 
 **Status: v0.1 is built and being tested.** The repository stays private until v0.1.
 
@@ -116,6 +117,7 @@ Two more optional extras:
 - [Architecture](https://github.com/vishnuatgit/OfferSeal/blob/main/docs/architecture.md): the code layout and how a check runs.
 - [Phase one plan](https://github.com/vishnuatgit/OfferSeal/blob/main/docs/phase-1-plan.md) and [build plan](https://github.com/vishnuatgit/OfferSeal/blob/main/docs/build-plan.md): what is done and what comes next.
 - [Data plan](https://github.com/vishnuatgit/OfferSeal/blob/main/docs/data-plan.md): how samples and fixtures are made, labelled and kept private.
+- [placements.json spec, draft 0.1](https://github.com/vishnuatgit/OfferSeal/blob/main/docs/placements-json.md): a college's recruiter list.
 - [Legal and ethics](https://github.com/vishnuatgit/OfferSeal/blob/main/docs/legal.md): licences, company names, synthetic data and personal data.
 - [Security](https://github.com/vishnuatgit/OfferSeal/blob/main/SECURITY.md).
 

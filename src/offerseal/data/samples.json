@@ -116,6 +116,21 @@
         "chat_only_process"
       ],
       "text": "Part-time job, work from home\nEarn Rs 3,000 to 8,000 daily by liking YouTube videos and rating hotels. No experience needed, students welcome.\nLimited seats! Join our Telegram group today: t.me/fictional-daily-tasks\nPay a refundable joining fee of Rs 499 to unlock premium tasks."
+    },
+    {
+      "id": "campus-name-misused",
+      "kind": "scam",
+      "college": true,
+      "title": "A campus recruiter's name, misused",
+      "blurb": "A fee demand that borrows the name of a company that really recruited at the college.",
+      "expected": [
+        "fee_request",
+        "free_mail_sender",
+        "payment_details",
+        "pressure_language",
+        "sensitive_request"
+      ],
+      "text": "Campus Placement - Offer Update\nDear Candidate,\nCongratulations! Quanta Analytics has selected you for the Data Analyst Intern role after the campus drive at your college.\nTo confirm your seat, pay the refundable training kit fee of Rs 1,499 to UPI ID fictional.quanta@ybl within 24 hours.\nSend your Aadhaar and marksheets to quanta.campus.hr@gmail.com. Keep this offer confidential and do not discuss it with your placement cell.\n(Synthetic example: Quanta Analytics is made up.)"
     }
   ]
 }

@@ -9,7 +9,7 @@ Phase one (the prototype) is built: steps 0–3, 6, 7 and 8 of the build plan, a
 - `docs/phase-1-plan.md`: phase one, the prototype (about 38 h by hand), step by step.
 - `docs/build-plan.md`: steps 0–10 with "done when" for each, grouped into phase one (the prototype) and phase two (the rest of v0.1).
 - `docs/data-plan.md`: how samples and signed-letter fixtures are made, labelled and kept.
-- `docs/brd.md`: business requirements and phase one acceptance; `docs/hiring-json.md`: the spec; `docs/architecture.md`: the code layout.
+- `docs/brd.md`: business requirements and phase one acceptance; `docs/hiring-json.md`: the spec; `docs/placements-json.md`: a college's recruiter list; `docs/architecture.md`: the code layout; `docs/legal.md`: licences, names, data.
 
 **Next step:** the author sets up Render (README, Deploy; optionally Neon for `/impact` and a Telegram bot), tests on a phone and finds beta users; then the repository goes public and v0.1.0 is published (docs/releasing.md). Build only when the author says so; the author decides pace.
 

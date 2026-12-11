@@ -353,6 +353,30 @@ const sizeText = (bytes) => bytes < MB ? `${Math.max(1, Math.round(bytes / 1024)
     });
   }
 
+  // The student's college website: remembered on this device only, so every later check is compared with the
+  // college's recruiter list. Clearing the box and checking an offer forgets it.
+  for (const input of document.querySelectorAll("[data-remember-college]")) {
+    const KEY = "offerseal-college";
+    try {
+      if (!input.value) {
+        const saved = localStorage.getItem(KEY) || "";
+        if (saved) {
+          input.value = saved;
+          const box = input.closest("details");
+          if (box) box.open = true;
+        }
+      }
+      if (input.value) localStorage.setItem(KEY, input.value);
+      input.form?.addEventListener("submit", () => {
+        const value = input.value.trim().slice(0, 253);
+        if (value) localStorage.setItem(KEY, value);
+        else localStorage.removeItem(KEY);
+      });
+    } catch {
+      // Storage blocked (private mode): the box still works for this check.
+    }
+  }
+
   // Print buttons (shown only when this script runs).
   for (const button of document.querySelectorAll("[data-print]")) {
     button.hidden = false;

@@ -53,6 +53,7 @@ class Document(BaseModel):
     text: str = ""
     code: str | None = None
     company_domain: str | None = None
+    college_domain: str | None = None  # the student's college website, whose recruiter list is compared
     contacts: list[Contact] = Field(default_factory=list)
     source: str = "paste"
     ocr: bool = False
