@@ -37,6 +37,7 @@ def test_pages_and_headers(client, path):
     assert r.status_code == 200
     csp = r.headers["content-security-policy"]
     assert "script-src 'self'" in csp and "unsafe-inline" not in csp and "frame-ancestors 'none'" in csp
+    assert "require-trusted-types-for 'script'" in csp and "trusted-types 'none'" in csp
     assert r.headers["x-content-type-options"] == "nosniff"
     assert "max-age" in r.headers["strict-transport-security"]
     assert r.headers["referrer-policy"] == "no-referrer"
