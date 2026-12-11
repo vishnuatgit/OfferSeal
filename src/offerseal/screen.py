@@ -305,6 +305,7 @@ class Screened(BaseModel):
     email: str | None = None  # contact details, only when names are shown (not in blind review)
     phone: str | None = None
     same_as: str | None = None  # the label of an earlier CV with the same text: sent twice
+    similar_to: str | None = None  # an earlier CV with nearly the same words: the same CV saved again, or edited
     work: list[dict] = Field(default_factory=list)  # each duty with the CV line closest in meaning; not ranked on
 
     @computed_field
@@ -399,6 +400,25 @@ def _work(text: str, duties: list[str], encode) -> list[dict]:
     return out
 
 
+NEARLY_SAME = 0.9  # share of words in common (of either CV's words) that marks the same CV saved again
+MIN_WORDS_TO_COMPARE = 40  # short CVs share too many words by chance
+
+
+def _word_set(text: str) -> frozenset[str]:
+    return frozenset(re.findall(r"[a-z0-9]+(?:[.+#][a-z0-9]+)*", text))
+
+
+def _nearly_same(text: str, earlier: list[tuple[str, frozenset[str]]]) -> str | None:
+    """The first earlier CV sharing nearly all its words with this one (a PDF and a Word copy, or a small edit)."""
+    words = _word_set(text)
+    if len(words) < MIN_WORDS_TO_COMPARE:
+        return None
+    for label, other in earlier:
+        if len(other) >= MIN_WORDS_TO_COMPARE and len(words & other) / max(len(words), len(other)) >= NEARLY_SAME:
+            return label
+    return None
+
+
 def screen(
     cvs: list[tuple[str, bytes]],
     req: Requirements,
@@ -414,6 +434,7 @@ def screen(
     results = []
     scans = 0
     seen: dict[str, str] = {}
+    near: list[tuple[str, frozenset[str]]] = []  # each CV's words, to spot the same CV saved again
     started = clock()
     for i, (name, data) in enumerate(cvs[:MAX_CVS], start=1):
         label = f"CV {i}" if blind else (name or f"CV {i}")
@@ -433,7 +454,10 @@ def screen(
             key = " ".join(read.text.lower().split())
             if key and key in seen:
                 result.same_as = seen[key]
+            else:
+                result.similar_to = _nearly_same(key, near)
             seen.setdefault(key, label)
+            near.append((label, _word_set(key)))
             if encode is not None and req.duties:
                 try:
                     result.work = _work(read.text, req.duties, encode)
@@ -480,6 +504,7 @@ def csv_rows(screening: Screening) -> list[list[str]]:
                 r.phone or "",
                 r.error
                 or (f"Same text as {r.same_as}" if r.same_as else "")
+                or (f"Nearly the same text as {r.similar_to}" if r.similar_to else "")
                 or ("Read from a photo or scan" if r.ocr else ""),
                 "",  # filled in the browser from the page's decision and notes fields; never sent
                 "",

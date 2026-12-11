@@ -1,6 +1,7 @@
 // A real browser run of /sign, the one flow that is browser code: make a key, refuse a past end date, seal a
 // letter with an end date, check its signature against the public key the page shows, then stamp a PDF and
-// check the original bytes are kept. Only the stamp sends anything (the PDF and the link) to the server.
+// check the original bytes are kept. Sealing sends nothing (the QR is drawn in the page); only the stamp sends
+// the PDF and the link to the server.
 //
 //   node scripts/browser_sign.mjs http://127.0.0.1:8000 [letter.pdf]
 //
@@ -50,7 +51,9 @@ const pending = new Map();
 ws.addEventListener("message", (e) => {
   const m = JSON.parse(e.data);
   if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); }
+  if (m.method === "Network.requestWillBeSent" && m.params.request.url.startsWith(base)) sent.push(m.params.request);
 });
+const sent = [];  // requests the page made to OfferSeal
 const send = (method, params = {}) =>
   new Promise((r) => { const n = ++id; pending.set(n, r); ws.send(JSON.stringify({ id: n, method, params })); });
 const js = async (expression) =>
@@ -70,6 +73,7 @@ const submit = () => js("document.querySelector('[data-sign-form] button[type=su
 const b64url = (s) => Buffer.from(s, "base64url");
 
 await send("Page.enable");
+await send("Network.enable");
 await send("Page.setDownloadBehavior", { behavior: "allow", downloadPath: downloads });
 await send("Page.navigate", { url: `${base}/sign` });
 await until("document.readyState === 'complete' && !!document.querySelector('[data-make-key]')", "the /sign page");
@@ -90,6 +94,7 @@ pass("a past end date is refused");
 
 // 3. Sealed with an end date: the code verifies against the page's public key.
 await fill("open_until", "2099-12-31");
+sent.length = 0;
 await submit();
 const link = await until("document.querySelector('[data-link]').textContent.trim()", "the verify link");
 const code = link.split("#")[1] || "";
@@ -103,6 +108,10 @@ const key = createPublicKey({ key: { kty: "OKP", crv: "Ed25519", x }, format: "j
 if (!verify(null, Buffer.from(`${h}.${p}`), key, b64url(s))) fail("the signature does not verify");
 if (verify(null, Buffer.from(`${h}.${p}x`), key, b64url(s))) fail("a changed code still verifies");
 pass("sealed: the signature verifies, a changed code doesn't, and the end date is 23:59:59 India time");
+await until("(() => { const i = document.querySelector('[data-qr]'); return i.complete && i.naturalWidth > 100 && i.src.startsWith('data:image/png'); })()", "the QR image");
+const posts = sent.filter((r) => r.method !== "GET");
+if (posts.length) fail(`sealing sent ${posts.map((r) => r.method + " " + r.url).join(", ")}`);
+pass("the QR code was drawn in the page: sealing sent nothing to the server");
 
 // 4. The QR code stamped onto a PDF: the original bytes stay at the start of the file.
 if (!existsSync(pdfPath)) fail(`no PDF at ${pdfPath}`);

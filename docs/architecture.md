@@ -96,12 +96,12 @@ Each check is a pure function of a `Context` (the document, its normalised text,
 
 - Server-rendered pages; every form works without JavaScript except `/sign`. `app.js` reads the code from the verify link's `#fragment`, removes it from the address bar and submits it in a POST body; it also adds multi-file and folder upload to the screener.
 - `web/stats.py` keeps impact counts: a name and a number each (`signs.fee_request = 41`), never text, names, addresses, IP addresses or times. `/impact` shows them; "Was this right?" adds a yes or a no, once per result: each result page carries a signed one-time token. Counts are saved once a minute and on shutdown, in one transaction.
-- `web/telegram.py` is the Telegram bot. Telegram posts each message to `/telegram/<secret>` with the secret in a header too; the reply is the webhook's answer, so the bot never sends anything itself. A photo or file is fetched once through `getFile` (the safe fetcher), read in memory and dropped. Each chat may send 10 messages a minute.
+- `web/telegram.py` is the Telegram bot. Telegram posts each message to `/telegram` with the secret only in its `X-Telegram-Bot-Api-Secret-Token` header, never in the address; the reply is the webhook's answer, so the bot never sends anything itself. A photo or file is fetched once through `getFile` (the safe fetcher), read in memory and dropped. Each chat may send 10 messages a minute.
 - `followup.py` drafts what a student sends next: a note asking the named company to confirm the offer, and, when there are warning signs, a cybercrime complaint with the quoted evidence and the contacts used. Both are made from the report in memory.
 - `proof/college.py` reads a college's `placements.json` (the recruiter list, docs/placements-json.md) and builds it for `/college`; `checks/college.py` compares an offer with it. The list is fetched like a company file, only when the student gives their college, and the name search is bounded (word-for-word names only, at most 100 per offer) because the list comes from someone else's website.
 - `proof/stamp.py` draws a letter's QR code onto the last page of its PDF in memory (pypdf); `proof/review.py` looks over a company's hiring.json for `/companies/check`.
 - `web/hindi.py` holds the Hindi titles for `/hi` and the Hindi summary at the top of its results (beta).
-- `/sign` makes the Ed25519 key and the signature in the browser (WebCrypto). Only the finished, public code is sent, to `/api/v1/qr`, to draw its QR image; the key never leaves the browser. Sealing from a CSV sends every code at once to `/api/v1/qr/batch` (up to 200).
+- `/sign` makes the Ed25519 key and the signature in the browser (WebCrypto). The QR images are drawn in the browser too (`static/qr.js`, checked module for module against segno in the tests), so nothing is sent while sealing, one letter or a CSV of them; the key never leaves the browser. Only stamping a PDF sends the PDF and its link to `/api/v1/stamp`. `/api/v1/qr` and `/api/v1/qr/batch` stay for scripts and other tools.
 - The app serves its own `/.well-known/hiring.json` for the demo company and answers for that domain from memory, so it never fetches itself.
 - Middleware order: security headers (outermost), rate limit on POST (30 a minute per client by default; IPv6 per /64), body cap (5 MB, or 20 MB for a batch of CVs).
 - Settings, all optional, from the environment:
@@ -115,5 +115,14 @@ Each check is a pure function of a `Context` (the document, its normalised text,
 | `OFFERSEAL_READ_SLOTS` | `2` | Uploads read (OCR) at once; others wait up to 25 s (Render free: `1`) |
 | `OFFERSEAL_CONTACT` | unset | A contact URL or email; when set, companies are also looked up on Wikidata, whose policy asks for one |
 | `OFFERSEAL_DATABASE_URL` | unset | A Postgres URL (Neon's free tier works) where the /impact counts are saved once a minute; without it they live in memory |
-| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET` | unset | Turn on the Telegram bot at `/telegram/<secret>`; the secret is 16+ letters, digits, `_` or `-`. Run `scripts/telegram_webhook.py` once after deploying |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET` | unset | Turn on the Telegram bot at `/telegram` (the secret travels in a header); the secret is 16+ letters, digits, `_` or `-`. Run `scripts/telegram_webhook.py` once after deploying |
+| `OFFERSEAL_SECRET` | a random key at start | Any long random text: keeps "Was this right?" links working after a restart (`render.yaml` makes one) |
+| `OFFERSEAL_EMBED_MODEL` | unset | The folder of the meaning model (`scripts/get_model.py`); without it, meaning matches are skipped |
+| `OFFERSEAL_GROQ_KEY` | unset | A free Groq API key: turns on AI rewrites in the CV check |
+| `OFFERSEAL_GROQ_MODEL` | `openai/gpt-oss-120b,openai/gpt-oss-20b` | Groq models to try, in order |
+| `OFFERSEAL_AI_DAILY` | `300` | AI rewrites allowed a day, across all students |
+| `TESSERACT_CMD` | found on the PATH or in its Windows folder | Where Tesseract is, for screenshots and scans |
+| `RENDER_GIT_COMMIT` | set by Render | Shown by `/health`, so the deploy job can wait for the new commit |
 | `FORWARDED_ALLOW_IPS` | `127.0.0.1` | uvicorn: whose `X-Forwarded-Proto` to trust (Render: `*`) |
+
+What each server keeps in its own memory, and so per process: the rate limits, the company-file cache (3 minutes), the keys it has seen in each company's file (for the new-key notice), used "Was this right?" tokens, and the /impact counts between saves. That is right for one instance, which is all the free plan runs. Running several would need a shared store (for example the same Postgres) for the rate limits and counts; nothing else needs one.

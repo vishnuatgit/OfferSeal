@@ -152,6 +152,12 @@ def _next_steps(report: Report, source: str = "") -> list[str]:
         steps.append(
             "Don't do paid 'tasks' and never pay or 'recharge' to unlock earnings: that is where the money goes."
         )
+    sig = report.by_id("signature")
+    if report.proof.kind == "signed" and sig and any("The key is new" in n for n in sig.notes):
+        steps.append(
+            "The key that signed this letter was added recently. Call or email the company, using contact details "
+            "from its own website, to confirm the offer before you accept it."
+        )
     if report.proof.kind == "signed":
         steps.append(
             f"Make sure {report.signed.iss if report.signed else 'the signing domain'} is really the company's "

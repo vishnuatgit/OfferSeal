@@ -60,7 +60,14 @@ The answer has the same shape as `/check`. The `signature` check says who signed
 {"cv_text": "...", "job_description": "...", "region": "auto"}
 ```
 
-`cv_text` up to 100,000 characters, `job_description` up to 20,000, `region` is `auto`, `india` or `abroad`. The answer lists `match`, `requirements`, `top` (what to fix first), `skim`, `readable`, `suggestions`, `words`, `meaning`, `notes` and more.
+`cv_text` up to 100,000 characters, `job_description` up to 20,000, `region` is `auto`, `india` or `abroad`.
+
+To send the CV as a file instead (PDF, Word, text or an image, up to 2 MB), post a form to `/api/v1/ats/file`: `cv` (the file), `job_description` and optionally `region`. The answer is the same, and also checks the file's layout and pictures:
+
+```sh
+curl -s localhost:8000/api/v1/ats/file -F cv=@my-cv.pdf -F job_description='Must have: Python, SQL'
+```
+ The answer lists `match`, `requirements`, `top` (what to fix first), `skim`, `readable`, `suggestions`, `words`, `meaning`, `notes` and more.
 
 ## POST /api/v1/screen: screen CVs for a role (multipart form)
 

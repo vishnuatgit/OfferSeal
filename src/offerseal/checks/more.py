@@ -14,7 +14,7 @@ from stdnum.in_ import pan as pan_mod
 from offerseal.checks import Context, quote, register, result, scan, warn_or_pass
 from offerseal.checks.signs import contact_emails, rx
 from offerseal.data import brands, load
-from offerseal.proof.domains import registrable, within
+from offerseal.proof.domains import registrable, site, within
 from offerseal.proof.jws import CODE_IN_TEXT
 from offerseal.report import CheckResult, Evidence, Severity, Status
 from offerseal.text import EMAIL, host_of, links, sentence_at
@@ -135,7 +135,7 @@ def brands_named(text: str) -> list[tuple[Brand, Evidence]]:
 
 
 def official(host: str, brand: Brand) -> bool:
-    return within(host, list(brand.domains)) or registrable(host) in brand.domains
+    return within(host, list(brand.domains)) or site(host) in brand.domains
 
 
 def same_name(host: str, brand: Brand) -> bool:
@@ -537,7 +537,7 @@ def email_auth(ctx: Context) -> CheckResult:
         return result(cid, title, Status.NOT_APPLICABLE, reason="Only for email files or pasted email source.")
     sender = (mail.sender or "").rsplit("@", 1)[-1]
     problems: list[Evidence] = []
-    if mail.reply_to and sender and registrable(mail.reply_to.rsplit("@", 1)[-1]) != registrable(sender):
+    if mail.reply_to and sender and site(mail.reply_to.rsplit("@", 1)[-1]) != site(sender):
         problems.append(
             Evidence(
                 quote=f"Reply-To: {mail.reply_to}", note=f"replies go to another domain than the sender's ({sender})"

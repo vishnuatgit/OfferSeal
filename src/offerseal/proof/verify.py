@@ -23,6 +23,7 @@ class Outcome:
     withdrawn: bool = False  # the company has listed this letter's ID as withdrawn
     revoked: bool = False  # the company has revoked the key that signed it
     expired_on: str | None = None  # the signed end date (exp) has passed: that day, as YYYY-MM-DD in India
+    new_key: str | None = None  # the signing key is new (YYYY-MM-DD): from its "from" date, or first seen here
 
     @property
     def iss(self) -> str | None:
@@ -102,6 +103,7 @@ def verify_code(text: str, files: CompanyFiles) -> Outcome:
         )
         return out
     out.status = Status.PASSED
+    out.new_key = _new_key(parsed.iss, key, files)
     retired = " (a retired key: still valid for letters issued while it was in use)" if key.status == "retired" else ""
     held = f", held by {key.holder}" if key.holder else ""
     out.reason = f"Signed by {parsed.iss} with key {parsed.kid!r}{held}{retired}."
@@ -134,6 +136,36 @@ def _not_allowed(doc, key, iss: str) -> str | None:
         f"{iss}'s company file allows key {key.kid!r}{holder} to sign only {allowed}, not "
         f"{DOC_NAMES.get(kind, 'this kind of document')}. Confirm with the company directly."
     )
+
+
+NEW_KEY_DAYS = 14
+
+
+def _new_key(iss: str, key, files) -> str | None:
+    """The day a key was added, when that was in the last 14 days: by the key's own "from" date, or by when this
+    server first saw it in a file it already knew. New keys are normal (keys are rotated); this is a notice, not
+    a warning, because a key added very recently is also what a hijacked website or DNS would serve."""
+    from datetime import UTC, date, datetime, timedelta
+
+    today = datetime.now(UTC).astimezone(timezone_india()).date()
+    days = []
+    try:
+        if key.from_:
+            days.append(date.fromisoformat(key.from_))
+    except ValueError:
+        pass
+    added = getattr(files, "key_added", None)
+    seen = added(iss, key.kid) if added else None
+    if seen:
+        days.append(datetime.fromtimestamp(seen, UTC).astimezone(timezone_india()).date())
+    recent = [d for d in days if timedelta(0) <= today - d < timedelta(days=NEW_KEY_DAYS)]
+    return max(recent).isoformat() if recent else None
+
+
+def timezone_india():
+    from datetime import timedelta, timezone
+
+    return timezone(timedelta(hours=5, minutes=30))
 
 
 def _outside_key_dates(iat, key) -> str | None:

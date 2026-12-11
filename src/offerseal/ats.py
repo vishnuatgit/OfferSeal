@@ -134,6 +134,23 @@ class AtsReport(BaseModel):
     facts: dict = Field(default_factory=dict, exclude=True)  # what an AI summary may use: the CV's own facts
 
 
+DOCX_PICTURE = (".png", ".jpg", ".jpeg", ".gif", ".bmp", ".tif", ".tiff", ".emf", ".wmf", ".svg", ".webp")
+
+
+def docx_pictures(docx: bytes) -> int:
+    """How many pictures a Word file holds (word/media), counted from the zip's file list without opening them."""
+    import io
+    import zipfile
+
+    try:
+        with zipfile.ZipFile(io.BytesIO(docx)) as z:
+            return sum(
+                1 for n in z.namelist()[:2000] if n.startswith("word/media/") and n.lower().endswith(DOCX_PICTURE)
+            )
+    except Exception:  # noqa: BLE001 - a picture count is a hint, never a reason to fail
+        return 0
+
+
 def pictures(pdf: bytes) -> int:
     """How many pictures the first two pages of a PDF hold (photos, logos, icons), without decoding them."""
     import io
@@ -257,7 +274,8 @@ def read_cv(data: bytes, filename: str = "") -> tuple[str, int, bool, str, Layou
 
     out = cv_text(data, filename)
     kind = sniff(data, filename)
-    return out.text, pictures(data) if kind == "pdf" else 0, out.ocr, kind, layout(data, kind)
+    count = pictures(data) if kind == "pdf" else docx_pictures(data) if kind == "docx" else 0
+    return out.text, count, out.ocr, kind, layout(data, kind)
 
 
 def _lines(text: str) -> list[str]:
@@ -819,7 +837,7 @@ def scan(
         Item(name="Phone number", ok=bool(PHONE.search(cv)), quote=_first(PHONE, lines)),
         *[Item(name=f"A “{name}” section", ok=name in headings) for name in ("Education", "Skills")],
         Item(name="A projects or experience section", ok=bool(headings & {"Projects", "Experience"})),
-        Item(name="No pictures", ok=images == 0, quote=f"{images} pictures in the PDF" if images else None),
+        Item(name="No pictures", ok=images == 0, quote=f"{images} pictures in the file" if images else None),
         *(
             [Item(name="The job's title", ok=bool(title_line), quote=_short(title_line) if title_line else None)]
             if title

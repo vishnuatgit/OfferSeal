@@ -18,7 +18,7 @@ from urllib.parse import urljoin, urlsplit
 import certifi
 import httpcore
 
-from offerseal.proof.domains import plain_domain, registrable
+from offerseal.proof.domains import plain_domain, site
 
 USER_AGENT = b"OfferSeal/0.1 (verifier)"
 REDIRECTS = {301, 302, 303, 307, 308}
@@ -141,11 +141,11 @@ class SafeFetcher:
         return host
 
     def get(self, url: str) -> bytes:
-        site = registrable(self._check_url(url))
+        owner = site(self._check_url(url))
         deadline = time.monotonic() + self.timeout
         for _ in range(self.max_redirects + 1):
             host = self._check_url(url)
-            if self.strict and registrable(host) != site:
+            if self.strict and site(host) != owner:
                 raise FetchError("it redirects to another site")
             remaining = deadline - time.monotonic()
             if remaining <= 0:

@@ -13,7 +13,7 @@ from difflib import SequenceMatcher
 from urllib.parse import quote_plus
 
 from offerseal.data import load
-from offerseal.proof.domains import registrable, within
+from offerseal.proof.domains import registrable, site, within
 from offerseal.report import CompanyMatch, Evidence
 from offerseal.text import sentence_at
 
@@ -268,7 +268,7 @@ def name_in_domains(name: str, hosts: list[str]) -> bool:
     initials = "".join(w[0] for w in words if w not in ("and", "of"))
     joined = "".join(words)
     for host in hosts:
-        label = registrable(host).split(".")[0].replace("-", "")
+        label = site(host).split(".")[0].replace("-", "")
         if any(w in label for w in distinctive) or joined in label or (len(initials) >= 2 and initials in label):
             return True
     return False
@@ -285,13 +285,13 @@ def compare(match: CompanyMatch, hosts: list[str]) -> CompanyMatch:
         return match.model_copy(update={"offer_domains": hosts[:6], "agrees": "name_absent" if absent else "none"})
     if not hosts:
         return match.model_copy(update={"agrees": "none"})
-    official = [registrable(d) for d in match.domains]
-    other = [h for h in hosts if not (within(h, match.domains) or registrable(h) in official)]
+    official = [site(d) for d in match.domains]
+    other = [h for h in hosts if not (within(h, match.domains) or site(h) in official)]
     if not other:
         return match.model_copy(update={"offer_domains": hosts[:6], "agrees": "same"})
     names = {d.split(".")[0] for d in official}
     free = [h for h in other if is_free_mail(h)]
-    similar = not free and all(registrable(h).split(".")[0] in names for h in other)
+    similar = not free and all(site(h).split(".")[0] in names for h in other)
     return match.model_copy(
         update={"offer_domains": other[:6], "agrees": "similar" if similar else "differs", "free_mail": free[:3]}
     )
