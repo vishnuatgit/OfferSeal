@@ -189,6 +189,11 @@ def build(form: dict[str, str], today: date | None = None) -> dict:
         "never_charges_candidates": bool(form.get("never_charges")),
         "keys": [_with_role(public_key(form.get("key") or "", (form.get("kid") or "").strip(), start), form)],
     }
+    withdrawn = list(dict.fromkeys(_lines(form.get("withdrawn") or "", "withdrawn letters")))
+    if any(len(x) > 64 or not re.fullmatch(r"[\w.-]+", x) for x in withdrawn):
+        raise BuildError("A withdrawn letter ID is not valid: use the letter ID shown when it was sealed.")
+    if withdrawn:
+        data["withdrawn_letters"] = withdrawn
     try:
         HiringFile.model_validate(data)
     except ValidationError as exc:

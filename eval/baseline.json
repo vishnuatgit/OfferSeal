@@ -1,22 +1,23 @@
 {
-  "recorded": "2026-12-10",
+  "recorded": "2026-12-11",
   "synthetic": true,
   "fixtures": {
     "passed": 28,
     "total": 28
   },
   "scams": {
-    "total": 20,
-    "caught": 20
+    "total": 29,
+    "caught": 29
   },
   "genuine": {
-    "total": 20,
+    "total": 26,
     "false_alarms": 0
   },
   "missed_signals": {
     "brand_impersonation": 0,
     "chat_only_process": 0,
     "company_ids": 0,
+    "easy_money": 0,
     "email_auth": 0,
     "fee_request": 0,
     "free_mail_sender": 0,

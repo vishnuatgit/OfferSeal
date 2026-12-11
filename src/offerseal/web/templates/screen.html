@@ -44,6 +44,7 @@
     {% if sample %}<input type="hidden" name="sample" value="1">{% endif %}
     {{ error_box(error) }}
     {% if note %}<div class="notice notice-caution">{{ icon("question") }}<div><p>{{ note }}</p></div></div>{% endif %}
+    {% if req and req.left_out %}<div class="notice notice-caution" role="status">{{ icon("alert") }}<div><p>Left out: {% for x in req.left_out %}&ldquo;{{ x }}&rdquo;{{ ", " if not loop.last }}{% endfor %}. OfferSeal never ranks CVs on gender, age, religion, caste, marital status or looks: they say nothing about doing the job, and screening on them is unfair and often unlawful.</p></div></div>{% endif %}
     <h2 class="h-sm">Check the requirements</h2>
     <p class="small muted">One per line. Edit, add or remove anything. Write "Power BI or Tableau" when either will do. Anything OfferSeal doesn't know is matched as written.</p>
     <div class="grid-2">

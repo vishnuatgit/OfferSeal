@@ -1,0 +1,21 @@
+{
+  "id": "seed-shot-004",
+  "label": "genuine",
+  "synthetic": true,
+  "pattern": "formal letter with CIN, GSTIN, address and an official domain, as a screenshot",
+  "expected_signals": [],
+  "must_not_fire": [
+    "fee_request",
+    "payment_details",
+    "sensitive_request",
+    "free_mail_sender",
+    "pressure_language",
+    "chat_only_process",
+    "risky_links"
+  ],
+  "source": "drawn from seed-genuine-001 by eval/make_shots.py",
+  "source_date": null,
+  "collected": "2026-12-09",
+  "consent": "n/a",
+  "form": "screenshot"
+}

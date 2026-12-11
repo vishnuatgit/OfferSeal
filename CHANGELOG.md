@@ -15,6 +15,9 @@ The first release: proof first, warning signs second.
 - The `offerseal` command line: `keys new`, `sign`, `verify`, `check`.
 - Roles on signing keys: hiring.json can say who holds each key and what it may sign, so a recruiter's or an agency's own key can be limited to interview invitations. A leaked agency key can't sign an offer. Interview invitations can be sealed too.
 - The CV screener hides names by default (blind review); one tick shows them.
+- Seal the PDF itself: when the QR code is stamped onto the letter, the signed details also hold the file's fingerprint, and a check says whether the uploaded PDF is byte for byte the one that was sealed. The stamp is added without changing the original bytes.
+- Withdraw a letter: list its letter ID under `withdrawn_letters` in hiring.json, and checks of that letter say "Withdrawn by" the company. `/sign` shows each letter's ID, and batch sealing adds a `letter_id` column.
+- The CV screener leaves out requirements about who a person is (gender, age, religion, caste, marital status, looks) and says so.
 - Seal many letters at once from a spreadsheet (CSV) on `/sign`: a ZIP with a QR code for each candidate and a list of their links, all signed in the browser.
 - Put the QR code straight onto the letter: choose its PDF and get it back with the code on the last page, made in memory.
 - Internship certificates can be sealed: they show the completion date and no pay. Keys can be limited to certificates.
@@ -29,6 +32,8 @@ The first release: proof first, warning signs second.
 **For people getting hired**
 - Check your CV against a job description at `/ats` (also `/api/v1/ats`): the match with the job's skills and degree, what a recruiter sees in the first few seconds, what an ATS needs, and what to add, remove or improve, quoting the CV's own lines. "Fix these first" puts the three changes that matter most on top, and an outlook says how the CV is likely to fare against a typical keyword screen, labelled as an estimate.
 - The CV check also looks for the job's title, measurable results, spelling of common words and tool names ("Javascript" → "JavaScript"), mixed date formats, a file type an ATS reads, and soft skills the job asks for, with an example of how to show each. It counts how often the job and the CV mention each skill, says whether the job suits a fresher (level, years asked, batch), and keeps the CV's text on the result page to edit and check again.
+- The CV check reads the file's layout: contact details only in a Word header or footer, tables and text boxes, two columns side by side in a PDF, and more than three fonts. It also explains how the match is worked out.
+- AI suggestions never get the student's name, and are dropped if they add a name, a number word or a leading role ("led", "managed") the CV didn't have.
 - AI rewrites: declarations, personal details and one-line clichés are no longer sent to the AI or rewritten (they're marked to remove instead), soft claims such as "rapid learning abilities" are thrown out, and requests name the app so Groq's network accepts them.
 - It reads the job too: India or abroad (with advice for each, such as +91 on the phone number and the degree in full for jobs abroad), the years of experience and batch asked for, 10th and 12th marks, and scam signs in the job post itself.
 - A small embedding model on the server (model2vec with potion-base-8M, MIT) matches the job's duties with the CV's lines by meaning. Optional AI rewrites of weak lines (Groq, off unless set up and ticked) send only those lines, redacted, and a rewrite that adds a number, skill or tool is thrown away.
@@ -62,4 +67,6 @@ The first release: proof first, warning signs second.
 - Pages pass an accessibility check in light and dark mode: one main heading, no skipped heading levels, labelled fields, named buttons, visible keyboard focus and readable contrast.
 - The About page lists exactly what is kept (counts only, IP addresses in memory for a minute) and says OfferSeal is not linked to any company it names; `docs/legal.md` covers licences, company names, synthetic data and personal data.
 - Named HireProof until 10 Dec 2026; renamed because other projects use that name.
-- 40 synthetic samples and an accuracy gate in CI.
+- 55 synthetic samples, 10 of them in Hinglish or Hindi and 5 screenshots, and an accuracy gate in CI with fixed floors (at least 90% of scams warned about, at most 5% of genuine offers flagged). Results are shown for each language and form.
+- Photos and scans are passed to Tesseract through a pipe, so nothing is written to disk. OCR text gets its rupee sign back (Tesseract often reads ₹ as H) and wrapped sentences joined.
+- Names and roles in a signed letter match only as whole words ("Ravi" no longer matches "Ravindra"), and a letter that signs too little to tie it to one person gets a caution.

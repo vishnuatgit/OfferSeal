@@ -36,6 +36,7 @@ log = logging.getLogger("offerseal.engine")
 ORDER = [
     "signature",
     "claims_match",
+    "sealed_file",
     "official_channels",
     "college_list",
     "brand_impersonation",
@@ -112,7 +113,12 @@ def _next_steps(report: Report, source: str = "") -> list[str]:
         if ids:
             steps.append("If you have already paid or shared details, report it at cybercrime.gov.in or call 1930.")
         return steps
-    if report.proof.kind == "mismatch":
+    if report.proof.text.startswith("Withdrawn by"):
+        steps.append(
+            "The company has withdrawn this letter. Don't act on it: ask the company, using contact details from "
+            "its own website, whether you have a newer letter."
+        )
+    elif report.proof.kind == "mismatch":
         steps.append(
             "Don't rely on this letter as it is. Ask the company, using contact details from its own website, to "
             "confirm your name, role, start date and pay."
@@ -321,7 +327,12 @@ def _run(
         )
     sig = next((c for c in checks if c.id == "signature"), None)
     report = Report(
-        proof=proof_line(sig, proof.iss if proof else None, next((c for c in checks if c.id == "claims_match"), None)),
+        proof=proof_line(
+            sig,
+            proof.iss if proof else None,
+            next((c for c in checks if c.id == "claims_match"), None),
+            withdrawn=bool(proof and proof.withdrawn),
+        ),
         warnings=_warning_line(checks, text, doc.ocr),
         signed=signed,
         company=_company(ctx, named),

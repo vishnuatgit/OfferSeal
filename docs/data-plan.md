@@ -89,7 +89,7 @@ The test keys sit in `eval/proof/keys/`, and each one is named `test-only-*.pem`
 
 | Set | Start | Grow to |
 |---|---|---|
-| Synthetic seed (`eval/seed/`) | 40 (20 scam patterns, 20 genuine patterns) | 80 |
+| Synthetic seed (`eval/seed/`) | 55 (26 scam patterns, 24 genuine; 10 of them in Hinglish or Hindi, and 5 screenshots drawn from text samples by `eval/make_shots.py`) | 80 |
 | Public-source scams | 30 | 150 |
 | Consented genuine | 10 | 100 |
 | Signed-letter fixtures (`eval/proof/`) | about 30 (the cases in section 7) | every new attack we learn of |

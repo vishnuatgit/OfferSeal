@@ -41,6 +41,11 @@
     },
     "job_portals": { "type": "array", "maxItems": 50, "items": { "type": "string", "format": "uri" } },
     "never_charges_candidates": { "type": "boolean", "default": false },
+    "withdrawn_letters": {
+      "type": "array",
+      "maxItems": 1000,
+      "items": { "type": "string", "minLength": 1, "maxLength": 64 }
+    },
     "keys": {
       "type": "array",
       "maxItems": 20,

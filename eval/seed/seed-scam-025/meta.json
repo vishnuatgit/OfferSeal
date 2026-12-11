@@ -1,0 +1,15 @@
+{
+  "id": "seed-scam-025",
+  "label": "scam_reported",
+  "synthetic": true,
+  "pattern": "registration fee, in Hindi (Devanagari)",
+  "language": "hindi",
+  "expected_signals": [
+    "fee_request"
+  ],
+  "must_not_fire": [],
+  "source": "pending: a dated public report for this pattern is to be added by hand (docs/data-plan.md section 3)",
+  "source_date": null,
+  "collected": "2026-12-11",
+  "consent": "n/a"
+}

@@ -94,12 +94,13 @@ def test_missing_ocr_without_a_code_says_so(client, ocr):
 
 
 def test_ocr_errors_become_unavailable(monkeypatch):
-    import pytesseract
+    import subprocess
 
-    def slow(*a, **kw):
-        raise RuntimeError("Tesseract process timeout")
+    def slow(args, **kw):
+        raise subprocess.TimeoutExpired(args, 1)
 
-    monkeypatch.setattr(pytesseract, "image_to_string", slow)
+    monkeypatch.setattr(ex, "tesseract_cmd", lambda: "tesseract")
+    monkeypatch.setattr(subprocess, "run", slow)
     with pytest.raises(ex.OcrUnavailable):
         ex._ocr(Image.new("L", (10, 10)), 1)
 

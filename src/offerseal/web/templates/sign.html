@@ -6,7 +6,7 @@
   <div class="page-head">
     <div class="eyebrow">For people hiring</div>
     <h1>Seal an offer letter</h1>
-    <p>Make a key, fill in the candidate's details, and print the QR code on the letter. Your private key never leaves this browser.</p>
+    <p>Make a key, fill in the candidate's details, and print the QR code on the letter. Your private key never leaves this browser. To draw the QR code, the finished verify link (the candidate's signed details, which anyone who scans the code can read) is sent to OfferSeal and dropped at once.</p>
   </div>
 
   <div class="notice notice-caution" data-sign-unsupported hidden>{{ icon("alert") }}<div><p>This browser can't make Ed25519 signatures yet. Use a current Chrome, Edge, Brave, Firefox or Safari, or the command-line tool on the <a href="/companies">companies page</a>.</p></div></div>
@@ -76,6 +76,7 @@
       <div>
         <p class="small muted">Verify link (also print it under the QR code):</p>
         <p class="mono break small" data-link></p>
+        <p class="small muted">Letter ID: <span class="mono" data-letter-id></span>. Keep it with your records: to withdraw this one letter later, list this ID in your hiring.json.</p>
         <div class="file-actions">
           <a class="btn btn-primary btn-sm" data-qr-download download="offerseal-qr.png" href="#">{{ icon("doc") }}Download the QR code</a>
           <button class="btn btn-ghost btn-sm" type="button" data-copy="sealed-link">{{ icon("clipboard") }}<span>Copy the link</span></button>
@@ -84,7 +85,7 @@
       </div>
     </div>
     <div class="stamp-box">
-      <p class="small"><strong>Or put the QR code straight onto your letter.</strong> Choose the letter's PDF: the code goes in the bottom-right corner of its last page. The PDF is changed in memory and sent back; nothing is kept.</p>
+      <p class="small"><strong>Or put the QR code straight onto your letter.</strong> Choose the letter's PDF: the code goes in the bottom-right corner of its last page, and it also seals the file itself, so every word can be checked. The PDF and its signed details are sent to OfferSeal to add the code, changed in memory and sent back; nothing is kept.</p>
       <label class="btn btn-ghost btn-sm" for="stamp-file">{{ icon("upload") }}Choose the letter PDF</label>
       <input class="file-input" id="stamp-file" type="file" accept="application/pdf,.pdf" data-stamp-file>
       <span class="small muted" data-stamp-status role="status" aria-live="polite"></span>

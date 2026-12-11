@@ -87,12 +87,13 @@ def seed_dirs() -> list[Path]:
 
 
 def _sample(folder: Path) -> Path:
-    return next(p for p in (folder / "sample.txt", folder / "sample.eml") if p.exists())
+    return next(p for p in (folder / "sample.txt", folder / "sample.eml", folder / "sample.png") if p.exists())
 
 
 def load_seed(folder: Path) -> tuple[dict, str]:
     meta = json.loads((folder / "meta.json").read_text(encoding="utf-8"))
-    return meta, _sample(folder).read_text(encoding="utf-8")
+    path = _sample(folder)
+    return meta, "" if path.suffix == ".png" else path.read_text(encoding="utf-8")
 
 
 def seed_report(folder: Path) -> Report:

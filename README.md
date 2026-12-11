@@ -85,16 +85,18 @@ python scripts/smoke.py http://127.0.0.1:8000   # end-to-end test of a running c
 
 `scripts/smoke.py` uses only the standard library. It opens every page, checks the security headers, runs example offers, verifies both demo letters, uploads a photo of a QR code and an email file, and calls the API. CI runs it inside the Docker image and against the live site after each deploy.
 
-**Harness results, 10 Dec 2026. All samples are synthetic: these numbers show the checks are wired correctly, not how well they work on real offers.** The seed samples were written alongside the rules, so they are not a fair test. A real, consented set is the next step (see the [data plan](https://github.com/vishnuatgit/OfferSeal/blob/main/docs/data-plan.md)).
+**Harness results, 11 Dec 2026. All samples are synthetic: these numbers show the checks are wired correctly, not how well they work on real offers.** The seed samples were written alongside the rules, so they are not a fair test. A real, consented set is the next step (see the [data plan](https://github.com/vishnuatgit/OfferSeal/blob/main/docs/data-plan.md)).
 
 | Set | Result |
 |---|---|
 | Signed-letter fixtures (`eval/proof/`) | 28 of 28 give their expected result |
-| Seed scams with at least one warning (`eval/seed/`) | 20 of 20 |
-| Seed genuine offers with a false alarm | 0 of 20 (2 hard cases get an expected caution) |
-| Time per sample, offline (p95) | under 10 ms |
+| Seed scams with at least one warning (`eval/seed/`) | 29 of 29 |
+| Seed genuine offers with a false alarm | 0 of 26 (2 hard cases get an expected caution) |
+| Of those: Hinglish and Hindi | scams 6 of 6 warned, genuine 0 of 4 flagged |
+| Of those: screenshots, read by OCR | scams 3 of 3 warned, genuine 0 of 2 flagged |
+| Time per sample, offline (p95) | under 10 ms for text, about 1 s for a screenshot |
 
-CI fails if a fixture fails or if these results get worse than the recorded baseline (`eval/baseline.json`). After a change that improves them, record the new baseline with `python -m eval.run --update-baseline`.
+CI fails if a fixture fails, if these results get worse than the recorded baseline (`eval/baseline.json`), or if they fall below fixed floors (at least 90% of scams warned about, at most 5% of genuine offers flagged). CI installs Tesseract for this step, so the screenshots are read there too. After a change that improves them, record the new baseline with `python -m eval.run --update-baseline`.
 
 ## Deploy (Render, free)
 
@@ -114,7 +116,7 @@ Three more optional extras:
 ## Documents
 
 - [Business requirements (BRD)](https://github.com/vishnuatgit/OfferSeal/blob/main/docs/brd.md): the problem, the solution, requirements and phase one acceptance.
-- [Scope](https://github.com/vishnuatgit/OfferSeal/blob/main/docs/scope.md): the full design, the 22 checks, privacy, measurement and the dated market check.
+- [Scope](https://github.com/vishnuatgit/OfferSeal/blob/main/docs/scope.md): the full design, the 22 checks built and 3 planned, privacy, measurement and the dated market check.
 - [hiring.json spec, draft 0.1](https://github.com/vishnuatgit/OfferSeal/blob/main/docs/hiring-json.md), with a [JSON Schema](https://github.com/vishnuatgit/OfferSeal/blob/main/docs/hiring.schema.json) and an [example](https://github.com/vishnuatgit/OfferSeal/blob/main/docs/examples/hiring.json).
 - [Architecture](https://github.com/vishnuatgit/OfferSeal/blob/main/docs/architecture.md): the code layout and how a check runs.
 - [Phase one plan](https://github.com/vishnuatgit/OfferSeal/blob/main/docs/phase-1-plan.md) and [build plan](https://github.com/vishnuatgit/OfferSeal/blob/main/docs/build-plan.md): what is done and what comes next.

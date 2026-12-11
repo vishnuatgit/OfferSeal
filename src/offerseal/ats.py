@@ -128,6 +128,7 @@ class AtsReport(BaseModel):
     fit: list[Item] = Field(default_factory=list)  # does the job suit a fresher: level, years, batch
     soft: list[Item] = Field(default_factory=list)  # soft skills the job asks for, and the CV line that shows each
     counts: dict[str, list[int]] = Field(default_factory=dict)  # skill -> [times in the job, times in the CV]
+    points: list[int] | None = None  # [points the CV got, points possible], behind the match %
     job_warnings: list[dict] = Field(default_factory=list)  # scam signs in the job description itself
     rewrite: list[str] = Field(default_factory=list, exclude=True)  # weak lines an AI rewrite could help
     facts: dict = Field(default_factory=dict, exclude=True)  # what an AI summary may use: the CV's own facts
@@ -149,15 +150,114 @@ def pictures(pdf: bytes) -> int:
         return 0
 
 
-def read_cv(data: bytes, filename: str = "") -> tuple[str, int, bool, str]:
-    """A CV file's text, how many pictures it has, whether it was read with OCR, and its kind (pdf, docx, text,
-    image...). Raises ExtractError."""
+class Layout(BaseModel):
+    """How a CV file is laid out, where that trips up an ATS. None means not known for this kind of file."""
+
+    contact_only_in_header: bool | None = None  # Word: email or phone only in a header or footer
+    tables: int | None = None  # Word: tables
+    text_boxes: int | None = None  # Word: text boxes
+    columns: bool | None = None  # PDF: text set in two columns side by side
+    fonts: list[str] | None = None  # PDF: font families on the first two pages
+
+
+SYMBOL_FONTS = re.compile(r"symbol|wingding|dingbat|fontawesome|icon", re.I)
+FONT_STYLE = re.compile(
+    r"(?:[-,]?(?:bold|italic|oblique|regular|light|medium|semibold|black|heavy|condensed|book)|(?:ps)?mt)+$",
+    re.I,
+)
+WORD_PART = re.compile(r"^word/(header|footer)\d*\.xml$")
+XML_TAG = re.compile(r"<[^>]{0,2000}>")
+MAX_XML = 8_000_000
+
+
+def layout(data: bytes, kind: str) -> Layout:
+    """The layout facts an ATS cares about, read without changing anything. Never raises: a layout fact is a
+    hint, never a reason to fail."""
+    try:
+        if kind == "docx":
+            return _docx_layout(data)
+        if kind == "pdf":
+            return _pdf_layout(data)
+    except Exception:  # noqa: BLE001 - see the docstring
+        return Layout()
+    return Layout()
+
+
+def _docx_layout(data: bytes) -> Layout:
+    import io
+    import zipfile
+
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        infos = {i.filename: i for i in z.infolist()[:1000]}
+
+        def read(name: str) -> str:
+            info = infos.get(name)
+            if info is None or info.file_size > MAX_XML:
+                return ""
+            return z.read(name).decode("utf-8", "replace")
+
+        body = read("word/document.xml")
+        edges = " ".join(XML_TAG.sub(" ", read(n)) for n in infos if WORD_PART.match(n))
+    body_text = XML_TAG.sub(" ", body)
+    contact_rx = (EMAIL, PHONE)
+    in_edges = any(rx.search(edges) for rx in contact_rx)
+    in_body = any(rx.search(body_text) for rx in contact_rx)
+    return Layout(
+        contact_only_in_header=in_edges and not in_body,
+        tables=body.count("<w:tbl>") + body.count("<w:tbl "),
+        text_boxes=body.count("<w:txbxContent"),
+    )
+
+
+def _pdf_layout(data: bytes) -> Layout:
+    import io
+
+    from pypdf import PdfReader
+
+    from offerseal.extract import MAX_PAGE_STREAM
+
+    reader = PdfReader(io.BytesIO(data))
+    families: dict[str, None] = {}
+    side_by_side = 0
+    for n, page in enumerate(reader.pages[:2]):
+        fonts = page.get("/Resources", {}).get_object().get("/Font", {}).get_object()
+        for ref in list(fonts.values())[:40]:
+            name = str(ref.get_object().get("/BaseFont", "")).lstrip("/")
+            name = re.sub(r"^[A-Z]{6}\+", "", name)
+            family = FONT_STYLE.sub("", name.split(",")[0]).rstrip("-,") or name
+            if family and not SYMBOL_FONTS.search(family):
+                families.setdefault(family, None)
+        contents = page.get_contents()
+        if n == 0 and (contents is None or len(contents.get_data()) <= MAX_PAGE_STREAM):
+            side_by_side = _rows_in_two_columns(page)
+    return Layout(columns=side_by_side >= 5, fonts=list(families))
+
+
+def _rows_in_two_columns(page) -> int:
+    """Rows of the page where text of 3 or more words starts in both its left and its right part: a CV laid out
+    in two columns has many, a one-column CV with dates on the right has none (dates are short)."""
+    width = float(page.mediabox.width) or 1.0
+    starts: dict[int, list[float]] = {}
+
+    def visit(text, cm, tm, font, size):
+        if len(text.split()) >= 3:
+            x = tm[4] * cm[0] + tm[5] * cm[2] + cm[4]
+            y = tm[4] * cm[1] + tm[5] * cm[3] + cm[5]
+            starts.setdefault(round(y / 4), []).append(x / width)
+
+    page.extract_text(visitor_text=visit)
+    return sum(1 for xs in starts.values() if min(xs) < 0.35 and max(xs) > 0.45)
+
+
+def read_cv(data: bytes, filename: str = "") -> tuple[str, int, bool, str, Layout]:
+    """A CV file's text, how many pictures it has, whether it was read with OCR, its kind (pdf, docx, text,
+    image...) and its layout. Raises ExtractError."""
     from offerseal.extract import sniff
     from offerseal.screen import cv_text
 
     out = cv_text(data, filename)
     kind = sniff(data, filename)
-    return out.text, pictures(data) if kind == "pdf" else 0, out.ocr, kind
+    return out.text, pictures(data) if kind == "pdf" else 0, out.ocr, kind, layout(data, kind)
 
 
 def _lines(text: str) -> list[str]:
@@ -398,6 +498,89 @@ def _project_order(lines: list[str], jd: str, encode) -> Suggestion | None:
     )
 
 
+def _layout_items(lay: Layout) -> list[tuple[Item, Suggestion | None]]:
+    """Checklist items, and a tip for each one that fails, for the layout facts that are known."""
+    out: list[tuple[Item, Suggestion | None]] = []
+    if lay.contact_only_in_header is not None:
+        out.append(
+            (
+                Item(name="Contact details in the main text", ok=not lay.contact_only_in_header),
+                Suggestion(
+                    kind="improve",
+                    title="Move your email and phone out of the header",
+                    detail="They are only in the Word header or footer, which many ATS skip. Put them in the "
+                    "first line of the page itself.",
+                    priority=1,
+                )
+                if lay.contact_only_in_header
+                else None,
+            )
+        )
+    if lay.tables is not None:
+        boxes = (lay.tables or 0) + (lay.text_boxes or 0)
+        parts = [f"{lay.tables} table{'s' * (lay.tables != 1)}"] if lay.tables else []
+        parts += [f"{lay.text_boxes} text box{'es' * (lay.text_boxes != 1)}"] if lay.text_boxes else []
+        out.append(
+            (
+                Item(name="No tables or text boxes", ok=boxes == 0, quote=", ".join(parts) or None),
+                Suggestion(
+                    kind="improve",
+                    title="Write it as plain lines, not tables or text boxes",
+                    detail="Your CV has " + " and ".join(parts) + ". Many ATS read tables and text boxes out of "
+                    "order or skip them. Plain headings and lines read the same everywhere.",
+                    priority=2,
+                )
+                if boxes
+                else None,
+            )
+        )
+    if lay.columns is not None:
+        out.append(
+            (
+                Item(name="One column", ok=not lay.columns, quote="two columns side by side" if lay.columns else None),
+                Suggestion(
+                    kind="improve",
+                    title="Use one column",
+                    detail="Your CV is set in two columns side by side. An ATS reads across the page, so lines "
+                    "from both columns can get mixed together. One column reads the same everywhere.",
+                    priority=2,
+                )
+                if lay.columns
+                else None,
+            )
+        )
+    if lay.fonts is not None and lay.fonts:
+        many = len(lay.fonts) > 3
+        out.append(
+            (
+                Item(name="2 or 3 fonts at most", ok=not many, quote=", ".join(lay.fonts[:6])),
+                Suggestion(
+                    kind="improve",
+                    title="Use fewer fonts",
+                    detail=f"Your CV uses {len(lay.fonts)} fonts ({', '.join(lay.fonts[:6])}). One or two common "
+                    "fonts, such as Calibri or Arial, look cleaner and read reliably.",
+                    priority=4,
+                )
+                if many
+                else None,
+            )
+        )
+    return out
+
+
+def _owner(lines: list[str]) -> str:
+    """The CV owner's name: its first line, when that looks like a name (2 to 5 words, no digits or @)."""
+    first = re.sub(r"\([^)]*\)", " ", lines[0] if lines else "").strip(" |,-")
+    words = first.split()
+    if (
+        1 <= len(words) <= 5
+        and not re.search(r"[\d@/:]", first)
+        and all(w[0].isupper() for w in words if w[0].isalpha())
+    ):
+        return first
+    return ""
+
+
 def apply_ai(report: AtsReport, pairs: list[tuple[str, str]], summary: str | None) -> None:
     """Adds AI rewrites and a summary to a report, replacing the server's own rewrites of the same lines."""
     done = {old for old, _ in pairs}
@@ -440,6 +623,7 @@ def scan(
     region: Literal["auto", "india", "abroad"] = "auto",
     check_job: bool = True,
     file_kind: str | None = None,
+    file_layout: Layout | None = None,
 ) -> AtsReport:
     """`cv` and `jd` are plain text. `images` is how many pictures the CV's PDF has; `ocr` says the text was read
     from a photo or scan. `encode` is the meaning model's encode function (meaning.encoder()), if there is one.
@@ -839,6 +1023,10 @@ def scan(
                 priority=3,
             )
         )
+    for item, tip in _layout_items(file_layout or Layout()):
+        readable.append(item)
+        if tip:
+            suggestions.append(tip)
     if file_kind is not None:
         readable.insert(
             0,
@@ -1014,6 +1202,7 @@ def scan(
             "degree": [t.name for t in known() if t.kind == "degree" and t.pattern.search(cv[:20_000])][:3],
             "projects": [_short(line, 120) for line in _projects(lines)[:4]],
             "has_summary": any(SUMMARY.match(line) for line in lines[:12]),
+            "owner": _owner(lines),  # only so the AI request can take the name out
         },
         region=region,
         region_found=region_found,
@@ -1021,6 +1210,7 @@ def scan(
         fit=fit,
         soft=soft,
         counts=counts,
+        points=[got, weight] if match is not None else None,
         outlook=outlook,
         good=good[:4],
         job_warnings=job_warnings(jd) if check_job and jd.strip() else [],

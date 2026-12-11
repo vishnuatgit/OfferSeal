@@ -23,8 +23,14 @@ def normalise(text: str) -> str:
 
 
 def fold(text: str) -> str:
-    """Casefold and collapse whitespace, for comparisons."""
-    return re.sub(r"\s+", " ", text.casefold()).strip()
+    """NFKC, casefold and collapse whitespace, for comparisons."""
+    return re.sub(r"\s+", " ", unicodedata.normalize("NFKC", text).casefold()).strip()
+
+
+def has_words(needle: str, text: str) -> bool:
+    """Whether folded `needle` appears in folded `text` as whole words: "Ravi" is not found in "Ravina"."""
+    needle = fold(needle)
+    return bool(needle) and re.search(r"(?<!\w)" + re.escape(needle) + r"(?!\w)", text) is not None
 
 
 EMAIL = re.compile(

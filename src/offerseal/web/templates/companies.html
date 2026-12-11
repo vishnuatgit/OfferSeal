@@ -98,6 +98,10 @@ offerseal sign --key hiring-key.pem --kid 2026-12 --iss example.com \
         <textarea name="portals" rows="2" spellcheck="false" placeholder="https://www.naukri.com/…">{{ form.portals or '' }}</textarea>
         <span class="hint">One web address per line.</span>
       </label>
+      <label class="field"><span>Withdrawn letters (optional)</span>
+        <textarea name="withdrawn" rows="2" spellcheck="false" placeholder="9f3a1c0b2d4e5f60">{{ form.withdrawn or '' }}</textarea>
+        <span class="hint">To take back one sealed letter without changing your key, put its letter ID here, one per line. Anyone who checks it then sees it was withdrawn.</span>
+      </label>
       <label class="field"><span>Key name (kid)</span>
         <input type="text" name="kid" maxlength="64" value="{{ form.kid or '' }}" placeholder="Taken from the key, or this month" autocomplete="off" spellcheck="false">
       </label>
