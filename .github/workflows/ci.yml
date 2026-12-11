@@ -51,6 +51,8 @@ jobs:
           python-version: ${{ matrix.python-version }}
           cache: pip
       - run: pip install -r requirements.txt -e ".[dev]"
+      - name: Type check
+        run: mypy
       - run: pytest --cov=offerseal --cov-report=term-missing --cov-fail-under=92
       # The accuracy gate: fails if a fixture fails, the (synthetic) seed results get worse than eval/baseline.json,
       # or they fall below fixed floors. Tesseract is installed only here, so the screenshot samples are read too.

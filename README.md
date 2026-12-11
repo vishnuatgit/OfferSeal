@@ -82,6 +82,7 @@ Every field, answer and error is in [docs/api.md](docs/api.md).
 ```bash
 pytest --cov=offerseal          # every unit test
 ruff check src tests eval scripts
+mypy                            # type check of src/
 python -m eval.run --gate       # fixture results, recall, false alarms; fails if worse than eval/baseline.json
 python scripts/smoke.py http://127.0.0.1:8000   # end-to-end test of a running copy
 node scripts/browser_sign.mjs http://127.0.0.1:8000   # /sign in headless Chrome (Node 22+)

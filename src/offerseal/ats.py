@@ -631,41 +631,8 @@ def apply_ai(report: AtsReport, pairs: list[tuple[str, str]], summary: str | Non
     report.suggestions.sort(key=lambda x: x.priority)
 
 
-def scan(
-    cv: str,
-    jd: str,
-    *,
-    images: int = 0,
-    ocr: bool = False,
-    encode=None,
-    region: Literal["auto", "india", "abroad"] = "auto",
-    check_job: bool = True,
-    file_kind: str | None = None,
-    file_layout: Layout | None = None,
-) -> AtsReport:
-    """`cv` and `jd` are plain text. `images` is how many pictures the CV's PDF has; `ocr` says the text was read
-    from a photo or scan. `encode` is the meaning model's encode function (meaning.encoder()), if there is one.
-    `region` is where the job is; "auto" reads it from the job description. `check_job` also looks for scam signs
-    in the job description."""
-    cv, jd = normalise(cv), normalise(jd)
-    found_region, region_found = region_of(jd)
-    if region == "auto":
-        region = found_region
-    else:
-        region_found = False
-    abroad = region == "abroad"
-    req = parse_jd(jd)
-    screened = screen_text(cv, req, "Your CV", ocr=ocr)
-    lines = _lines(cv)
-    top = _top(lines)
-    top_text = "\n".join(top)
-    words = len(WORDS.findall(cv))
-    headings = {
-        h for h in (_heading(line) or (":" in line[:30] and _heading(line.split(":", 1)[0])) for line in lines) if h
-    }
-    suggestions: list[Suggestion] = []
-
-    # ---- the match: must-haves count twice, nice-to-haves and the job's title once ----
+def _the_match(*, cv, encode, jd, lines, req, screened, suggestions):
+    """Part of the CV check: the match: must-haves count twice, nice-to-haves and the job's title once."""
     title = coach.job_title(jd)
     title_line = coach.title_in(cv, title)
     weight = 2 * len(screened.must) + len(screened.nice) + (1 if title else 0)
@@ -784,8 +751,11 @@ def scan(
                 detail=f"The job asks for a CGPA of {req.min_cgpa:g} or more, and screeners look for the number.",
             )
         )
+    return counts, got, match, school, title, title_line, weight, work
 
-    # ---- the 7-second view ----
+
+def _skim(*, headings, lines, screened, suggestions, top, top_text):
+    """Part of the CV check: the 7-second view."""
     first = lines[0] if lines else ""
     must_names = [f.name for f in screened.must if f.found and (t := term_for(f.name)) and t.kind != "degree"]
     top_found = [n for n in must_names if (t := term_for(n)) and t.pattern.search(top_text)]
@@ -828,8 +798,11 @@ def scan(
                 "look for. Keep them in the top third of the page.",
             )
         )
+    return skim
 
-    # ---- what an ATS can read ----
+
+def _readable(*, abroad, cv, headings, images, lines, ocr, suggestions, title, title_line, words):
+    """Part of the CV check: what an ATS can read."""
     readable = [
         Item(name="Text an ATS can read", ok=not ocr and words >= 30),
         Item(name="Length", ok=150 <= words <= 900, quote=f"{words} words"),
@@ -920,8 +893,11 @@ def scan(
                 priority=2,
             )
         )
+    return readable
 
-    # ---- what doesn't belong ----
+
+def _not_belonging(*, abroad, lines, suggestions):
+    """Part of the CV check: what doesn't belong."""
     for what, rx in ID_NUMBERS:
         line = _first(rx, lines)
         if line:
@@ -983,7 +959,9 @@ def scan(
             )
         )
 
-    # ---- how the lines are written ----
+
+def _writing(*, lines, suggestions, work):
+    """Part of the CV check: how the lines are written."""
     body = [line for line in lines[1:] if len(line.split()) >= 6 and not _heading(line)]
     weak = [line for line in body if WEAK_START.match(line)]
     tries = {line: new for line in weak if (new := coach.strengthen(line))}
@@ -1021,8 +999,11 @@ def scan(
                 quotes=[_short(line) for line in long[:2]],
             )
         )
-    # ---- the fit: experience, batch, school marks ----
-    # ---- content: measurable results, spelling, dates, soft skills ----
+    return plain, weak
+
+
+def _content(*, cv, file_kind, file_layout, jd, lines, readable, suggestions):
+    """Part of the CV check: content: measurable results, spelling, dates, soft skills."""
     with_numbers = [line for line in _work_lines(lines) if DIGIT.search(line)]
     readable.append(
         Item(name="Measurable results", ok=len(with_numbers) >= 2, quote=f"{len(with_numbers)} lines with numbers")
@@ -1080,8 +1061,11 @@ def scan(
                 name="A file type an ATS reads (PDF or Word)", ok=file_kind in ("pdf", "docx", "text"), quote=file_kind
             ),
         )
+    return soft
 
-    # ---- the fit: does the job suit a fresher ----
+
+def _fit(*, jd, lines, req, school, suggestions, title):
+    """Part of the CV check: the fit: does the job suit a fresher."""
     fit = []
     job_level = coach.level(jd, title)
     fit.append(
@@ -1149,8 +1133,11 @@ def scan(
                 priority=1,
             )
         )
+    return fit, notes
 
-    # ---- applying abroad ----
+
+def _abroad(*, abroad, cv, jd, lines, screened, suggestions):
+    """Part of the CV check: applying abroad."""
     if abroad:
         phone = _first(PHONE, lines)
         if phone and not CODE.search(phone):
@@ -1195,6 +1182,86 @@ def scan(
                 )
             )
 
+
+def scan(
+    cv: str,
+    jd: str,
+    *,
+    images: int = 0,
+    ocr: bool = False,
+    encode=None,
+    region: Literal["auto", "india", "abroad"] = "auto",
+    check_job: bool = True,
+    file_kind: str | None = None,
+    file_layout: Layout | None = None,
+) -> AtsReport:
+    """`cv` and `jd` are plain text. `images` is how many pictures the CV's PDF has; `ocr` says the text was read
+    from a photo or scan. `encode` is the meaning model's encode function (meaning.encoder()), if there is one.
+    `region` is where the job is; "auto" reads it from the job description. `check_job` also looks for scam signs
+    in the job description."""
+    cv, jd = normalise(cv), normalise(jd)
+    found_region, region_found = region_of(jd)
+    if region == "auto":
+        region = found_region
+    else:
+        region_found = False
+    abroad = region == "abroad"
+    req = parse_jd(jd)
+    screened = screen_text(cv, req, "Your CV", ocr=ocr)
+    lines = _lines(cv)
+    top = _top(lines)
+    top_text = "\n".join(top)
+    words = len(WORDS.findall(cv))
+    headings = {
+        h for h in (_heading(line) or (":" in line[:30] and _heading(line.split(":", 1)[0])) for line in lines) if h
+    }
+    suggestions: list[Suggestion] = []
+
+    # ---- the match: must-haves count twice, nice-to-haves and the job's title once ----
+    counts, got, match, school, title, title_line, weight, work = _the_match(
+        cv=cv, encode=encode, jd=jd, lines=lines, req=req, screened=screened, suggestions=suggestions
+    )
+
+    # ---- the 7-second view ----
+    skim = _skim(headings=headings, lines=lines, screened=screened, suggestions=suggestions, top=top, top_text=top_text)
+
+    # ---- what an ATS can read ----
+    readable = _readable(
+        abroad=abroad,
+        cv=cv,
+        headings=headings,
+        images=images,
+        lines=lines,
+        ocr=ocr,
+        suggestions=suggestions,
+        title=title,
+        title_line=title_line,
+        words=words,
+    )
+
+    # ---- what doesn't belong ----
+    _not_belonging(abroad=abroad, lines=lines, suggestions=suggestions)
+
+    # ---- how the lines are written ----
+    plain, weak = _writing(lines=lines, suggestions=suggestions, work=work)
+
+    # ---- content: measurable results, spelling, dates, soft skills ----
+    soft = _content(
+        cv=cv,
+        file_kind=file_kind,
+        file_layout=file_layout,
+        jd=jd,
+        lines=lines,
+        readable=readable,
+        suggestions=suggestions,
+    )
+
+    # ---- the fit: does the job suit a fresher ----
+    fit, notes = _fit(jd=jd, lines=lines, req=req, school=school, suggestions=suggestions, title=title)
+
+    # ---- applying abroad ----
+    _abroad(abroad=abroad, cv=cv, jd=jd, lines=lines, screened=screened, suggestions=suggestions)
+
     matched: list[dict] = []
     if encode is not None:
         try:
@@ -1214,7 +1281,7 @@ def scan(
     must_share = screened.must_found / len(screened.must) if screened.must else None
     skim_ok = sum(item.ok for item in skim)
     read_ok = sum(item.ok for item in readable)
-    outlook = None
+    outlook: Literal["strong", "fair", "weak"] | None = None
     if must_share is not None:
         if ocr or words < 30 or must_share < 0.5:
             outlook = "weak"

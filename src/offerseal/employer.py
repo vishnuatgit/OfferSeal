@@ -8,6 +8,7 @@ a name with a legal ending ("Acme Softech Pvt Ltd"), a sender's display name, or
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 from difflib import SequenceMatcher
 from urllib.parse import quote_plus
@@ -183,7 +184,7 @@ def _clean(raw: str) -> str | None:
     return name if 2 <= len(name) <= 80 and any(c.isalpha() for c in name) else None
 
 
-def names(text: str, brands: list[tuple[object, Evidence]] | None = None) -> list[Named]:
+def names(text: str, brands: Sequence[tuple[object, Evidence]] | None = None) -> list[Named]:
     """Company names in the offer, most likely first. Names on OfferSeal's list come first."""
     found: dict[str, Named] = {}
 

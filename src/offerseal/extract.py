@@ -222,7 +222,8 @@ def _qr_codes(img, out: Extracted | None = None) -> list[str]:
 
     found = []
     try:
-        results = zxingcpp.read_barcodes(img, formats=zxingcpp.BarcodeFormat.QRCode)
+        # zxing-cpp's stubs ask for BarcodeFormats; one BarcodeFormat is accepted too.
+        results = zxingcpp.read_barcodes(img, formats=zxingcpp.BarcodeFormat.QRCode)  # type: ignore[arg-type]
     except (ValueError, RuntimeError):
         return []
     for r in results:
@@ -276,6 +277,8 @@ _NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)  # Windows: no console w
 @functools.cache
 def _languages() -> frozenset[str]:
     cmd = tesseract_cmd()
+    if cmd is None:  # no Tesseract: English only, as for a broken one
+        return frozenset({"eng"})
     try:
         # A fixed argument list and no shell; the program path comes from settings, not from a user.
         done = subprocess.run([cmd, "--list-langs"], capture_output=True, timeout=10, creationflags=_NO_WINDOW)  # noqa: S603
@@ -553,7 +556,7 @@ def read_email(data: bytes, deadline: _Deadline) -> Extracted:
     if data.count(b"\n--") > MAX_EMAIL_PARTS:
         raise ExtractError("This email has too many parts to read. Paste the offer's text instead.")
     try:
-        msg: EmailMessage = BytesParser(policy=policy.default).parsebytes(data)  # type: ignore[assignment]
+        msg: EmailMessage = BytesParser(policy=policy.default).parsebytes(data)
         auth = msg.get_all("Authentication-Results") or []
         out.email = EmailInfo(
             sender=_address(msg.get("From")),
@@ -573,8 +576,8 @@ def read_email(data: bytes, deadline: _Deadline) -> Extracted:
             parts += 1
             if parts > MAX_PARTS or deadline.left() <= 1:
                 break
-            payload = part.get_payload(decode=True) or b""
-            if not payload or part.get_content_maintype() == "multipart":
+            payload = part.get_payload(decode=True)
+            if not isinstance(payload, bytes) or not payload or part.get_content_maintype() == "multipart":
                 continue
             kind = "pdf" if payload.startswith(b"%PDF-") else "image" if is_image(payload) else None
             if kind is None:

@@ -102,7 +102,7 @@ def well_known_url(domain: str) -> str:
 class StaticCompanyFiles:
     """Company files given locally (`--key-file`, tests, the app's own demo issuer)."""
 
-    def __init__(self, files: dict[str, HiringFile]):
+    def __init__(self, files: dict[str, Any]):  # hiring files, or colleges' placement files
         self.files = files
 
     def get(self, domain: str) -> HiringFile:
@@ -120,7 +120,7 @@ class OnlineCompanyFiles:
         fetcher: SafeFetcher | None = None,
         *,
         ttl: float = 180,  # a revoked key or withdrawn letter shows within 3 minutes
-        local: dict[str, HiringFile] | None = None,
+        local: dict[str, Any] | None = None,  # hiring files, or colleges' placement files
         url_for: Callable[[str], str] = well_known_url,
         parse: Callable[[bytes], Any] = parse_file,
     ):

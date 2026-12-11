@@ -346,8 +346,13 @@ def _read(raw: bytes, lines: list[str], sent: list[str], facts_text: str) -> Res
         if not isinstance(item, dict):
             continue
         i, text = item.get("id"), item.get("text")
-        known_line = isinstance(i, int) and not isinstance(i, bool) and 0 <= i < len(lines)
-        if known_line and isinstance(text, str) and faithful(sent[i], text):
+        if (
+            isinstance(i, int)
+            and not isinstance(i, bool)
+            and 0 <= i < len(lines)
+            and isinstance(text, str)
+            and faithful(sent[i], text)
+        ):
             out.pairs.append((lines[i], " ".join(text.split())))
     summary = answer.get("summary")
     if facts_text and isinstance(summary, str) and summary_ok(summary, facts_text):

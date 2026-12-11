@@ -6,7 +6,7 @@ import dataclasses
 import logging
 import re
 import time
-from concurrent.futures import ThreadPoolExecutor, wait
+from concurrent.futures import Future, ThreadPoolExecutor, wait
 
 from offerseal import employer, followup
 from offerseal.checks import REGISTRY, Check, Context
@@ -163,7 +163,7 @@ def _next_steps(report: Report, source: str = "") -> list[str]:
             f"Make sure {report.signed.iss if report.signed else 'the signing domain'} is really the company's "
             "website. A signature proves who signed, not who they are."
         )
-        if report.by_id("claims_match") and report.by_id("claims_match").status == Status.NOT_APPLICABLE:
+        if (claims := report.by_id("claims_match")) and claims.status == Status.NOT_APPLICABLE:
             steps.append("Check that the signed name, role, start date and pay are exactly what your letter says.")
     company = report.company
     if company and company.website:
@@ -204,7 +204,7 @@ def _company(ctx: Context, named: list) -> CompanyMatch | None:
         domain = ctx.company_domain
         name = named[0].name if named else domain
         listed = list(ctx.company.email_domains) if ctx.company else []
-        match = CompanyMatch(
+        entered = CompanyMatch(
             named=name,
             website=f"https://{domain}/",
             domain=domain,
@@ -214,7 +214,7 @@ def _company(ctx: Context, named: list) -> CompanyMatch | None:
             looked_up=True,
             search_url=employer.search_url(name),
         )
-        return employer.compare(match, hosts)
+        return employer.compare(entered, hosts)
     found = {ctx.found.name: ctx.found} if ctx.found else {}
     match = employer.best_match(named, found, ctx.online)
     if match is None:
@@ -245,7 +245,8 @@ def _look_up(ctx: Context, lookups: Lookups, name: str | None = None) -> Context
         ages = {d: pool.submit(lookups.domain_age, d) for d in domains}
         web = pool.submit(lookups.website, site) if site else None
         who = pool.submit(lookups.company, name) if name and hasattr(lookups, "company") else None
-        wait([*ages.values(), *([web] if web else []), *([who] if who else [])], timeout=LOOKUP_SECONDS)
+        pending: list[Future] = [*ages.values(), *([web] if web else []), *([who] if who else [])]
+        wait(pending, timeout=LOOKUP_SECONDS)
 
         def done(future, fallback):
             try:
@@ -257,7 +258,7 @@ def _look_up(ctx: Context, lookups: Lookups, name: str | None = None) -> Context
             ctx,
             online=True,
             ages={d: done(f, AgeResult(d, error="the lookup took too long")) for d, f in ages.items()},
-            site=done(web, SiteResult(site, error="the website took too long")) if web else None,
+            site=done(web, SiteResult(site or "", error="the website took too long")) if web else None,
             found=done(who, CompanyResult(name or "", error="the search took too long")) if who else None,
         )
     finally:
