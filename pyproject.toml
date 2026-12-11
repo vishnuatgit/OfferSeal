@@ -52,6 +52,8 @@ Issues = "https://github.com/vishnuatgit/OfferSeal/issues"
 Changelog = "https://github.com/vishnuatgit/OfferSeal/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
+# The ATS check's meaning model (model2vec, MIT; the model itself comes from scripts/get_model.py)
+ai = ["model2vec==0.12.1"]
 dev = ["httpx==0.29.0", "pytest==9.2.0", "pytest-cov==7.1.0", "ruff==0.17.6"]
 
 [project.scripts]

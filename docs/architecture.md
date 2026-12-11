@@ -17,6 +17,10 @@ src/offerseal/
   extract.py       text and QR codes from PDFs, scans, images (Tesseract OCR, zxing-cpp) and email files, in memory
   screen.py        CVs against a job description: requirements from the JD (must / nice / either-or, CGPA),
                    matches with quoted lines, ranking, blind mode, CSV; skills.json is the vocabulary
+  ats.py           the CV check for students: match, the first-look view, what an ATS needs, the fit (region,
+                   years, batch, school marks), prioritised suggestions with quoted lines, scam signs in the JD
+  meaning.py       optional meaning match: model2vec embeddings on the server (OFFERSEAL_EMBED_MODEL)
+  rewrite.py       optional AI rewrites of weak CV lines (Groq), redacted, with a faithfulness check
   api.py           the library: check_text, check_file, verify, screen_cvs (also importable as offerseal.check_text, ...)
   cli.py           offerseal keys new | init | sign | verify | check
   proof/

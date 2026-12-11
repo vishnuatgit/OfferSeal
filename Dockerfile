@@ -10,13 +10,19 @@ RUN pip wheel --no-cache-dir --wheel-dir /wheels -r requirements.txt \
 # Stage 2: the runtime image. No compilers; Tesseract with English for OCR; a non-root user.
 FROM python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34
 # OMP_THREAD_LIMIT=1: Tesseract's threads only slow it down on a small shared CPU.
-ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PIP_NO_CACHE_DIR=1 OMP_THREAD_LIMIT=1
+# OFFERSEAL_EMBED_MODEL: the ATS check's meaning model, downloaded below at a pinned revision. HF_HUB_OFFLINE=1:
+# at run time it is read from disk only, never fetched.
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PIP_NO_CACHE_DIR=1 OMP_THREAD_LIMIT=1 \
+    OFFERSEAL_EMBED_MODEL=/opt/models/potion-base-8M HF_HUB_DISABLE_TELEMETRY=1
 COPY --from=build /wheels /wheels
+COPY scripts/get_model.py /tmp/get_model.py
 RUN apt-get update \
     && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng tesseract-ocr-hin \
     && rm -rf /var/lib/apt/lists/* \
     && pip install --no-index /wheels/* && rm -rf /wheels \
+    && python /tmp/get_model.py "$OFFERSEAL_EMBED_MODEL" && rm -rf /tmp/get_model.py "$OFFERSEAL_EMBED_MODEL/.cache" \
     && useradd --create-home --uid 1000 app
+ENV HF_HUB_OFFLINE=1
 USER app
 WORKDIR /home/app
 EXPOSE 8000

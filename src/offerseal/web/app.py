@@ -28,7 +28,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.formparsers import MultiPartException, MultiPartParser
 from starlette.middleware.gzip import GZipMiddleware
 
-from offerseal import __version__, engine, screen
+from offerseal import __version__, ats, engine, meaning, rewrite, screen
 from offerseal.data import sample as find_sample
 from offerseal.data import samples as all_samples
 from offerseal.extract import ExtractError, NothingFound, email_from_paste, extract, to_document
@@ -52,6 +52,8 @@ MAX_UPLOAD = 5 * 1024 * 1024
 SCREEN_LIMITS = {"cvs": screen.MAX_CVS, "mb": screen.MAX_CV_BYTES // (1024 * 1024), "ocr": screen.MAX_OCR_CVS}
 READ_QUEUE_SECONDS = 25
 MAX_TEXT = 100_000
+
+MAX_JD = 20_000  # characters in a job description
 # Keep uploads in memory: never spooled to a temporary file on disk.
 MultiPartParser.spool_max_size = MAX_UPLOAD + 1024 * 1024
 log = logging.getLogger("offerseal.web")
@@ -109,6 +111,12 @@ class CheckIn(BaseModel):
     code: str | None = Field(default=None, max_length=8192)
     contacts: list[Contact] = Field(default_factory=list, max_length=10)
     college_domain: str | None = Field(default=None, max_length=253)
+
+
+class AtsIn(BaseModel):
+    cv_text: str = Field(max_length=MAX_TEXT)
+    job_description: str = Field(max_length=MAX_JD)
+    region: Literal["auto", "india", "abroad"] = "auto"
 
 
 class VerifyIn(BaseModel):
@@ -655,6 +663,85 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
         "may_interview",
         "may_certificate",
     )
+
+    # ---- the ATS check: a student's CV against a job description -----------------------------------
+
+    def ats_page(request: Request, status: int = 200, **ctx) -> HTMLResponse:
+        return page(request, "ats.html", status, nav="ats", ai=rewrite.available(), **ctx)
+
+    @app.get("/ats", response_class=HTMLResponse)
+    def ats_form(request: Request):
+        return ats_page(request)
+
+    @app.post("/ats", response_class=HTMLResponse)
+    async def ats_post(
+        request: Request,
+        cv: UploadFile | None = File(None),
+        cv_text: str = Form(""),
+        jd: str = Form(""),
+        ai: str = Form(""),
+        sample: str = Form(""),
+        region: str = Form("auto"),
+    ):
+        """The CV is read in memory and dropped once the page is made; only a count is kept."""
+        if sample:
+            demo_cv = screen.samples()["cvs"][1]
+            jd, cv_text, cv = screen.samples()["jd"], demo_cv["text"], None
+        region = region if region in ("india", "abroad") else "auto"
+        again = {"jd": jd[:MAX_JD], "cv_text": cv_text[:MAX_TEXT], "region": region}
+        if len(jd) > MAX_JD or len(cv_text) > MAX_TEXT:
+            return ats_page(request, 400, error="That is too long. Paste the job description and CV only.", **again)
+        if not jd.strip():
+            return ats_page(request, 400, error="Paste the job description you're applying for.", **again)
+        data = await cv.read(screen.MAX_CV_BYTES + 1) if cv is not None and cv.filename else b""
+        if not data and not cv_text.strip():
+            return ats_page(request, 400, error="Upload your CV, or paste its text.", **again)
+        text, images, ocr = cv_text, 0, False
+        if data:
+            try:
+                await asyncio.wait_for(reading.acquire(), timeout=READ_QUEUE_SECONDS)
+            except TimeoutError:
+                return ats_page(request, 503, error="OfferSeal is busy reading other files. Try again in a minute.")
+            try:
+                text, images, ocr = await run_in_threadpool(ats.read_cv, data, cv.filename or "")
+            except ExtractError as exc:
+                return ats_page(request, 400, error=str(exc), **again)
+            finally:
+                reading.release()
+                del data
+        encode = await run_in_threadpool(meaning.encoder)
+        report = await run_in_threadpool(ats.scan, text, jd, images=images, ocr=ocr, encode=encode, region=region)
+        if ai and rewrite.available() and report.rewrite:
+            try:
+                pairs = await run_in_threadpool(rewrite.rewrite, report.rewrite, jd)
+            except rewrite.RewriteError:
+                report.notes.append("AI rewrites aren't available right now. Everything else on this page is complete.")
+            else:
+                report.suggestions += [
+                    ats.Suggestion(
+                        kind="improve",
+                        title=f"Try: \u201c{new}\u201d",
+                        detail="Rewritten by AI from your own line. Check that every word is true, and replace "
+                        "[number] with a real number or remove it.",
+                        quotes=[old],
+                        source="ai",
+                    )
+                    for old, new in pairs
+                ]
+                if not pairs:
+                    report.notes.append("The AI's rewrites added things your lines didn't say, so none are shown.")
+        if not sample:
+            stats.add("ats.scans")
+        del text
+        return ats_page(request, report=report, sample=bool(sample), **again)
+
+    @app.post("/api/v1/ats")
+    def api_ats(body: AtsIn):
+        if not (body.cv_text.strip() and body.job_description.strip()):
+            return JSONResponse({"error": "Send cv_text and job_description."}, status_code=422)
+        report = ats.scan(body.cv_text, body.job_description, encode=meaning.encoder(), region=body.region)
+        stats.add("ats.api")
+        return report
 
     @app.get("/companies", response_class=HTMLResponse)
     def companies(request: Request, key: str = "", kid: str = ""):

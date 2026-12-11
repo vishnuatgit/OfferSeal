@@ -11,6 +11,7 @@ A student holding an offer letter in India can't tell whether the company really
 - **For companies, free:** publish one small file, `/.well-known/hiring.json`, on your own website. It lists your signing keys and your official hiring channels: email domains, hiring numbers, agencies, and "we never charge a fee". Then seal each offer letter in the browser at `/sign` (nothing to install); the signature goes on the letter as a QR code. Companies can also screen CVs against a job description at `/screen`, with the matching lines quoted for every requirement.
 - **For students:** scan the QR code to see who signed the letter and whether it was changed. Or check whether the number, email or agency that contacted you is one the company lists. OfferSeal also finds the company an offer names, links its official website and says whether the offer's addresses match it.
 - **For placement cells, free:** publish your list of campus recruiters and the domains they wrote from as `/.well-known/placements.json` on the college's website (the `/college` page makes it from your spreadsheet rows), then share one link, `/college/<your college>`, and print the poster. Every offer a student checks is compared with the list: an offer that uses a campus recruiter's name but writes from another address is flagged. No student data goes in the file.
+- **For students' CVs:** check your CV against a job description at `/ats`: your match, what a recruiter sees first, what an ATS needs, and what to add, remove or improve, with your own lines quoted and the three most important changes first. Built for Indian students and freshers, with advice for jobs abroad, and it warns you if the job post itself asks for a fee.
 - **No proof?** Paste the offer or upload the PDF, and OfferSeal shows the usual warning signs (fees, payment details, OTP requests, free-mail senders, pressure, chat-only hiring, risky links), each with the exact words that triggered it.
 
 It never calls a company a fraud. A signature proves who sent a letter, not that the employer is honest, so the domain and the warning signs are always shown too. Open standards (JWS and JWK with Ed25519). Offers are never stored; the only optional database holds counts.
@@ -105,7 +106,8 @@ CI fails if a fixture fails or if these results get worse than the recorded base
 
 After that, every push to `main` that passes CI deploys. CI then waits until `/health` reports the new commit and runs `scripts/smoke.py` against the live site. Optional: set `OFFERSEAL_DEMO_KEY` in Render to a key from `offerseal keys new`, so printed demo QR codes keep working after restarts, and `OFFERSEAL_CONTACT` to a contact URL or email to also look companies up on Wikidata (its policy asks for one).
 
-Two more optional extras:
+Three more optional extras:
+- **AI rewrites in the CV check:** make a free Groq API key and set it as `OFFERSEAL_GROQ_KEY` in Render. Students then see a box to ask for rewrites; without the key, the box doesn't appear. The meaning model needs nothing: the Docker image downloads it.
 - **Impact counts that survive restarts:** make a free Neon Postgres database and set its connection string as `OFFERSEAL_DATABASE_URL` in Render. Only counts are saved (see `/impact`).
 - **The Telegram bot:** make a bot with @BotFather, set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_WEBHOOK_SECRET` (16 or more letters and digits you choose) in Render, then on your computer set the same two in a terminal and run `python scripts/telegram_webhook.py https://<your-site>.onrender.com`.
 

@@ -90,6 +90,16 @@ jobs:
           assert "registration" in out.text.lower(), out
           print("OCR read (dark, forwarded):", out.text.strip())
           '
+      - name: The meaning model loads inside the image, offline
+        run: |
+          docker exec offerseal python -c '
+          from offerseal import meaning
+          encode = meaning.encoder()
+          assert encode is not None, "the meaning model did not load"
+          pairs = meaning.closest(["Build weekly sales reports"], ["Made a sales dashboard every week", "Played cricket"], encode)
+          assert pairs[0][1].startswith("Made"), pairs
+          print("Meaning model:", pairs)
+          '
       - if: always()
         run: docker logs offerseal || true
 
