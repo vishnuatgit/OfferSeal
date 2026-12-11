@@ -12,7 +12,7 @@ Thanks for helping. OfferSeal is small and run by one person, so short, focused 
 
 ## Set up
 
-Follow "Run it locally" in the [README](README.md): the runtime packages are locked with hashes, so they install in a separate step from `pip install -e ".[dev]"`.
+Follow "Run it locally" in the [README](README.md): the runtime packages are locked with hashes, so they install in a separate step from `pip install -e ".[dev]"`. CI installs the same packages from `requirements-dev.txt` and `requirements-tools.txt`, also locked with hashes; regenerate them (the steps are at the top of each) when a pin changes.
 
 ## Before you open a pull request
 

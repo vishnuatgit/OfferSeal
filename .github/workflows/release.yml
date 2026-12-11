@@ -40,7 +40,7 @@ jobs:
         # Build tools are pinned: keep these versions current through reviewed pull requests
         run: |
           set -euo pipefail
-          python -m pip install build==1.6.1 twine==7.0.0
+          python -m pip install --require-hashes -r requirements-tools.txt
           python -m build
           twine check dist/*
       - name: Check the wheel installs and works
