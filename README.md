@@ -84,6 +84,8 @@ pytest --cov=offerseal          # every unit test
 ruff check src tests eval scripts
 python -m eval.run --gate       # fixture results, recall, false alarms; fails if worse than eval/baseline.json
 python scripts/smoke.py http://127.0.0.1:8000   # end-to-end test of a running copy
+node scripts/browser_sign.mjs http://127.0.0.1:8000   # /sign in headless Chrome (Node 22+)
+python -m eval.meaning_check --sweep   # the meaning thresholds on 50 labelled pairs (needs the model)
 ```
 
 `scripts/smoke.py` uses only the standard library. It opens every page, checks the security headers, runs example offers, verifies both demo letters, uploads a photo of a QR code and an email file, and calls the API. CI runs it inside the Docker image and against the live site after each deploy.

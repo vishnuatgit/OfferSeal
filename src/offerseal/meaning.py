@@ -14,8 +14,12 @@ from collections.abc import Callable, Sequence
 
 log = logging.getLogger("offerseal.meaning")
 MODEL_ENV = "OFFERSEAL_EMBED_MODEL"
+# Measured on 50 labelled synthetic pairs (eval/meaning/pairs.json, `python -m eval.meaning_check --sweep`,
+# 11 Dec 2026): unrelated lines score at most 0.18, so RELATED = 0.22 lets none in and finds 91% of related work
+# (0.24 found 85%). CLOSE stays at 0.40: raising it gains little precision until 0.50, which misses half the
+# same-work pairs. Close is shown with a tick and related with a question mark; neither changes any ranking.
 CLOSE = 0.40  # the same thing in other words
-RELATED = 0.24  # probably about the same work, worded differently
+RELATED = 0.22  # probably about the same work, worded differently
 MAX_JOB_LINES = 25
 MAX_CV_LINES = 150
 

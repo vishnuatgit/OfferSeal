@@ -272,3 +272,92 @@ def test_screen_results_have_a_decision_and_notes_kept_in_the_page(client):
     assert html.count("data-decide=") >= 2 and "Your decision on" in html and "are never sent" in html
     rows = json.loads(unescape(re.search(r"data-rows='([^']*)'", html).group(1)))
     assert rows[0][-2:] == ["Your decision", "Your notes"] and all(r[-2:] == ["", ""] for r in rows[1:])
+
+
+# ---- OV-5: the company's name against the offer's domains, when no official website is known ----------------------
+
+
+@pytest.mark.parametrize(
+    ("name", "hosts", "carries"),
+    [
+        ("Acme Systems Pvt Ltd", ["acme-careers.example"], True),
+        ("Tata Consultancy Services", ["tcs.com"], True),
+        ("Example Systems Private Limited", ["examplesystems.in"], True),
+        ("Acme Systems Pvt Ltd", ["hr-desk-jobs.example"], False),
+        ("Global Tech Solutions", ["globaltechsolutions.example"], True),
+    ],
+)
+def test_name_in_domains(name, hosts, carries):
+    from offerseal.employer import name_in_domains
+
+    assert name_in_domains(name, hosts) is carries
+
+
+def test_an_unknown_company_on_an_unrelated_domain_gets_a_note():
+    from offerseal.employer import compare
+    from offerseal.report import CompanyMatch
+
+    m = CompanyMatch(named="Acme Systems Pvt Ltd", search_url="")
+    assert compare(m, ["hr-desk-jobs.example"]).agrees == "name_absent"
+    assert compare(m, ["acme-hr.example"]).agrees == "none"
+    assert compare(m, ["gmail.com"]).agrees == "none"  # free mail has its own check
+
+
+# ---- CV-4: skills listed but never shown in use -------------------------------------------------------------------
+
+
+def test_skills_listed_but_never_used_get_a_tip_quoting_the_skills_line():
+    from offerseal import ats
+
+    cv = (
+        "Asha Rao\nasha@example.in | +91 90000 00011\n\nSkills\nPython, SQL, Docker, Git\n\nProjects\n"
+        "Sales dashboard: cleaned three years of sales data in Python and built weekly charts for the team.\n"
+        "Library app: a web app for 400 students with search and due-date reminders, written in Python.\n"
+        "\nEducation\nB.Tech CSE, 2027, CGPA 8.1\n"
+    )
+    jd = "Data Analyst Intern. Must have: Python, SQL, Docker."
+    tip = next(s for s in ats.scan(cv, jd).suggestions if s.title.startswith("Show ") and "project" in s.title)
+    assert "SQL" in tip.title and "Docker" in tip.title and "Python" not in tip.title
+    assert tip.quotes and "SQL" in tip.quotes[0]
+
+
+def test_no_tip_when_every_skill_is_shown_in_use():
+    from offerseal import ats
+
+    cv = (
+        "Asha Rao\nasha@example.in\n\nSkills\nPython, SQL\n\nProjects\n"
+        "Sales dashboard: wrote SQL queries and Python scripts to clean three years of sales data for the team.\n"
+    )
+    tips = ats.scan(cv, "Must have: Python, SQL.").suggestions
+    assert not any(s.title.endswith("in a project or internship") for s in tips)
+
+
+# ---- CV-6: the meaning thresholds, measured on labelled pairs -----------------------------------------------------
+
+
+def test_the_labelled_pairs_are_balanced_and_synthetic():
+    import json
+    from collections import Counter
+    from pathlib import Path
+
+    data = json.loads((Path(__file__).parents[1] / "eval" / "meaning" / "pairs.json").read_text(encoding="utf-8"))
+    assert data["synthetic"] is True and len(data["pairs"]) == 50
+    assert Counter(p["label"] for p in data["pairs"]) == {"same": 18, "related": 16, "different": 16}
+
+
+def test_measure_counts_precision_and_recall():
+    from eval.meaning_check import measure
+
+    pairs = [{"label": lab} for lab in ("same", "same", "related", "different")]
+    m = measure(pairs, [0.6, 0.3, 0.5, 0.1], close=0.4, related=0.22)
+    assert m["close_precision"] == 0.5 and m["close_recall"] == 0.5  # 0.6 same and 0.5 related are "close"
+    assert m["related_precision"] == 1.0 and m["related_recall"] == 1.0
+    assert m["different_called_close"] == 0
+
+
+def test_the_check_says_so_without_the_model(monkeypatch, capsys):
+    from eval import meaning_check
+
+    monkeypatch.setattr(meaning_check.meaning, "encoder", lambda: None)
+    assert meaning_check.main([]) == 0 and meaning_check.main(["--gate"]) == 1
+    assert "not installed" in capsys.readouterr().out

@@ -103,6 +103,16 @@ jobs:
           assert pairs[0][1].startswith("Made"), pairs
           print("Meaning model:", pairs)
           '
+      - name: The meaning thresholds on labelled pairs (precision and recall)
+        run: |
+          docker cp eval offerseal:/tmp/eval
+          docker exec -w /tmp offerseal python -m eval.meaning_check --gate --sweep
+      # /sign runs in the browser, so test it in one: key, a refused past date, a seal that verifies, a stamped PDF.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - name: Browser test of /sign (headless Chrome)
+        run: node scripts/browser_sign.mjs http://127.0.0.1:8000
       - if: always()
         run: docker logs offerseal || true
 

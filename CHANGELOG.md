@@ -35,6 +35,9 @@ The first release: proof first, warning signs second.
 - A new check, "Your college's recruiter list": on the list, not matching (a listed name from another address, a caution), or not on the list (not a warning). The college is remembered on the student's device only. A demo college is built in.
 
 **For people getting hired**
+- When an unknown company's offer uses an address that carries neither its name nor its initials, the company card says so and suggests checking the company's own website (never a warning on its own).
+- The CV check says when skills the job wants are listed but no project or internship line shows them in use, quoting the skills line.
+- The meaning match is measured on 50 labelled job and CV line pairs (synthetic) in CI. "Related" now starts at 0.22, not 0.24, which finds more related work and still lets no unrelated line in.
 - A "Spot a fake offer" page at `/learn`: six warning signs, how to check an offer yourself, what to do if you've paid, and recent warnings, each outside fact with its source and the date it was read.
 - Job posts: a fee named with its amount ("Registration fee Rs 1,499, refundable after first salary") is flagged even when the sentence mentions salary, and simple work such as data entry offered at Rs 40,000 a month or more gets a caution. 5 synthetic job posts join the accuracy gate.
 - The recruiter check says the company's file "doesn't list" a contact, shows when the file was last updated, and gives next steps for each case: listed, not listed, or no file.
@@ -65,6 +68,7 @@ The first release: proof first, warning signs second.
 - `/impact`: live counts of offers checked, warning signs found, letters sealed and CVs screened. Counts only, never content or addresses; saved to a free Postgres database if one is set.
 
 **Everywhere**
+- CI tests `/sign` in headless Chrome: a key, a refused past date, a seal whose signature verifies, and a stamped PDF that keeps the original bytes.
 - A softer look: rounder corners, one bold gradient for the main action on each screen, lift and glow on hover. Steps are a progress line that fills in; a file dropped anywhere on the page goes to the upload box.
 - Offer letters are processed in memory, never stored and never logged.
 - A JSON API (`/api/v1/check`, `/api/v1/verify`, `/api/v1/screen`) and a Python library (`offerseal.check_text`, `check_file`, `verify`, `screen_cvs`).

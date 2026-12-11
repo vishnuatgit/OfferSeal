@@ -220,11 +220,69 @@ def search_url(name: str) -> str:
     return "https://duckduckgo.com/?q=" + quote_plus(f"{name} official website")
 
 
+# Words too common in company names to tie a name to a domain ("Example Systems" -> "example", not "systems").
+GENERIC = frozenset(
+    [
+        "technologies",
+        "technology",
+        "tech",
+        "solutions",
+        "solution",
+        "services",
+        "service",
+        "systems",
+        "system",
+        "labs",
+        "lab",
+        "global",
+        "consulting",
+        "consultants",
+        "software",
+        "softwares",
+        "infotech",
+        "info",
+        "it",
+        "group",
+        "enterprises",
+        "enterprise",
+        "industries",
+        "international",
+        "digital",
+        "and",
+        "&",
+        "of",
+        "hr",
+        "careers",
+        "jobs",
+    ]
+)
+
+
+def name_in_domains(name: str, hosts: list[str]) -> bool:
+    """Whether any domain carries the company's name: a distinctive word ("acme" in acme-hr.example), the whole
+    name run together, or its initials ("tcs" for Tata Consultancy Services)."""
+    words = key(name).replace("&", " ").split()
+    if not words:
+        return True  # nothing to compare: say nothing
+    distinctive = [w for w in words if w not in GENERIC and len(w) >= 3]
+    initials = "".join(w[0] for w in words if w not in ("and", "of"))
+    joined = "".join(words)
+    for host in hosts:
+        label = registrable(host).split(".")[0].replace("-", "")
+        if any(w in label for w in distinctive) or joined in label or (len(initials) >= 2 and initials in label):
+            return True
+    return False
+
+
 def compare(match: CompanyMatch, hosts: list[str]) -> CompanyMatch:
     """Whether the email addresses and links in the offer are on the company's official domains."""
     hosts = list(dict.fromkeys(h for h in hosts if h))
     if not match.domains:
-        return match.model_copy(update={"offer_domains": hosts[:6]})
+        # No official website known: still say if no address carries the company's name or initials. Many
+        # companies do use another domain, so this is a prompt to look it up, never a warning on its own.
+        own = [h for h in hosts if not is_free_mail(h)]
+        absent = bool(own) and not name_in_domains(match.label or match.named, own)
+        return match.model_copy(update={"offer_domains": hosts[:6], "agrees": "name_absent" if absent else "none"})
     if not hosts:
         return match.model_copy(update={"agrees": "none"})
     official = [registrable(d) for d in match.domains]

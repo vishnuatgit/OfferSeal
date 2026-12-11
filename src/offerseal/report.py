@@ -118,7 +118,8 @@ class CompanyMatch(BaseModel):
     source_url: str | None = None
     confidence: str = "none"  # listed, strong, possible or none
     offer_domains: list[str] = Field(default_factory=list)
-    # same: on the official domain; similar: same name, other ending; differs: another domain; none: no address
+    # same: on the official domain; similar: same name, other ending; differs: another domain; none: no address;
+    # name_absent: no official website known, and no address carries the company's name or initials
     agrees: str = "none"
     free_mail: list[str] = Field(default_factory=list)
     looked_up: bool = False
