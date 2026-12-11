@@ -105,21 +105,30 @@ def _models() -> list[str]:
     return [m.strip() for m in names.split(",") if m.strip()] if names else list(DEFAULT_MODELS)
 
 
-def _spend() -> bool:
-    """Counts one check against today's cap (UTC); False when the cap is used up."""
-    global _day, _used
+def _cap() -> int:
     try:
-        cap = int(os.environ.get(DAILY_ENV, "") or DEFAULT_DAILY)
+        return int(os.environ.get(DAILY_ENV, "") or DEFAULT_DAILY)
     except ValueError:
-        cap = DEFAULT_DAILY
+        return DEFAULT_DAILY
+
+
+def _left() -> bool:
+    """Whether today's cap (UTC) has room for one more check. Nothing is counted until a model answers."""
+    global _day, _used
     today = time.strftime("%Y-%m-%d", time.gmtime())
     with _lock:
         if today != _day:
             _day, _used = today, 0
-        if _used >= cap:
-            return False
+        return _used < _cap()
+
+
+def _spend() -> bool:
+    """Counts one answered check against today's cap; False when the cap was already used up."""
+    global _used
+    room = _left()
+    with _lock:
         _used += 1
-        return True
+    return room
 
 
 def redact(line: str, owner: str = "") -> str:
@@ -252,7 +261,7 @@ def rewrite(lines: list[str], facts: dict | None = None, *, post=None, timeout: 
     want_summary = bool(facts.get("cv_skills") or facts.get("projects"))
     if not key or not (lines or want_summary):
         return Result()
-    if not _spend():
+    if not _left():
         raise DailyLimit("today's AI limit is used up")
     owner = facts.get("owner", "")  # used only to take the name out; never sent
     sent = [redact(line, owner) for line in lines]
@@ -271,10 +280,13 @@ def rewrite(lines: list[str], facts: dict | None = None, *, post=None, timeout: 
         },
     }
     started = time.perf_counter()
+    failure: RewriteError | None = None
     for model in _models():
         with _lock:
             if _resting.get(model, 0) > time.monotonic():
                 continue
+        if failure is not None and time.perf_counter() - started > timeout:
+            break  # one model failed slowly: don't keep the student waiting for another
         body = {
             "model": model,
             "temperature": 0.2,
@@ -301,6 +313,13 @@ def rewrite(lines: list[str], facts: dict | None = None, *, post=None, timeout: 
                 raw = (post or _post)(body, key, timeout)
             except (RateLimited, BadRequest):
                 continue
+            except RewriteError as exc:
+                failure = exc
+                continue
+        except RewriteError as exc:  # a server error or a timeout: the next model may still answer
+            failure = exc
+            continue
+        _spend()  # counted only once a model has answered (that is what uses the free quota)
         result = _read(raw, lines, sent, _facts_text(facts, lines) if want_summary else "")
         result.model = model
         log.info(
@@ -312,7 +331,7 @@ def rewrite(lines: list[str], facts: dict | None = None, *, post=None, timeout: 
             (time.perf_counter() - started) * 1000,
         )
         return result
-    raise RewriteError("every AI model is busy")
+    raise failure or RewriteError("every AI model is busy")
 
 
 def _read(raw: bytes, lines: list[str], sent: list[str], facts_text: str) -> Result:

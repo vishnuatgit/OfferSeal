@@ -23,6 +23,9 @@ services:
       # The free plan has 512 MB of memory: read (OCR) one uploaded file at a time; others wait up to 25 s.
       - key: OFFERSEAL_READ_SLOTS
         value: "1"
+      # A random secret Render makes once, so "Was this right?" links keep working after the service sleeps.
+      - key: OFFERSEAL_SECRET
+        generateValue: true
       # Optional: set OFFERSEAL_DEMO_KEY (an Ed25519 PEM from `offerseal keys new`) in the dashboard
       # so printed demo QR codes keep working after a restart. Without it a new demo key is made at start.
       # Optional: OFFERSEAL_DATABASE_URL (a free Neon Postgres URL) keeps the /impact counts across restarts;
