@@ -24,3 +24,6 @@ signed/
 
 # the local embedding model (downloaded by scripts/get_model.py, never committed)
 models/
+
+# Local instructions for the coding assistant; kept on the author's machine only
+CLAUDE.md
