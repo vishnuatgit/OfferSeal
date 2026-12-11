@@ -10,7 +10,7 @@ A FastAPI web app, REST API, CLI and Python library. A company publishes one sma
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/vishnuatgit/OfferSeal/badge)](https://scorecard.dev/viewer/?uri=github.com/vishnuatgit/OfferSeal)
 
-**Live demo:** coming soon on Render's free plan · [How it works](#how-it-works) · [API reference](docs/api.md) · [For companies](docs/companies.md)
+**Live demo:** [offerseal.onrender.com](https://offerseal.onrender.com) (free hosting: the first visit can take about a minute to wake it up) · [How it works](#how-it-works) · [API reference](docs/api.md) · [For companies](docs/companies.md)
 
 ![An OfferSeal report for a synthetic scam offer: not signed, serious warning signs, the registration fee quoted from the message, and what to do next](docs/screenshots/report.png)
 
