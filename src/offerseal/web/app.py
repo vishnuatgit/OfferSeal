@@ -35,7 +35,8 @@ from offerseal.extract import ExtractError, NothingFound, email_from_paste, extr
 from offerseal.lookups import Lookups, OnlineLookups
 from offerseal.online import FetchError
 from offerseal.proof import builder, qr, review
-from offerseal.proof.company import CompanyFileError, OnlineCompanyFiles
+from offerseal.proof import college as placements
+from offerseal.proof.company import CompanyFileError, OnlineCompanyFiles, StaticCompanyFiles
 from offerseal.proof.domains import plain_domain
 from offerseal.proof.stamp import StampError
 from offerseal.proof.stamp import stamp as stamp_pdf
@@ -76,6 +77,7 @@ CHECK_TITLES = {
     "government_claim": "Government or AICTE claims",
     "missing_identity": "Company name and address",
     "pdf_metadata": "How the PDF was made",
+    "college_list": "Your college's recruiter list",
 }
 
 
@@ -106,6 +108,7 @@ class CheckIn(BaseModel):
     company_domain: str | None = Field(default=None, max_length=253)
     code: str | None = Field(default=None, max_length=8192)
     contacts: list[Contact] = Field(default_factory=list, max_length=10)
+    college_domain: str | None = Field(default=None, max_length=253)
 
 
 class VerifyIn(BaseModel):
@@ -209,12 +212,15 @@ def letter_words(text: str, code: str) -> int:
     return len([w for w in words if len(w) >= 4 and w.isalpha()])
 
 
-def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = None) -> FastAPI:
+def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = None, colleges=None) -> FastAPI:
     """The web app. With no arguments it is the live service: real company-file fetches and online checks.
-    Tests pass their own `files` (and `lookups` when they want the online checks)."""
+    Tests pass their own `files` (and `lookups` when they want the online checks, `colleges` for college lists)."""
     demo = demo or make_demo(_demo_domain(), os.environ.get("OFFERSEAL_DEMO_KEY"))
     stats = Stats(os.environ.get("OFFERSEAL_DATABASE_URL") or None)
     stats.start()
+    if colleges is None:  # the demo college is always answered from memory
+        local = {demo.domain: demo.college}
+        colleges = placements.college_files(local=local) if files is None else StaticCompanyFiles(local)
     if files is None:
         files = OnlineCompanyFiles(local={demo.domain: demo.file})
         lookups = lookups or OnlineLookups(skip={demo.domain})
@@ -262,7 +268,9 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
 
     @app.middleware("http")
     async def rate_limit(request: Request, call_next):
-        if request.method == "POST" and not request.url.path.startswith("/telegram/"):  # limited per chat instead
+        path = request.url.path
+        # POSTs, and college pages, which may fetch a college's list from its website.
+        if (request.method == "POST" and not path.startswith("/telegram/")) or path.startswith("/college/"):
             ip = client_ip(
                 request.client.host if request.client else None, request.headers.getlist("x-forwarded-for"), trusted
             )
@@ -357,7 +365,9 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
         has_file = file is not None and bool(file.filename)
         shared = "\n".join(part for part in (title, text, url) if part.strip())
         mode = "pdf" if has_file else "text"
-        response = await check_page(request, text=shared[: MAX_TEXT + 1], company="", sample="", mode=mode, file=file)
+        response = await check_page(
+            request, text=shared[: MAX_TEXT + 1], company="", sample="", mode=mode, file=file, lang="", college=""
+        )
         if response.status_code == 200:
             stats.add("checks.shared")
         return response
@@ -371,6 +381,7 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
         mode: str = Form(""),
         file: UploadFile | None = File(None),
         lang: str = Form(""),
+        college: str = Form(""),
     ):
         error = None
         hi = lang == "hi"
@@ -401,6 +412,7 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
                 nav="check",
                 error=error,
                 company=company[:253],
+                college_value=college[:253],
                 mode=mode,
                 text=kept,
                 hi=hi,
@@ -409,7 +421,8 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
         doc = (
             to_document(extracted, company_domain) if extracted else Document(text=text, company_domain=company_domain)
         )
-        report = await run_in_threadpool(engine.run, doc, files, None, lookups)
+        doc.college_domain = ascii_domain(college.strip())[:253] or None
+        report = await run_in_threadpool(engine.run, doc, files, None, lookups, colleges)
         if not example:  # the built-in examples aren't real checks
             stats.record(report, "check")
         return page(
@@ -808,6 +821,8 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
             "verified": stats.get("checks.verify"),
             "recruiters": stats.get("checks.recruiter"),
             "shared": stats.get("checks.shared"),
+            "college": sum(stats.get(f"college.{s}") for s in ("passed", "warning", "unverified")),
+            "college_caught": stats.get("college.warning"),
             "sealed": stats.get("sealed.letters"),
             "cvs": stats.get("screen.cvs"),
             "batches": stats.get("screen.batches"),
@@ -854,6 +869,98 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
             built=text,
             publish_url=f"https://{builder.site(form['domain'])}/.well-known/hiring.json",
         )
+
+    # ---- colleges: a placement cell's list of campus recruiters --------------------------------------
+
+    COLLEGE_FIELDS = ("college", "website", "contact", "recruiters")
+
+    def college_site(value: str) -> str:
+        site = placements.domain_of(ascii_domain(value))
+        if not site:
+            raise StarletteHTTPException(404)
+        return site
+
+    async def college_list(request: Request, site: str):
+        """The college's list, or a page saying why it couldn't be read."""
+        try:
+            return await run_in_threadpool(colleges.get, site), None
+        except CompanyFileError as exc:
+            where = placements.placements_url(site)
+            problem = (
+                f"There's no recruiter list at {where} yet."
+                if exc.missing
+                else f"The recruiter list at {where} couldn't be read: {exc.reason}."
+            )
+            return None, page(
+                request,
+                "message.html",
+                404,
+                title="No recruiter list found",
+                message=problem + " If you run this college's placement cell, you can make one in a few minutes.",
+                link="/college",
+                link_text="Make a recruiter list",
+            )
+
+    def college_link(request: Request, site: str) -> str:
+        return f"{request.base_url}college/{site}"
+
+    @app.get("/college", response_class=HTMLResponse)
+    def college_page(request: Request):
+        return page(request, "college.html", nav="companies", form={})
+
+    @app.post("/college", response_class=HTMLResponse)
+    async def college_post(request: Request):
+        """Builds placements.json from the form. Company names and domains only: no student data."""
+        raw = await request.form()
+        form = {k: str(raw.get(k) or "")[: 300_000 if k == "recruiters" else 500] for k in COLLEGE_FIELDS}
+        try:
+            data = placements.build(form)
+        except placements.BuildError as exc:
+            return page(request, "college.html", 400, nav="companies", form=form, error=str(exc))
+        text = placements.to_json(data)
+        if raw.get("action") == "download":
+            return Response(
+                text,
+                media_type="application/json",
+                headers={"Content-Disposition": 'attachment; filename="placements.json"'},
+            )
+        site = placements.domain_of(form["website"]) or ""
+        return page(
+            request,
+            "college.html",
+            nav="companies",
+            form=form,
+            built=text,
+            count=len(data["recruiters"]),
+            publish_url=placements.placements_url(site),
+            student_link=college_link(request, site),
+            site=site,
+        )
+
+    @app.get("/college/{domain}", response_class=HTMLResponse)
+    async def college_home(request: Request, domain: str):
+        """The link a placement cell shares: the offer check, compared with the college's recruiter list."""
+        site = college_site(domain)
+        plan, problem = await college_list(request, site)
+        if plan is None:
+            return problem
+        return page(request, "home.html", nav="check", college=plan, college_site=site, college_value=site)
+
+    @app.get("/college/{domain}/poster", response_class=HTMLResponse)
+    async def college_poster(request: Request, domain: str):
+        site = college_site(domain)
+        plan, problem = await college_list(request, site)
+        if plan is None:
+            return problem
+        return page(request, "poster.html", college=plan, college_site=site, link=college_link(request, site))
+
+    @app.get("/college/{domain}/qr.svg")
+    def college_qr(request: Request, domain: str):
+        return Response(qr.svg(college_link(request, college_site(domain)), scale=8), media_type="image/svg+xml")
+
+    @app.get("/.well-known/placements.json")
+    def placements_json():
+        return JSONResponse(demo.college.model_dump(exclude_none=True), headers={"access-control-allow-origin": "*"})
 
     @app.get("/examples", response_class=HTMLResponse)
     def examples(request: Request):
@@ -915,9 +1022,14 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
                 status_code=422,
             )
         doc = Document(
-            text=body.text, company_domain=body.company_domain, code=body.code, contacts=body.contacts, source="api"
+            text=body.text,
+            company_domain=body.company_domain,
+            code=body.code,
+            contacts=body.contacts,
+            source="api",
+            college_domain=ascii_domain(body.college_domain or "") or None,
         )
-        report = engine.run(doc, files, lookups=lookups)
+        report = engine.run(doc, files, lookups=lookups, colleges=colleges)
         stats.record(report, "api")
         return report
 

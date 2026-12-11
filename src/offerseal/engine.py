@@ -15,6 +15,7 @@ from offerseal.checks.network import age_domains, site_domain
 from offerseal.extract import garbled
 from offerseal.lookups import AgeResult, CompanyResult, Lookups, SiteResult
 from offerseal.proof import jws
+from offerseal.proof.college import NOT_A_SITE, PlacementFile
 from offerseal.proof.company import CompanyFileError, CompanyFiles, HiringFile
 from offerseal.proof.domains import plain_domain
 from offerseal.proof.verify import Outcome, verify_code
@@ -36,6 +37,7 @@ ORDER = [
     "signature",
     "claims_match",
     "official_channels",
+    "college_list",
     "brand_impersonation",
     "lookalike_domain",
     "fee_request",
@@ -232,10 +234,27 @@ def run(
     files: CompanyFiles | None = None,
     registry: dict[str, Check] | None = None,
     lookups: Lookups | None = None,
+    colleges: CompanyFiles | None = None,
 ) -> Report:
+    """`colleges` fetches a college's placements.json, for a document that names the student's college."""
     text = normalise(doc.text)
     with sentence_scope(text):
-        return _run(doc, text, files, registry, lookups)
+        return _run(doc, text, files, registry, lookups, colleges)
+
+
+def _college(doc: Document, colleges) -> tuple[str | None, PlacementFile | None, CompanyFileError | None]:
+    """The student's college domain, its recruiter list, or why the list couldn't be read."""
+    if not doc.college_domain:
+        return None, None, None
+    domain = _company_domain(doc.college_domain)
+    if not domain:
+        return doc.college_domain.strip()[:80], None, CompanyFileError(NOT_A_SITE)
+    if colleges is None:
+        return domain, None, CompanyFileError("OfferSeal is offline here, so the list wasn't fetched")
+    try:
+        return domain, colleges.get(domain), None
+    except CompanyFileError as exc:
+        return domain, None, exc
 
 
 def _run(
@@ -244,6 +263,7 @@ def _run(
     files: CompanyFiles | None,
     registry: dict[str, Check] | None,
     lookups: Lookups | None,
+    colleges: CompanyFiles | None = None,
 ) -> Report:
     started = time.perf_counter()
     registry = REGISTRY if registry is None else registry
@@ -262,12 +282,25 @@ def _run(
                 company = files.get(domain)
             except CompanyFileError as exc:
                 error = exc
-    ctx = Context(doc=doc, text=text, proof=proof, company_domain=domain, company=company, company_error=error)
+    college_domain, college, college_error = _college(doc, colleges)
+    ctx = Context(
+        doc=doc,
+        text=text,
+        proof=proof,
+        company_domain=domain,
+        company=company,
+        company_error=error,
+        college_domain=college_domain,
+        college=college,
+        college_error=college_error,
+    )
     named = employer.names(text, brands_named(text)) if text else []
     search = named[0].name if named and named[0].brand is None else None
     if lookups is not None:
         ctx = _look_up(ctx, lookups, search)
     names = [n for n in ORDER if n in registry] + [n for n in registry if n not in ORDER]
+    if not doc.college_domain:
+        names = [n for n in names if n != "college_list"]  # only shown to students who gave their college
     has_email = any(c.kind == "email" for c in doc.contacts)
     checks = [
         _no_text(registry[n](ctx), doc.source)

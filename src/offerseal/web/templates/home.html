@@ -1,12 +1,19 @@
 {% extends "base.html" %}
 {% from "_ui.html" import icon, error_box %}
+{% block title %}{% if college %}Check an offer: {{ college.college }} · OfferSeal{% else %}{{ super() }}{% endif %}{% endblock %}
 {% block main %}
 <section class="hero">
   <div class="wrap hero-grid">
     <div class="hero-copy hero-intro">
+      {% if college %}
+      <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>For students of {{ college.college }}</p>
+      <h1>Check a job offer <span class="soft">against your college's recruiters.</span></h1>
+      <p class="lede">Your placement cell lists {{ college.recruiters | length }} {{ college.recruiters | length == 1 and "company" or "companies" }} that recruited on campus. OfferSeal compares your offer with that list, and looks for the usual warning signs too.</p>
+      {% else %}
       <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>Free for students and freshers</p>
       <h1>Check a job offer <span class="soft">before you reply.</span></h1>
       <p class="lede">See the warning signs in any offer or job post, with the exact words quoted.</p>
+      {% endif %}
       <p class="small"><a href="/hi" lang="hi" hreflang="hi">हिंदी में देखें</a></p>
     </div>
     <div class="hero-copy hero-extra">
@@ -15,8 +22,9 @@
       </div>
       <div class="try" aria-label="Try an example">
         <span class="small muted">Try an example:</span>
-        {%- for s in samples if s.id in ("fee-upi", "brand-lookalike", "genuine-internship") %}
-        <form method="post" action="/check" data-busy="Checking…"><input type="hidden" name="sample" value="{{ s.id }}"><button class="pill" type="submit">{{ s.title }}</button></form>
+        {%- set picks = ("genuine-internship", "campus-name-misused") if college and college_site == demo_domain else ("fee-upi", "brand-lookalike", "genuine-internship") %}
+        {%- for s in samples if s.id in picks %}
+        <form method="post" action="/check" data-busy="Checking…"><input type="hidden" name="sample" value="{{ s.id }}">{% if college %}<input type="hidden" name="college" value="{{ college_site }}">{% endif %}<button class="pill" type="submit">{{ s.id == "genuine-internship" and college and "A campus recruiter's real offer" or s.title }}</button></form>
         {%- endfor %}
         <a class="pill" href="/examples">See all examples</a>
       </div>
@@ -24,6 +32,7 @@
     <form class="card card-lg vt-offer hero-form" method="post" action="/check" enctype="multipart/form-data" data-busy="Checking…" data-need-input>
       <h2>Check an offer</h2>
       {{ error_box(error) }}
+      {% if college %}<div class="notice notice-info">{{ icon("building") }}<p>Compared with {{ college.college }}'s list of campus recruiters{% if college.updated %}, updated {{ college.updated | nice_date }}{% endif %}.</p></div>{% endif %}
       <div class="notice notice-error" role="alert" tabindex="-1" data-empty-error hidden>{{ icon("alert") }}<p>Paste the offer's text, or choose a file to upload.</p></div>
       <fieldset class="mode">
         <legend class="sr">How do you want to share the offer?</legend>
@@ -60,17 +69,40 @@
           <p class="small paste-file-msg" data-paste-file-msg="pdf" role="status" aria-live="polite"></p>
         </div>
       </fieldset>
-      <details class="more"{% if company %} open{% endif %}>
-        <summary>Add the company's website <span class="muted">(optional)</span></summary>
-      <label class="field"><span class="sr">Company website</span>
+      <details class="more"{% if company or (college_value and not college) %} open{% endif %}>
+        <summary>Add the company's or your college's website <span class="muted">(optional)</span></summary>
+      <label class="field"><span>Company website</span>
         <input type="text" name="company" value="{{ company or '' }}" placeholder="example.com" autocomplete="off" spellcheck="false" inputmode="url">
         <span class="hint">Lets OfferSeal compare the offer's emails and links with the company's official ones.</span>
+      </label>
+      <label class="field"><span>Your college's website</span>
+        <input type="text" name="college" value="{{ college_value or '' }}" placeholder="college.edu.in" autocomplete="off" spellcheck="false" inputmode="url" data-remember-college>
+        <span class="hint">If your placement cell publishes a recruiter list, the offer is compared with it. Remembered on this device only; clear it to stop.</span>
       </label>
       </details>
       <button class="btn btn-primary btn-block" type="submit">Check this offer {{ icon("arrow") }}</button>
     </form>
   </div>
 </section>
+
+{% if college %}
+<section class="section pt-0">
+  <div class="wrap">
+    <details class="card more college-list">
+      <summary>The {{ college.recruiters | length }} {{ college.recruiters | length == 1 and "company" or "companies" }} on {{ college.college }}'s list</summary>
+      <div class="table-scroll"><table class="table">
+        <thead><tr><th>Company</th><th>Writes from</th><th>Visited</th><th>Roles</th></tr></thead>
+        <tbody>
+        {%- for r in college.recruiters %}
+          <tr><td>{{ r.name }}</td><td>{{ r.domains | join(", ") }}</td><td>{{ r.visited | nice_date if r.visited else "–" }}</td><td>{{ r.roles | join(", ") or "–" }}</td></tr>
+        {%- endfor %}
+        </tbody>
+      </table></div>
+    </details>
+    <p class="small muted mt">{% if college.contact %}Placement cell: {{ college.contact }}. {% endif %}The list comes from <a href="https://{{ college_site }}/.well-known/placements.json" rel="noopener">{{ college_site }}</a>. <a href="/college/{{ college_site }}/poster">Print a poster for the notice board</a>.</p>
+  </div>
+</section>
+{% endif %}
 
 <section class="section pt-0">
   <div class="wrap">

@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% from "_ui.html" import icon, error_box %}
+{% block title %}For placement cells: a recruiter list students can check · OfferSeal{% endblock %}
+{% block main %}
+<div class="wrap">
+  <div class="page-head">
+    <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>For placement cells</p>
+    <h1>Let students check offers against your recruiter list</h1>
+    <p>Scammers copy the names of companies that recruit on campus, and students can't tell a real offer from a copy. Publish one file listing your campus recruiters and the addresses they write from, and every student can check an offer against it in seconds. It's free, there's no account, and it holds no student data.</p>
+  </div>
+  <ol class="flow">
+    <li><strong>List your recruiters</strong><span>Each company, the website or email domain it wrote from, the date it visited, and the roles.</span></li>
+    <li><strong>Publish placements.json</strong><span>One small file at <code>https://yourcollege/.well-known/placements.json</code>, on your college's own website.</span></li>
+    <li><strong>Share one link</strong><span>Students open it once. Every offer they check is then compared with your list. Print the poster for the notice board.</span></li>
+  </ol>
+  <div class="cta-row">
+    <a class="btn btn-primary" href="#build">{{ icon("building") }}Make your list</a>
+    <a class="btn btn-ghost" href="/college/{{ demo_domain }}">See the demo college</a>
+  </div>
+
+  <div class="prose">
+    <h2 id="build">Make your placements.json</h2>
+    <p>Copy the rows from your placement spreadsheet. Nothing you type is stored.</p>
+  </div>
+  {% if built %}
+  <section class="card card-lg built" aria-labelledby="built-title">
+    <h2 id="built-title" class="h-md">Your list of {{ count }} {{ count == 1 and "company" or "companies" }} is ready</h2>
+    <ol class="next">
+      <li>Ask your college's web team to publish it at <code>{{ publish_url }}</code>.</li>
+      <li>Share this link with students: <a href="{{ student_link }}">{{ student_link }}</a></li>
+      <li><a href="/college/{{ site }}/poster">Print the poster</a> for the notice board and your WhatsApp groups.</li>
+    </ol>
+    <div class="code-block">
+<pre><code id="built-json">{{ built }}</code></pre>
+      <button class="btn btn-ghost btn-sm copy" type="button" data-copy="built-json" hidden>Copy</button>
+    </div>
+  </section>
+  {% endif %}
+  <form class="card card-lg company-form" method="post" action="/college#build">
+    {{ error_box(error) }}
+    <div class="grid-2">
+      <label class="field"><span>College name</span>
+        <input type="text" name="college" required maxlength="200" value="{{ form.college or '' }}" placeholder="Example Institute of Technology" autocomplete="organization">
+      </label>
+      <label class="field"><span>College website</span>
+        <input type="text" name="website" required maxlength="253" value="{{ form.website or '' }}" placeholder="college.edu.in" autocomplete="off" spellcheck="false" inputmode="url">
+      </label>
+    </div>
+    <label class="field"><span>Placement cell contact <span class="muted">(optional)</span></span>
+      <input type="text" name="contact" maxlength="200" value="{{ form.contact or '' }}" placeholder="placements@college.edu.in" autocomplete="off" spellcheck="false">
+      <span class="hint">A shared email address or web page, never a staff member's own: this file is public.</span>
+    </label>
+    <label class="field"><span>Your campus recruiters</span>
+      <textarea class="code-input" name="recruiters" rows="8" required spellcheck="false" autocomplete="off" placeholder="Company, website or email domain, date visited, roles
+Quanta Analytics, quanta.example, 2026-09-03, Research Intern; Data Analyst Intern
+Brightpath, brightpath.example, 2026-10-14, Graduate Trainee">{{ form.recruiters or '' }}</textarea>
+      <span class="hint">One company per line: its name, then the domain its HR wrote from (several separated by spaces), the date it visited as YYYY-MM-DD, and roles separated by semicolons. Only the name and domain are needed. A header row is fine.</span>
+    </label>
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit" name="action" value="preview">Make placements.json {{ icon("arrow") }}</button>
+      <button class="btn btn-ghost" type="submit" name="action" value="download">Download it</button>
+    </div>
+  </form>
+
+  <div class="prose">
+    <h2>What students see</h2>
+    <ul>
+      <li><strong>On your list:</strong> "quanta.example is Quanta Analytics' domain on your college's recruiter list. It recruited there on 3 Sep 2026."</li>
+      <li><strong>Not matching:</strong> an offer that uses a listed company's name but writes from another address, Gmail included, is flagged with the address quoted.</li>
+      <li><strong>Not on the list:</strong> said plainly, and not treated as a warning, because students also find jobs off campus.</li>
+    </ul>
+    <p>The usual warning-sign checks run too, and every result tells students to ask you when unsure.</p>
+
+    <h2>What to put in it, and what not</h2>
+    <ul>
+      <li>Only companies and the domains they wrote from. Never students' names, results or packages: the file is public.</li>
+      <li>Use the domain the company's HR team wrote from, like <code>company.com</code>. If a company only ever wrote from Gmail, leave the domain out until it gives you an official one.</li>
+      <li>Update it after each drive. The date you last changed it is shown to students.</li>
+    </ul>
+    <p>See the demo college's file: <a href="/.well-known/placements.json">placements.json</a>. The full format is in the repository's <code>docs/placements-json.md</code> (draft 0.1).</p>
+
+    <h2>What it proves, and what it doesn't</h2>
+    <ul>
+      <li>It shows whether a company recruited through your college and whether the offer writes from that company's own domain.</li>
+      <li>It can't prove one particular offer is real. That's why students are always told to check with you when anything feels off.</li>
+      <li>OfferSeal reads the file from your website itself, so your college never learns which student checked what.</li>
+    </ul>
+  </div>
+</div>
+{% endblock %}

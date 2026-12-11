@@ -149,7 +149,8 @@ def test_examples_page_lists_every_sample(client):
     r = client.get("/examples")
     assert r.status_code == 200
     for s in samples():
-        assert s["title"] in r.text.replace("&#39;", "'")
+        if not s.get("college"):  # campus examples are shown on the college page
+            assert s["title"] in r.text.replace("&#39;", "'")
 
 
 @pytest.mark.parametrize("sample_id", [s["id"] for s in __import__("offerseal.data").data.samples()])

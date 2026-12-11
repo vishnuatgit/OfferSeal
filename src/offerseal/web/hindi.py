@@ -22,6 +22,7 @@ TITLES = {
     "government_claim": "सरकारी या AICTE होने का दावा",
     "missing_identity": "कंपनी का नाम और पता",
     "pdf_metadata": "PDF कैसे बनाया गया",
+    "college_list": "आपके कॉलेज की रिक्रूटर सूची",
 }
 
 HEADLINES = {

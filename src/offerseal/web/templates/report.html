@@ -38,6 +38,17 @@
         </div>
       </div>
     {% endif %}
+    {% set cl = report.by_id("college_list") %}
+    {% if cl and mode == "check" %}
+    {% set ck = {"passed": "signed", "warning": "caution"}.get(cl.status, "unverified") %}
+    <div class="summary-row tone-{{ ck }}">
+      <span class="badge">{{ icon({"passed": "check", "warning": "alert"}.get(cl.status, "question")) }}</span>
+      <div>
+        <div class="summary-title">{{ {"passed": "On your college's recruiter list", "warning": "Doesn't match your college's list"}.get(cl.status, "Not confirmed by your college's list") }}</div>
+        <p>{% if cl.status == "passed" %}{{ cl.notes[0] }}{% elif cl.status == "warning" %}{% for ev in cl.evidence[:2] %}"{{ ev.quote }}" {{ ev.note }}. {% endfor %}Ask your placement cell before you reply or pay anything.{% else %}{{ cl.reason }}{% endif %}</p>
+      </div>
+    </div>
+    {% endif %}
     {% set wk = report.warnings.kind %}
     {% set others = warnings | rejectattr("id", "equalto", "official_channels") | list %}
     {% if not (mode == "recruiter" and (wk in ("none", "not_checked") or not others)) %}
@@ -124,6 +135,7 @@
       </section>
       {% endif %}
 
+      {% if warnings %}<h2 class="sr">Warning signs found</h2>{% endif %}
       {% for c in warnings %}
       <section class="card finding sev-{{ c.severity }}" id="f-{{ c.id }}">
         <div class="finding-head">

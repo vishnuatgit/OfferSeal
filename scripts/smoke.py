@@ -154,6 +154,20 @@ class Smoke:
         )
         self.expect("the form refuses a private key", code == 400 and "That is a private key" in body, f"HTTP {code}")
 
+        print("\nFor colleges")
+        self.page("/.well-known/placements.json", '"recruiters"')
+        _, page = self.page("/college", "Let students check offers against your recruiter list")
+        found = re.search(r'href="/college/([^"/]+)"', page)
+        if self.expect("the college page links the demo college", bool(found)):
+            site = found.group(1)
+            self.page(f"/college/{site}", "against your college")
+            code, _, body = self.form("/check", {"sample": "genuine-internship", "college": site})
+            self.expect("a campus recruiter's own address is on the list", code == 200 and "On your college" in body)
+            code, _, body = self.form("/check", {"sample": "campus-name-misused", "college": site})
+            self.expect(
+                "a campus name from another address doesn't match", code == 200 and "t match your college" in body
+            )
+
         print("\nOther inputs")
         code, _, body = self.upload("/check", "offer.eml", EML.encode(), "message/rfc822")
         self.expect(

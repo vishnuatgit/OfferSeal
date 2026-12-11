@@ -92,15 +92,35 @@ class Brand:
 
 
 def brand_list() -> list[Brand]:
-    out = []
-    for b in brands()["brands"]:
-        parts = []
-        for alias in b["aliases"]:
-            exact = len(alias) <= 5 and alias[:2].isupper()  # IBM, TechM: only in capitals
-            parts.append(("" if exact else "(?i:") + re.escape(alias).replace(r"\ ", r"\s+") + ("" if exact else ")"))
-        pattern = re.compile(r"(?<![\w.@-])(?:" + "|".join(parts) + r")(?![\w-])" + PRODUCTS)
-        out.append(Brand(b["name"], tuple(b["domains"]), pattern, b["source"]))
-    return out
+    return [Brand(b["name"], tuple(b["domains"]), name_pattern(b["aliases"]), b["source"]) for b in brands()["brands"]]
+
+
+def name_pattern(aliases: list[str]) -> re.Pattern[str]:
+    """A company's names as one pattern: short all-capital names (IBM, TechM) only in capitals, the rest in any case."""
+    parts = []
+    for alias in aliases:
+        exact = len(alias) <= 5 and alias[:2].isupper()
+        parts.append(("" if exact else "(?i:") + re.escape(alias).replace(r"\ ", r"\s+") + ("" if exact else ")"))
+    return re.compile(r"(?<![\w.@-])(?:" + "|".join(parts) + r")(?![\w-])" + PRODUCTS)
+
+
+def employer_mention(
+    text: str, pattern: re.Pattern[str], head_end: int | None = None, limit: int | None = None
+) -> Evidence | None:
+    """Where `pattern` names the employer: in the letterhead, or in a sentence about the job. With `limit`, only
+    that many mentions are looked at, for names that come from someone else's file."""
+    if head_end is None:
+        head_end = len("\n".join(text.splitlines()[:3]))
+    for n, m in enumerate(pattern.finditer(text)):
+        if limit is not None and n >= limit:
+            return None
+        s, e = sentence_at(text, m.start())
+        sentence = text[s:e]
+        if NOT_EMPLOYER.search(sentence):
+            continue
+        if m.start() < head_end or EMPLOYER.search(sentence):
+            return quote(text, m.start(), m.end())
+    return None
 
 
 def brands_named(text: str) -> list[tuple[Brand, Evidence]]:
@@ -108,14 +128,9 @@ def brands_named(text: str) -> list[tuple[Brand, Evidence]]:
     found = []
     head_end = len("\n".join(text.splitlines()[:3]))
     for brand in brand_list():
-        for m in brand.pattern.finditer(text):
-            s, e = sentence_at(text, m.start())
-            sentence = text[s:e]
-            if NOT_EMPLOYER.search(sentence):
-                continue
-            if m.start() < head_end or EMPLOYER.search(sentence):
-                found.append((brand, quote(text, m.start(), m.end())))
-                break
+        mention = employer_mention(text, brand.pattern, head_end)
+        if mention:
+            found.append((brand, mention))
     return found
 
 

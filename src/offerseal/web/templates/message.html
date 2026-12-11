@@ -1,5 +1,5 @@
 {% extends "base.html" %}
 {% block title %}{{ title }} · OfferSeal{% endblock %}
 {% block main %}
-<div class="wrap narrow"><div class="page-head"><h1>{{ title }}</h1><p>{{ message }}</p><a class="btn btn-ghost" href="/">Back to OfferSeal</a></div></div>
+<div class="wrap narrow"><div class="page-head"><h1>{{ title }}</h1><p>{{ message }}</p>{% if link %}<a class="btn btn-primary" href="{{ link }}">{{ link_text }}</a> {% endif %}<a class="btn btn-ghost" href="/">Back to OfferSeal</a></div></div>
 {% endblock %}

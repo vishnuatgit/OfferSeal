@@ -6,7 +6,7 @@ import json
 import threading
 import time
 from collections.abc import Callable
-from typing import Literal, Protocol
+from typing import Any, Literal, Protocol
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -107,7 +107,8 @@ class StaticCompanyFiles:
 
 
 class OnlineCompanyFiles:
-    """Fetches `https://<domain>/.well-known/hiring.json` through the safe fetcher; caches 10 minutes."""
+    """Fetches `https://<domain>/.well-known/hiring.json` through the safe fetcher; caches 10 minutes.
+    With `url_for` and `parse` it fetches another well-known file the same way (a college's placements.json)."""
 
     def __init__(
         self,
@@ -116,11 +117,13 @@ class OnlineCompanyFiles:
         ttl: float = 600,
         local: dict[str, HiringFile] | None = None,
         url_for: Callable[[str], str] = well_known_url,
+        parse: Callable[[bytes], Any] = parse_file,
     ):
         self.fetcher = fetcher or SafeFetcher()
         self.ttl = ttl
         self.local = local or {}
         self.url_for = url_for
+        self.parse = parse
         self.fetches = 0
         self._cache: dict[str, tuple[float, HiringFile]] = {}
         self._lock = threading.Lock()
@@ -138,7 +141,7 @@ class OnlineCompanyFiles:
             raw = self.fetcher.get(self.url_for(domain))
         except FetchError as exc:
             raise CompanyFileError(exc.reason, missing=exc.status == 404) from exc
-        file = parse_file(raw)
+        file = self.parse(raw)
         with self._lock:
             if len(self._cache) > 256:
                 self._cache.clear()
