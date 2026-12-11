@@ -28,6 +28,8 @@ The first release: proof first, warning signs second.
 
 **For people getting hired**
 - Check your CV against a job description at `/ats` (also `/api/v1/ats`): the match with the job's skills and degree, what a recruiter sees in the first few seconds, what an ATS needs, and what to add, remove or improve, quoting the CV's own lines. "Fix these first" puts the three changes that matter most on top, and an outlook says how the CV is likely to fare against a typical keyword screen, labelled as an estimate.
+- The CV check also looks for the job's title, measurable results, spelling of common words and tool names ("Javascript" → "JavaScript"), mixed date formats, a file type an ATS reads, and soft skills the job asks for, with an example of how to show each. It counts how often the job and the CV mention each skill, says whether the job suits a fresher (level, years asked, batch), and keeps the CV's text on the result page to edit and check again.
+- AI rewrites: declarations, personal details and one-line clichés are no longer sent to the AI or rewritten (they're marked to remove instead), soft claims such as "rapid learning abilities" are thrown out, and requests name the app so Groq's network accepts them.
 - It reads the job too: India or abroad (with advice for each, such as +91 on the phone number and the degree in full for jobs abroad), the years of experience and batch asked for, 10th and 12th marks, and scam signs in the job post itself.
 - A small embedding model on the server (model2vec with potion-base-8M, MIT) matches the job's duties with the CV's lines by meaning. Optional AI rewrites of weak lines (Groq, off unless set up and ticked) send only those lines, redacted, and a rewrite that adds a number, skill or tool is thrown away.
 - Stronger suggestions without any AI service: a "Now → Try" rewrite of each weak line that only changes how it starts ("Responsible for making a website" → "Created a website"), the job's exact words a related line is missing, the CV line where a missing skill most likely belongs, and which project to put first. Each "Try" line has a copy button.
@@ -45,7 +47,7 @@ The first release: proof first, warning signs second.
 - After a check: a note asking the named company to confirm the offer, sent to its official address, and, when there are warning signs, a complaint ready to paste into cybercrime.gov.in, with 1930 to call.
 - Share from WhatsApp, Gmail or the gallery straight to OfferSeal once it is installed on an Android phone.
 - A Hindi page at `/hi` with a Hindi summary of the result (beta, to be reviewed by a native speaker).
-- A Telegram bot: forward an offer, a screenshot or a PDF to it and it replies with the warning signs.
+- A Telegram bot: forward an offer, a screenshot or a PDF to it and it replies with the warning signs. Its reply uses the same headline as the website, so a short or unreadable message is never answered with "No warning signs found", and a clean one always adds that this does not prove the offer is real.
 - "Was this result right?" on every result: one tap, counted, nothing else sent.
 - `/impact`: live counts of offers checked, warning signs found, letters sealed and CVs screened. Counts only, never content or addresses; saved to a free Postgres database if one is set.
 

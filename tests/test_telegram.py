@@ -56,6 +56,26 @@ def test_a_pasted_offer_gets_its_warning_signs(bot):
     assert "Fees or deposits (serious)" in body["text"] and "1930" in body["text"] and "Not a verdict" in body["text"]
 
 
+CLEAN = (
+    "Cobalt Retail Analytics Private Limited, 4th Floor, Example Towers, Baner Road, Pune 411045. "
+    "Dear Ravi, we are happy to offer you the role of trainee analyst, starting on 1 July 2026, "
+    "with a monthly stipend of Rs 20,000. Please reply to confirm your joining date with the HR team."
+)
+
+
+@pytest.mark.parametrize(
+    ("text", "said"),
+    [
+        ("Hi, are you hiring?", "Too little text to check."),
+        (CLEAN, "No warning signs found. This does not prove the offer is real."),
+    ],
+)
+def test_a_clean_or_short_message_is_never_called_fine(bot, text, said):
+    reply = send(bot, {"message_id": 6, "chat": {"id": 7}, "text": text}).json()["text"]
+    assert said in reply
+    assert reply.count("No warning signs found") == said.count("No warning signs found")
+
+
 def test_help_and_things_it_ignores(bot):
     assert "Send me a job offer" in send(bot, {"message_id": 1, "chat": {"id": 7}, "text": "/start"}).json()["text"]
     big = {"message_id": 1, "chat": {"id": 7}, "document": {"file_id": "x", "file_size": 9_000_000}}

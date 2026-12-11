@@ -28,6 +28,7 @@ from dataclasses import dataclass, field
 
 import certifi
 
+from offerseal import __version__
 from offerseal.screen import known
 from offerseal.text import EMAIL, PHONE
 
@@ -43,18 +44,21 @@ TIMEOUT = 20
 LINK = re.compile(r"\bhttps?://\S+|\bwww\.\S+|(?<![\w.-])[\w-]{1,63}\.(?:com|in|io|dev|me|org|net)/\S*", re.I)
 NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
 PUFFERY = re.compile(
-    r"\b(?:passionate|hard[\s-]?working|dynamic|go[\s-]getter|team\s+player|quick\s+learner|self[\s-]motivated|"
-    r"results?[\s-]oriented|detail[\s-]oriented|enthusiastic)\b",
+    r"\b(?:passionate|hard[\s-]?working|dynamic|go[\s-]getter|team\s+player|(?:quick|fast|rapid)\s+learn\w*|"
+    r"self[\s-]motivated|results?[\s-]oriented|detail[\s-]oriented|enthusiastic|strong\s+teamwork|"
+    r"excellent\s+communication|eager\s+to\s+learn)\b",
     re.I,
 )
 SYSTEM = (
     "You help a student or fresher tailor their CV to one job. "
     "Task 1: rewrite each item in `lines`. Start with a strong past-tense verb, say what the student did, name a "
     "tool only if the line names it, and keep any result the line states. Where the line really is about the "
-    "same work as one of the job's duties, use the job's words. At most 28 words each. "
+    "same work as one of the job's duties, use the job's words. Natural English with articles, not "
+    "telegraphic, at most 28 words each. "
     "Task 2, only if `want_summary` is true: write a summary for the top of the CV, at most 2 sentences and 40 "
-    "words, using only `cv_facts`. Mention the job's title. No first person, and no words like passionate, "
-    "hard-working or dynamic. "
+    'words, using only `cv_facts`. Begin with who the student is (for example "B.Sc Statistics graduate"), '
+    "then what they have done that fits the job, and mention the job's title. No first person, and no soft "
+    "claims like passionate, hard-working, quick learner or team player. "
     "Never add facts, numbers, tools, skills, companies or results that the input doesn't state. Where a number "
     "would make a line stronger, write [number] for the student to fill in. "
     'Reply with JSON only: {"rewrites": [{"id": 0, "text": "..."}], "summary": "..."}'
@@ -136,6 +140,8 @@ def faithful(original: str, new: str) -> bool:
         return False
     if not set(NUMBER.findall(new)) <= set(NUMBER.findall(original)):
         return False
+    if PUFFERY.search(new) and not PUFFERY.search(original):
+        return False
     return _terms(new) <= _terms(original)
 
 
@@ -155,7 +161,12 @@ def _post(body: dict, key: str, timeout: float) -> bytes:
     request = urllib.request.Request(
         URL,
         data=json.dumps(body).encode(),
-        headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+        # Groq's Cloudflare front refuses Python's default user agent with a 403 (error 1010).
+        headers={
+            "Authorization": f"Bearer {key}",
+            "Content-Type": "application/json",
+            "User-Agent": f"OfferSeal/{__version__}",
+        },
         method="POST",
     )
     context = ssl.create_default_context(cafile=certifi.where())  # certificates are always checked
