@@ -168,3 +168,43 @@ def test_a_big_qr_batch_counts_against_the_rate_limit(demo, monkeypatch):
     assert client.post("/api/v1/qr/batch", json={"links": links}).status_code == 200  # 1 + 9 of 12
     second = client.post("/api/v1/qr/batch", json={"links": links})
     assert second.status_code == 429 and second.headers["retry-after"] == "60"
+
+
+# ---- the redesign: two menus, a visible company field, a privacy note, and how much was checked --------------------
+
+
+def test_students_and_companies_each_get_their_own_menu(client):
+    import re
+
+    def menu(path):
+        page = client.get(path).text
+        nav = page.split('<nav class="nav"', 1)[1].split("</nav>", 1)[0]
+        return re.findall(r'href="([^"]+)"', nav), page
+
+    students, home = menu("/")
+    assert students == ["/", "/v", "/recruiter", "/ats"]
+    assert 'class="nav-switch" href="/companies">For companies' in home
+    for path in ("/companies", "/companies/check", "/sign", "/screen"):
+        links, page = menu(path)
+        assert links == ["/companies", "/companies/check", "/sign", "/screen"], path
+        assert 'class="nav-switch" href="/">For students' in page
+        assert page.count('aria-current="page"') == 2, path  # the header and the phone tab bar
+
+
+def test_the_offer_form_shows_the_company_field_and_the_privacy_note(client):
+    page = client.get("/").text
+    form = page.split('class="card card-lg vt-offer hero-form"', 1)[1].split("</form>", 1)[0]
+    company = form.index('name="company"')
+    assert company < form.index("<details")  # visible, not folded away
+    assert "nothing is saved or logged" in form and 'href="/about#privacy"' in form
+
+
+def test_a_result_says_how_much_was_checked(client):
+    import re
+
+    page = client.post(
+        "/check", data={"mode": "text", "text": "Pay Rs 999 registration fee to confirm your seat."}
+    ).text
+    line = re.search(r"How much was checked: (\d+) of (\d+) checks applied to this offer\. (\d+) found", page)
+    assert line and int(line.group(1)) <= int(line.group(2)) and int(line.group(3)) >= 1
+    assert 'href="#checked"' in page and 'id="checked"' in page
