@@ -4,7 +4,7 @@
 
     report = offerseal.check_text("Pay the registration fee of Rs 1,500 to confirm your seat.")
     report.warnings.kind      # "serious", "caution" or "none"
-    report.proof.kind         # "signed", "mismatch", "unverified" or "not_signed"
+    report.proof.kind         # "signed", "mismatch", "caution" (past its end date), "unverified", "not_signed"
 
     report = offerseal.check_file("offer.pdf")           # PDF, screenshot, photo or .eml
     report = offerseal.verify("https://…/v#eyJ…", letter_text=open("letter.txt").read())

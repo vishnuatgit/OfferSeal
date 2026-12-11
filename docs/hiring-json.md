@@ -45,7 +45,7 @@ Each key is an Ed25519 public key as a JWK (RFC 7517, RFC 8037) with two extra m
 |---|---|
 | `active` | In use. Letters verify. |
 | `retired` | No new letters are signed with it. Letters signed earlier still verify. Add `"until": "YYYY-MM-DD"`, its last signing day, and verifiers then refuse letters dated later. |
-| `revoked` | The key leaked. Every letter signed with it MUST show "could not verify; confirm with the company", whatever its date, because a leaked key can sign any date. |
+| `revoked` | The key leaked. Every letter signed with it MUST show a warning ("key revoked; confirm with the company"), whatever its date, because a leaked key can sign any date. |
 
 `kid` is at most 64 characters and unique within the file. A file SHOULD list at most 20 keys.
 
@@ -86,6 +86,7 @@ A signed hiring document is a JWS in compact serialisation (RFC 7515): `base64ur
 | `pay` | string | no | The pay, as printed (for example `"INR 25,000 per month"`) |
 | `pdf_sha256` | string | no, with `pdf_bytes` | SHA-256 of the letter's original PDF, base64url without padding (43 characters) |
 | `pdf_bytes` | integer | no, with `pdf_sha256` | The original PDF's size in bytes |
+| `exp` | integer | no | When the offer ends (Unix time, later than `iat`); after it, verifiers say the offer has ended |
 
 A code SHOULD sign at least `name` and one of `role`, `start` or `pay`; a code that signs less could belong to any letter, and verifiers SHOULD say so.
 
@@ -108,10 +109,10 @@ A verifier MUST do these steps in order and stop at the first failure:
 1. **Read the code** from the link fragment, a paste, or the letter. Refuse anything over 4 KB.
 2. **Check the header.** `alg` MUST be `EdDSA`. Refuse any `jku`, `jwk`, `x5u`, `x5c` or `crit` member: keys are never taken from the code. `typ`, if present, MUST be `hiring-doc+jws`. `kid` MUST be present.
 3. **Check `iss`.** It MUST be a plain domain name. No network request is made before this step passes.
-4. **Fetch the company file** from `https://<iss>/.well-known/hiring.json`: HTTPS only; connect only to public IP addresses (checked on the address actually connected to); follow at most 3 redirects, each within the same registrable domain; stop at 64 KB or 5 seconds. Verifiers MAY cache the file for up to 10 minutes.
-5. **Find the key** by `kid`. Not listed: the signature does not match. `revoked`: could not verify. If the key lists `docs` and the code's `doc` (default `"offer"`) is not one of them, the signature does not match: the key isn't allowed to sign that kind of document.
+4. **Fetch the company file** from `https://<iss>/.well-known/hiring.json`: HTTPS only; connect only to public IP addresses (checked on the address actually connected to); follow at most 3 redirects, each within the same registrable domain; stop at 64 KB or 5 seconds. Verifiers MAY cache the file for up to 3 minutes, so a revoked key or withdrawn letter shows quickly.
+5. **Find the key** by `kid`. Not listed: the signature does not match. `revoked`: key revoked (a warning). If the key lists `docs` and the code's `doc` (default `"offer"`) is not one of them, the signature does not match: the key isn't allowed to sign that kind of document.
 6. **Verify the Ed25519 signature** over `base64url(header) . base64url(payload)`.
-7. **Check the letter is not withdrawn:** if the code's `jti` is in `withdrawn_letters`, the letter is withdrawn.
+7. **Check the letter is not withdrawn:** if the code's `jti` is in `withdrawn_letters`, the letter is withdrawn. Then, if `exp` has passed, the offer has ended: the letter is genuine but no longer open.
 8. **Compare the signed details with the letter**, when the letter's text is available: name and role as whole words (after Unicode NFKC and case folding), start date (in any common date format) and pay (by its digits). If the code carries `pdf_sha256` and the PDF itself is given, check the file as above.
 9. **Show the result** with the signing domain prominent, and the statement that a signature proves who signed, not that the employer is honest.
 
@@ -121,8 +122,10 @@ A verifier MUST do these steps in order and stop at the first failure:
 |---|---|
 | Signed by `<iss>` | Steps 1 to 6 pass |
 | Withdrawn by `<iss>` | The signature is valid, but the company lists the letter's `jti` in `withdrawn_letters` |
+| Key revoked by `<iss>` | The key is marked `revoked` |
+| Signed by `<iss>`, but the offer ended | The signature is valid, but `exp` has passed (a caution, not a mismatch) |
 | Signature does not match | A refused header, a key not in the file, a key not allowed to sign this kind of document, a date outside the key's dates, or a signature that fails |
-| Could not verify | The code is malformed or too large, `iss` is not a domain, the file cannot be fetched or parsed, or the key is revoked |
+| Could not verify | The code is malformed or too large, `iss` is not a domain, or the file cannot be fetched or parsed |
 | Not signed | There is no code |
 
 ## 4. Security notes
@@ -141,4 +144,5 @@ A verifier MUST do these steps in order and stop at the first failure:
 
 - **0.1** (9 Dec 2026): first draft.
 - **0.1** (11 Dec 2026): keys may carry `until`, `holder` and `docs`; `doc` may be `"interview"`.
+- **0.1** (11 Dec 2026, last): the optional `exp` claim; a revoked key is a warning; cache up to 3 minutes.
 - **0.1** (11 Dec 2026, later): `withdrawn_letters`; the optional `pdf_sha256` and `pdf_bytes` claims that seal the PDF file; names compared as whole words.

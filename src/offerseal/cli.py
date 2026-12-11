@@ -87,6 +87,48 @@ def cmd_keys_new(a) -> int:
     return 0
 
 
+def end_of_day(day: str) -> int:
+    """The last second of a YYYY-MM-DD day in India, as Unix time: an offer "open until" that day."""
+    from datetime import datetime, timedelta, timezone
+
+    d = date.fromisoformat(day)
+    return int(
+        datetime(d.year, d.month, d.day, 23, 59, 59, tzinfo=timezone(timedelta(hours=5, minutes=30))).timestamp()
+    )
+
+
+def cmd_keys_rotate(a) -> int:
+    """Make a new key, retire the active ones (letters they signed stay valid) and update hiring.json."""
+    path, out = Path(a.hiring), Path(a.out)
+    if out.exists():
+        return _fail(f"{out} already exists; refusing to overwrite a key")
+    data = json.loads(path.read_text(encoding="utf-8"))
+    HiringFile.model_validate(data)
+    current = data.setdefault("keys", [])
+    if any(k.get("kid") == a.kid for k in current):
+        return _fail(f"hiring.json already has a key named {a.kid!r}; choose another --kid")
+    today = date.today().isoformat()
+    retired = []
+    for entry in current:
+        if entry.get("status", "active") == "active":
+            entry["status"], entry["until"] = "retired", today
+            retired.append(entry["kid"])
+    key = keys.new_key()
+    current.append(keys.jwk_entry(key, a.kid, start=today))
+    data["updated"] = today
+    HiringFile.model_validate(data)
+    keys.save_private(key, out)
+    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    old = ", ".join(retired) or "none"
+    print(f"New key {a.kid!r} written to {out} and added to {path}. Retired: {old}.")
+    print(
+        f"Publish the updated {path}, then sign with --key {out} --kid {a.kid}. Letters signed with the retired "
+        'keys stay valid. If a key leaked, set its status to "revoked" instead.',
+        file=sys.stderr,
+    )
+    return 0
+
+
 def _role(entry: dict, a) -> dict:
     if a.holder:
         entry["holder"] = a.holder
@@ -133,17 +175,28 @@ def cmd_sign(a) -> int:
         date.fromisoformat(a.start)
     except ValueError:
         return _fail("--start must be a date as YYYY-MM-DD")
+    now = int(time.time())
+    exp = None
+    if a.open_until:
+        try:
+            exp = end_of_day(a.open_until)
+        except ValueError:
+            return _fail("--open-until must be a date as YYYY-MM-DD")
+        if exp <= now:
+            return _fail("--open-until has already passed; pick a later day")
     key = keys.load_private(Path(a.key).read_bytes())
     claims = {
         "iss": iss,
         "jti": a.jti or uuid.uuid4().hex[:16],
-        "iat": int(time.time()),
+        "iat": now,
         "doc": a.doc,
         "name": a.name,
         "role": a.role,
         "start": a.start,
         "pay": a.pay,
+        "exp": exp,
     }
+    claims = {k: v for k, v in claims.items() if v is not None}
     code = jws.sign(claims, key, a.kid)
     if len(code) > jws.MAX_CODE_BYTES:
         return _fail("the signed code is over 4 KB; shorten the details")
@@ -196,6 +249,11 @@ def build_parser() -> argparse.ArgumentParser:
     kn = k.add_parser("new", help="make a new Ed25519 key")
     kn.add_argument("--out", default="offerseal-key.pem")
     kn.add_argument("--kid", default=date.today().strftime("%Y-%m"))
+    kr = k.add_parser("rotate", help="make a new key, retire the active one and update hiring.json")
+    kr.add_argument("--hiring", default="hiring.json", help="the hiring.json to update")
+    kr.add_argument("--out", required=True, help="where to write the new private key")
+    kr.add_argument("--kid", default=date.today().strftime("%Y-%m-%d"), help="the new key's name (default: today)")
+    kr.set_defaults(fn=cmd_keys_rotate)
     kn.set_defaults(fn=cmd_keys_new)
 
     i = sub.add_parser("init", help="write a hiring.json company file")
@@ -228,6 +286,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--start", required=True, help="YYYY-MM-DD")
     s.add_argument("--pay", help="as printed on the letter, e.g. 'INR 6,00,000 per annum'")
     s.add_argument("--jti", help="the letter's own ID (default: random)")
+    s.add_argument("--open-until", help="YYYY-MM-DD: after this day (India time) the offer shows as ended")
     s.add_argument("--verifier", default=DEFAULT_VERIFIER)
     s.add_argument("--out-dir", default="signed")
     s.set_defaults(fn=cmd_sign)

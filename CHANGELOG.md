@@ -16,6 +16,10 @@ The first release: proof first, warning signs second.
 - Roles on signing keys: hiring.json can say who holds each key and what it may sign, so a recruiter's or an agency's own key can be limited to interview invitations. A leaked agency key can't sign an offer. Interview invitations can be sealed too.
 - The CV screener hides names by default (blind review); one tick shows them.
 - Seal the PDF itself: when the QR code is stamped onto the letter, the signed details also hold the file's fingerprint, and a check says whether the uploaded PDF is byte for byte the one that was sealed. The stamp is added without changing the original bytes.
+- An optional end date for an offer (`--open-until`, the "Offer open until" field on `/sign`, or an `open_until` CSV column). After it, a check says the letter was signed by the company but the offer has ended.
+- `offerseal keys rotate` makes a new key, retires the active one (letters it signed stay valid) and updates hiring.json.
+- A revoked key is now a serious warning ("Key revoked by"), not "could not verify", and company files are cached for 3 minutes, not 10, so a revoked key or withdrawn letter shows sooner.
+- An API guide: [docs/api.md](docs/api.md).
 - Withdraw a letter: list its letter ID under `withdrawn_letters` in hiring.json, and checks of that letter say "Withdrawn by" the company. `/sign` shows each letter's ID, and batch sealing adds a `letter_id` column.
 - The CV screener leaves out requirements about who a person is (gender, age, religion, caste, marital status, looks) and says so.
 - Seal many letters at once from a spreadsheet (CSV) on `/sign`: a ZIP with a QR code for each candidate and a list of their links, all signed in the browser.

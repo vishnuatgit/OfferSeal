@@ -82,7 +82,7 @@ def test_api_check(client):
 def test_recruiter(client, demo):
     r = client.post("/recruiter", data={"company": demo.domain, "contact": "+91 90000 00000", "kind": "whatsapp"})
     assert "Listed by the company" in r.text
-    r = client.post("/recruiter", data={"company": demo.domain, "contact": "+91 98765 43210", "kind": "auto"})
+    r = client.post("/recruiter", data={"company": demo.domain, "contact": "+91 90000 00077", "kind": "auto"})
     assert "Not listed by the company" in r.text
     assert client.post("/recruiter", data={"company": "not a domain", "contact": "x"}).status_code == 400
 

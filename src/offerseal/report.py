@@ -95,6 +95,7 @@ class SignedDetails(BaseModel):
     role: str | None = None
     start: str | None = None
     pay: str | None = None
+    exp: int | None = None  # the offer's signed end date (Unix time), if the company set one
     organisation: str | None = None
 
 
@@ -146,7 +147,12 @@ class Report(BaseModel):
 
 
 def proof_line(
-    signature: CheckResult | None, iss: str | None, claims: CheckResult | None = None, withdrawn: bool = False
+    signature: CheckResult | None,
+    iss: str | None,
+    claims: CheckResult | None = None,
+    withdrawn: bool = False,
+    revoked: bool = False,
+    expired_on: str | None = None,
 ) -> Line:
     """The headline about the proof. A valid signature on a letter whose details differ is a mismatch too:
     the letter was changed after signing, or the code was copied from someone else's letter."""
@@ -163,6 +169,10 @@ def proof_line(
         return Line(kind="signed", text=f"Signed by {iss}")
     if signature.status == Status.WARNING and withdrawn:
         return Line(kind="mismatch", text=f"Withdrawn by {iss}")
+    if signature.status == Status.WARNING and revoked:
+        return Line(kind="mismatch", text=f"Key revoked by {iss}")
+    if signature.status == Status.WARNING and expired_on:
+        return Line(kind="caution", text=f"Signed by {iss}, but the offer ended on {expired_on}")
     if signature.status == Status.WARNING:
         return Line(kind="mismatch", text="Signature does not match")
     return Line(kind="unverified", text="Could not verify")

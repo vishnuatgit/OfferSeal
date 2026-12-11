@@ -218,7 +218,7 @@ def cases() -> list[dict]:
         dict(
             case="WhatsApp number the company does not list",
             code=good,
-            letter=letter + "Send your documents on WhatsApp to +91 98765 43210.\n",
+            letter=letter + "Send your documents on WhatsApp to +91 90000 00077.\n",
             expected={"signature": "passed", "official_channels": "warning"},
         ),
         dict(

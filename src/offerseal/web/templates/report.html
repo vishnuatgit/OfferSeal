@@ -25,7 +25,7 @@
       </div>
     {% else %}
       <div class="summary-row tone-{{ report.proof.kind }}">
-        <span class="badge">{{ icon({"signed": "shield", "mismatch": "x", "unverified": "question"}.get(report.proof.kind, "dash")) }}</span>
+        <span class="badge">{{ icon({"signed": "shield", "mismatch": "x", "caution": "alert", "unverified": "question"}.get(report.proof.kind, "dash")) }}</span>
         <div>
           {% if report.proof.kind == "signed" %}
             <div class="summary-title">Signed by</div>

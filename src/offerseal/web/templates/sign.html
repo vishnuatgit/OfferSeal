@@ -55,13 +55,15 @@
         <label class="field"><span data-date-label>Start date</span><input name="start" type="date" required></label>
         <label class="field"><span>Pay, as printed on the letter</span><input name="pay" maxlength="200" placeholder="INR 25,000 per month" autocomplete="off"></label>
       </div>
+      <label class="field"><span>Offer open until (optional)</span><input name="open_until" type="date" aria-describedby="open-until-hint">
+        <span class="hint" id="open-until-hint">After this day, anyone who checks the letter sees that the offer has ended. Leave it empty for no end date.</span></label>
       <p class="notice notice-error" data-sign-error role="alert" hidden></p>
       <button class="btn btn-primary btn-block" type="submit">Seal this letter {{ icon("arrow") }}</button>
     </form>
 
     <details class="more batch">
       <summary>Seal many letters from a spreadsheet</summary>
-      <p class="small muted">A CSV file with the columns <code>name</code>, <code>role</code>, <code>start</code> (YYYY-MM-DD) and <code>pay</code>, one row per candidate, up to 200. It uses the website, key and kind of letter above. You get a ZIP with a QR code for each candidate and a list of their links.</p>
+      <p class="small muted">A CSV file with the columns <code>name</code>, <code>role</code>, <code>start</code> (YYYY-MM-DD) and <code>pay</code>, and if you like <code>open_until</code> (YYYY-MM-DD), one row per candidate, up to 200. It uses the website, key and kind of letter above. You get a ZIP with a QR code for each candidate and a list of their links.</p>
       <label class="btn btn-ghost btn-sm" for="batch-file">{{ icon("upload") }}Choose the CSV file</label>
       <input class="file-input" id="batch-file" type="file" accept=".csv,text/csv" data-batch-file>
       <p class="small" data-batch-status role="status" aria-live="polite"></p>

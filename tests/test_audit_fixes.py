@@ -65,7 +65,7 @@ def test_garbled_ocr_gets_its_own_headline(monkeypatch):
 
 
 def test_short_payment_requests_are_caught():
-    report = offerseal.check_text("Confirm your slot by sending 499 on GPay to 9876543210")
+    report = offerseal.check_text("Confirm your slot by sending 499 on GPay to 9000000077")
     assert report.warnings.kind == "serious"
 
 

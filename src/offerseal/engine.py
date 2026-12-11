@@ -118,6 +118,16 @@ def _next_steps(report: Report, source: str = "") -> list[str]:
             "The company has withdrawn this letter. Don't act on it: ask the company, using contact details from "
             "its own website, whether you have a newer letter."
         )
+    elif report.proof.text.startswith("Key revoked by"):
+        steps.append(
+            "The company has revoked the key behind this code. Don't rely on the letter: ask the company, using "
+            "contact details from its own website, whether the offer is real."
+        )
+    elif report.proof.kind == "caution" and "the offer ended" in report.proof.text:
+        steps.append(
+            "This offer's end date has passed. Ask the company, using contact details from its own website, "
+            "whether it still stands before you resign, travel or pay for anything."
+        )
     elif report.proof.kind == "mismatch":
         steps.append(
             "Don't rely on this letter as it is. Ask the company, using contact details from its own website, to "
@@ -324,6 +334,7 @@ def _run(
             key_holder=proof.key_holder,
             organisation=company.organisation.name if company else None,
             **{k: c.get(k) for k in ("jti", "iat", "doc", "name", "role", "start", "pay")},
+            exp=c.get("exp") if isinstance(c.get("exp"), int) and not isinstance(c.get("exp"), bool) else None,
         )
     sig = next((c for c in checks if c.id == "signature"), None)
     report = Report(
@@ -332,6 +343,8 @@ def _run(
             proof.iss if proof else None,
             next((c for c in checks if c.id == "claims_match"), None),
             withdrawn=bool(proof and proof.withdrawn),
+            revoked=bool(proof and proof.revoked),
+            expired_on=proof.expired_on if proof else None,
         ),
         warnings=_warning_line(checks, text, doc.ocr),
         signed=signed,
