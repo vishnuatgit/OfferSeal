@@ -31,21 +31,30 @@
 <header class="site-header">
   <div class="wrap">
     <a class="brand" href="/" aria-label="OfferSeal home">{{ logo() }}OfferSeal</a>
-    <nav class="nav" aria-label="Main">
-      {%- for key, href, label, short in [("check", "/", "Check an offer", "Check offer"), ("verify", "/v", "Verify a letter", "Verify"), ("recruiter", "/recruiter", "Check a recruiter", "Recruiter"), ("ats", "/ats", "Check your CV", "Your CV"), ("screen", "/screen", "Screen CVs", "Screen CVs"), ("companies", "/companies", "For companies", "Companies")] %}
-      <a href="{{ href }}"{% if nav == key %} aria-current="page"{% endif %}><span class="nav-long">{{ label }}</span><span class="nav-short">{{ short }}</span></a>
+    {%- set for_companies = nav in ("companies", "screen") and not request.url.path.startswith("/college") %}
+    {%- if for_companies %}
+    {%- set menu = [("/companies", "Overview", "Overview", "building"), ("/companies/check", "Check your hiring.json", "Check file", "shield"), ("/sign", "Seal letters", "Seal", "key"), ("/screen", "Screen CVs", "Screen", "clipboard")] %}
+    {%- else %}
+    {%- set menu = [("/", "Check an offer", "Check offer", "doc"), ("/v", "Verify a letter", "Verify", "qr"), ("/recruiter", "Check a recruiter", "Recruiter", "phone"), ("/ats", "Check your CV", "Your CV", "eye")] %}
+    {%- endif %}
+    {%- set keys = {"/": "check", "/v": "verify", "/recruiter": "recruiter", "/ats": "ats"} %}
+    <nav class="nav" aria-label="{{ for_companies and 'For companies' or 'For students' }}">
+      {%- for href, label, short, ic in menu %}
+      <a href="{{ href }}"{% if (for_companies and (request.url.path == href or (href == "/screen" and nav == "screen"))) or (not for_companies and nav == keys[href]) %} aria-current="page"{% endif %}><span class="nav-long">{{ label }}</span><span class="nav-short">{{ short }}</span></a>
       {%- endfor %}
     </nav>
+    <a class="nav-switch" href="{{ for_companies and '/' or '/companies' }}">{{ for_companies and "For students" or "For companies" }}</a>
     <button class="theme-toggle" type="button" data-theme-toggle data-mode="system" aria-label="Theme: match device">{{ icon("monitor", "i ic-system") }}{{ icon("sun", "i ic-light") }}{{ icon("moon", "i ic-dark") }}</button>
   </div>
 </header>
 <main id="main">
 {% block main %}{% endblock %}
 </main>
-<nav class="tabbar" aria-label="Main">
-  {%- for key, href, label, ic in [("check", "/", "Check offer", "doc"), ("verify", "/v", "Verify", "qr"), ("recruiter", "/recruiter", "Recruiter", "phone"), ("ats", "/ats", "Your CV", "eye"), ("companies", "/companies", "Companies", "building")] %}
-  <a href="{{ href }}"{% if nav == key %} aria-current="page"{% endif %}>{{ icon(ic) }}<span>{{ label }}</span></a>
+<nav class="tabbar" aria-label="{{ for_companies and 'For companies' or 'For students' }}">
+  {%- for href, label, short, ic in menu %}
+  <a href="{{ href }}"{% if (for_companies and (request.url.path == href or (href == "/screen" and nav == "screen"))) or (not for_companies and nav == keys[href]) %} aria-current="page"{% endif %}>{{ icon(ic) }}<span>{{ short }}</span></a>
   {%- endfor %}
+  <a href="{{ for_companies and '/' or '/companies' }}">{{ icon(for_companies and "arrow" or "building") }}<span>{{ for_companies and "Students" or "Companies" }}</span></a>
 </nav>
 <footer class="site-footer">
   <div class="wrap">

@@ -60,6 +60,12 @@
       </div>
     </div>
     {% endif %}
+    {% set ran = report.checks | rejectattr("status", "equalto", "not_applicable") | list %}
+    {% set n_warn = ran | selectattr("status", "equalto", "warning") | list | length %}
+    {% set n_unv = ran | selectattr("status", "equalto", "unverified") | list | length %}
+    {% if ran %}
+    <p class="coverage small muted" data-coverage>How much was checked: {{ ran | length }} of {{ report.checks | length }} checks applied to this {{ mode == "recruiter" and "contact" or "offer" }}. {{ n_warn }} found {{ n_warn == 1 and "a warning sign" or "warning signs" }}, {{ n_unv }} couldn&#39;t be verified and {{ ran | length - n_warn - n_unv }} found nothing wrong. <a href="#checked">See every check</a></p>
+    {% endif %}
   </section>
 
   {% set next_card %}<section class="card"><h2 class="h-xs">What to do next</h2><ol class="next">{% for step in report.next_steps %}<li>{{ step }}</li>{% endfor %}</ol></section>{% endset %}
@@ -181,7 +187,7 @@
 
       {% set skipped = report.checks | selectattr("status", "equalto", "not_applicable") | list %}
       <section class="card">
-        <h2 class="h-sm">Everything that was checked</h2>
+        <h2 class="h-sm" id="checked" tabindex="-1">Everything that was checked</h2>
         <ul class="checklist">
           {% for c in report.checks if c.status != "not_applicable" %}
           <li><span class="st-{{ c.status }}">{{ status_icon(c.status) }}</span>

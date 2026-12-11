@@ -69,18 +69,19 @@
           <p class="small paste-file-msg" data-paste-file-msg="pdf" role="status" aria-live="polite"></p>
         </div>
       </fieldset>
-      <details class="more"{% if company or (college_value and not college) %} open{% endif %}>
-        <summary>Add the company's or your college's website <span class="muted">(optional)</span></summary>
-      <label class="field"><span>Company website</span>
+      <label class="field"><span>Company website <span class="muted">(optional, makes the check stronger)</span></span>
         <input type="text" name="company" value="{{ company or '' }}" placeholder="example.com" autocomplete="off" spellcheck="false" inputmode="url">
         <span class="hint">Lets OfferSeal compare the offer's emails and links with the company's official ones.</span>
       </label>
+      <details class="more"{% if college_value and not college %} open{% endif %}>
+        <summary>Add your college's website <span class="muted">(optional)</span></summary>
       <label class="field"><span>Your college's website</span>
         <input type="text" name="college" value="{{ college_value or '' }}" placeholder="college.edu.in" autocomplete="off" spellcheck="false" inputmode="url" data-remember-college>
         <span class="hint">If your placement cell publishes a recruiter list, the offer is compared with it. Remembered on this device only; clear it to stop.</span>
       </label>
       </details>
       <button class="btn btn-primary btn-block" type="submit">Check this offer {{ icon("arrow") }}</button>
+      <p class="small muted form-privacy">{{ icon("lock") }}<span>Read in memory and gone once you see the result: nothing is saved or logged. <a href="/about#privacy">What is sent where</a></span></p>
     </form>
   </div>
 </section>

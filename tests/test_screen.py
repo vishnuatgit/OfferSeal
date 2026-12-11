@@ -210,5 +210,6 @@ def test_batches_of_cvs_may_be_larger_than_one_upload(client):
     assert client.post("/check", files={"file": ("a.txt", b"x" * 6_000_000, "text/plain")}).status_code == 413
 
 
-def test_nav_links_to_the_screener(client):
-    assert 'href="/screen"' in client.get("/").text
+def test_the_companies_menu_links_to_the_screener(client):
+    assert 'href="/screen"' in client.get("/companies").text
+    assert 'href="/companies">For companies' in client.get("/").text  # one step from any student page
