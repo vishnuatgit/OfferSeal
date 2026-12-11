@@ -145,14 +145,22 @@ def test_no_document_text_or_signed_details_in_logs(client, demo, caplog):
         assert secret not in logged
 
 
-def test_examples_page_lists_every_sample(client):
-    from offerseal.data import samples
+def test_each_section_has_one_example(client):
+    import re
 
-    r = client.get("/examples")
-    assert r.status_code == 200
-    for s in samples():
-        if not s.get("college"):  # campus examples are shown on the college page
-            assert s["title"] in r.text.replace("&#39;", "'")
+    home = client.get("/").text
+    assert re.findall(r'name="sample" value="([^"]+)"', home) == ["fee-upi"] and "/examples" not in home
+    assert 'href="/demo/letter/valid"' in client.get("/v").text
+    assert client.get("/recruiter").text.count("Try it with the demo company") == 1
+    assert client.get("/sign").text.count("data-sign-example") == 1
+    demo = client.get("/demo").text
+    assert "/demo/letter/valid" in demo and "/demo/letter/edited" not in demo
+    page = client.get("/companies/check").text
+    assert page.count("Try it with the demo company") == 1
+    domain = re.search(r'name="domain" value="([^"]+)"', page).group(1)
+    checked = client.post("/companies/check", data={"domain": domain})
+    assert checked.status_code == 200 and "notice-error" not in checked.text  # the demo company's own file reads
+    assert "demo-2026-12" in checked.text and "not a valid key" not in checked.text  # its one key, listed right
 
 
 @pytest.mark.parametrize("sample_id", [s["id"] for s in __import__("offerseal.data").data.samples()])

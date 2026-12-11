@@ -186,10 +186,10 @@ def test_the_college_link_checks_offers_against_the_list(site):
 def test_the_demo_college_and_its_examples(site, demo):
     assert site.get("/.well-known/placements.json").json()["college"] == "OfferSeal Demo College (fictional)"
     page = site.get(f"/college/{demo.domain}")
-    assert "A campus recruiter&#39;s real offer" in page.text and "campus-name-misused" in page.text
+    assert "campus-name-misused" in page.text and "genuine-internship" not in page.text  # one example each
     fake = site.post("/check", data={"sample": "campus-name-misused", "college": demo.domain})
     assert "Doesn&#39;t match your college&#39;s list" in fake.text
-    assert "campus-name-misused" not in site.get("/examples").text  # shown only on the college page
+    assert "campus-name-misused" not in site.get("/").text  # shown only on the college page
 
 
 def test_a_missing_list_explains_how_to_make_one(site):

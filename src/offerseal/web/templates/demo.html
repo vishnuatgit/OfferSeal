@@ -4,8 +4,8 @@
 {% block main %}
 <div class="wrap">
   <div class="page-head">
-    <h1>Try it with two demo letters</h1>
-    <p>Both letters come from <strong>OfferSeal Demo Labs</strong>, a made-up company with <a href="/.well-known/hiring.json">its own hiring file</a>. They carry the same real QR code, but one was edited after it was signed.</p>
+    <h1>Try it with the demo letter</h1>
+    <p>The letter comes from <strong>OfferSeal Demo Labs</strong>, a made-up company with <a href="/.well-known/hiring.json">its own hiring file</a>. Its QR code is a real signature: scan it, or check the whole letter, to see what a sealed offer looks like.</p>
   </div>
   <div class="letters">
     <a class="card tile" href="/demo/letter/valid">
@@ -14,18 +14,12 @@
       <p>Signed by the company. The stipend printed on it, INR 25,000, is what was signed.</p>
       <span class="go">Open the letter</span>
     </a>
-    <a class="card tile" href="/demo/letter/edited">
-      <div class="ic ic-serious">{{ icon("doc") }}</div>
-      <h2 class="as-h3">The edited letter</h2>
-      <p>Same QR code, but someone changed the stipend to INR 52,000. The QR code still checks out, but the letter no longer matches it.</p>
-      <span class="go">Open the letter</span>
-    </a>
   </div>
   <div class="card mt">
     <h2 class="as-h3">Three ways to try it</h2>
     <ol class="next mt-sm">
-      <li>Open a letter on your computer and scan its QR code with your phone's camera.</li>
-      <li>Open a letter and press <strong>Check this letter</strong> to check its full text, QR code included.</li>
+      <li>Open the letter on your computer and scan its QR code with your phone's camera.</li>
+      <li>Open the letter and press <strong>Check this letter</strong> to check its full text, QR code included.</li>
       <li>On <a href="/recruiter">Check a recruiter</a>, try <code>{{ domain }}</code> with <code>+91 90000 00000</code>, which is listed, and then any other number.</li>
     </ol>
   </div>

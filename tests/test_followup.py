@@ -50,5 +50,6 @@ def test_sharing_from_the_phone(client):
     assert client.post("/share", data={}).status_code == 400  # nothing shared: the form, with a plain message
 
 
-def test_job_posts_are_an_example(client):
-    assert "Part-time job post: paid tasks" in client.get("/examples").text
+def test_the_examples_gallery_now_goes_home(client):
+    r = client.get("/examples", follow_redirects=False)
+    assert r.status_code == 301 and r.headers["location"] == "/"

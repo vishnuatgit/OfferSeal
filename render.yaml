@@ -9,9 +9,10 @@ services:
     region: singapore
     dockerfilePath: ./Dockerfile
     healthCheckPath: /health
-    # Deploy commits on main once their GitHub checks pass. CI also calls the deploy hook,
-    # because Render's own auto-deploy has silently stopped before on other projects.
-    autoDeployTrigger: checksPass
+    # Deploy every commit on main. The "protect main" ruleset only lets in pull requests whose checks
+    # passed, so each commit is already tested ("after checks pass" never fired here: GitHub reports a
+    # pending commit status when a repository has none). CI also calls the deploy hook when it is set.
+    autoDeployTrigger: commit
     envVars:
       # Render's proxy terminates HTTPS. Trusting its X-Forwarded-* headers makes the demo QR codes
       # use https:// links. Only Render's proxy can reach the container, so this is safe here.
