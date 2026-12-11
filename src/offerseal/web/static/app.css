@@ -969,3 +969,23 @@ h2.as-h3 { font-size: 1.05rem; font-weight: 650; letter-spacing: -.01em; }
 .form-privacy { display: flex; gap: .45rem; align-items: flex-start; margin: .75rem 0 0; }
 .form-privacy svg { flex: none; width: 16px; height: 16px; margin-top: .15rem; }
 .coverage { margin: .9rem 0 0; }
+
+/* One size scale for every control, so they read as one family (and Fitts: big enough to hit).
+   Main action 52px, regular button 48, small button, pill and header item 40, text field 50; on phones nothing
+   anyone taps is under 44. Later rules above set some of these piecemeal; this block is the one source. */
+:root { --ctl-lg: 52px; --ctl: 48px; --ctl-sm: 40px; --field: 50px; --tap: 44px; }
+.btn { min-height: var(--ctl); }
+.btn-block, .btn-wide { min-height: var(--ctl-lg); font-size: 1rem; }
+.btn-sm, .pill, .try .btn, .try-form .pill { min-height: var(--ctl-sm); font-size: .875rem; }
+.code-block .copy { min-height: var(--ctl-sm); font-size: .875rem; padding: .35rem .9rem; }
+.nav a, .nav-switch { min-height: var(--ctl-sm); font-size: .9rem; }
+.nav-switch { display: inline-flex; align-items: center; padding-block: 0; }
+.theme-toggle { width: var(--ctl-sm); height: var(--ctl-sm); border-radius: 999px; }
+input:is([type=text], [type=email], [type=url], [type=tel], [type=date], [type=number], [type=search], [type=password]),
+input:not([type]), select { min-height: var(--field); font-size: 1rem; }
+details > summary, .more > summary, .skipped > summary { min-height: var(--tap); padding-block: .6rem; box-sizing: border-box; }
+@media (max-width: 720px), (pointer: coarse) {
+  .btn-sm, .pill, .try .btn, .try-form .pill, .code-block .copy, .theme-toggle { min-height: var(--tap); }
+  .theme-toggle { width: var(--tap); height: var(--tap); }
+}
+input[type=date] { height: var(--field); }
