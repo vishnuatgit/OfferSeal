@@ -18,7 +18,9 @@ src/offerseal/
   screen.py        CVs against a job description: requirements from the JD (must / nice / either-or, CGPA),
                    matches with quoted lines, ranking, blind mode, CSV; skills.json is the vocabulary
   ats.py           the CV check for students: match, the first-look view, what an ATS needs, the fit (region,
-                   years, batch, school marks), prioritised suggestions with quoted lines, scam signs in the JD
+                   years, batch, school marks), prioritised suggestions with quoted lines, scam signs in the JD;
+                   scan() reads as its parts in order: _the_match, _skim, _readable, _not_belonging,
+                   _writing, _content, _fit, _abroad
   meaning.py       optional meaning match: model2vec embeddings on the server (OFFERSEAL_EMBED_MODEL)
   coach.py         suggestions made on the server: stronger starts for weak lines, the job's words a line lacks
   rewrite.py       optional AI rewrites and a summary (Groq), redacted, checked for faithfulness; model
@@ -46,14 +48,18 @@ src/offerseal/
                    the synthetic example offers shown at /examples; skills.json (121 skills, 14 degrees,
                    with aliases) and screen_samples.json (a synthetic JD and three CVs)
   web/
-    app.py         FastAPI: pages, JSON API, the demo issuer, the CV screener, /sign and its QR endpoint
+    app.py         create_app(): settings, middleware, error pages and the helpers the routes share
+    common.py      limits, form models, check titles and small helpers used by app.py and the routes
+    routes/        one module per area, each with register(app, shared): offers (check, share, verify,
+                   recruiter, their API), cv (/screen, /ats), companies (/companies, /sign, QR, stamp),
+                   college, demo, site (feedback, /impact, about, learn, health), telegram_bot
     security.py    security headers, body-size cap, rate limit, proxy-aware client address
     demo.py        "OfferSeal Demo Labs (fictional)": its key, hiring.json and two letters
     templates/     Jinja pages; no inline script or style (strict CSP)
     static/        app.css (60/30/10: white, black, electric blue; dark swaps white
                    and black),
                    theme.js (applies a saved theme before paint), app.js (progressive enhancement
-                   only), favicon, og.png (link-preview image)
+                   only), qr.js (QR codes drawn in the browser), favicon, og.png (link-preview image)
 eval/
   seed/            60 synthetic samples (scam and genuine; text, .eml, job posts or screenshot .png), each with meta.json
   make_shots.py    draws some text samples as screenshots, so the OCR path is measured

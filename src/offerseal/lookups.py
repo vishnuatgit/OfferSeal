@@ -267,6 +267,8 @@ class OnlineLookups:
         from offerseal.employer import similarity
 
         fetcher = self.wikidata_fetcher
+        if fetcher is None:  # only called when there is one
+            return CompanyResult(name)
         query = f"action=wbsearchentities&search={quote(name[:80])}&language=en&uselang=en&type=item&limit=7"
         hits = json.loads(self._get(fetcher, f"{WIKIDATA}?{query}&format=json")).get("search") or []
         best: tuple[float, dict] | None = None

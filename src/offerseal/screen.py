@@ -308,17 +308,17 @@ class Screened(BaseModel):
     similar_to: str | None = None  # an earlier CV with nearly the same words: the same CV saved again, or edited
     work: list[dict] = Field(default_factory=list)  # each duty with the CV line closest in meaning; not ranked on
 
-    @computed_field
+    @computed_field  # type: ignore[prop-decorator]  # pydantic's documented pattern
     @property
     def must_found(self) -> int:
         return sum(f.found for f in self.must)
 
-    @computed_field
+    @computed_field  # type: ignore[prop-decorator]  # pydantic's documented pattern
     @property
     def nice_found(self) -> int:
         return sum(f.found for f in self.nice)
 
-    @computed_field
+    @computed_field  # type: ignore[prop-decorator]  # pydantic's documented pattern
     @property
     def missing(self) -> list[str]:
         return [f.name for f in self.must if not f.found]
@@ -351,8 +351,7 @@ def _find(term: Term, text: str) -> Found:
         return Found(name=term.name, found=True, quote=_quote(text, m.start(), m.end()))
     for name in term.implied_by:
         other = vocabulary().get(name.lower())
-        m = other.pattern.search(text) if other else None
-        if m:
+        if other and (m := other.pattern.search(text)):
             return Found(name=term.name, found=True, quote=_quote(text, m.start(), m.end()), via=other.name)
     return Found(name=term.name, found=False)
 

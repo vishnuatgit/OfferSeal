@@ -53,7 +53,7 @@ Changelog = "https://github.com/vishnuatgit/OfferSeal/blob/main/CHANGELOG.md"
 [project.optional-dependencies]
 # The ATS check's meaning model (model2vec, MIT; the model itself comes from scripts/get_model.py)
 ai = ["model2vec==0.12.1"]
-dev = ["httpx==0.29.0", "pytest==9.2.0", "pytest-cov==7.1.0", "ruff==0.17.6"]
+dev = ["httpx==0.29.0", "mypy==2.4.1", "pytest==9.2.0", "pytest-cov==7.1.0", "ruff==0.17.6"]
 
 [project.scripts]
 offerseal = "offerseal.cli:main"
@@ -71,6 +71,13 @@ addopts = "-q"
 
 [tool.coverage.run]
 source = ["offerseal"]
+
+[tool.mypy]
+python_version = "3.11"
+files = ["src"]
+ignore_missing_imports = true  # some libraries ship no type hints
+warn_unused_ignores = true
+warn_redundant_casts = true
 
 [tool.ruff]
 line-length = 120
