@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from offerseal import ats, meaning, rewrite
+from offerseal import ats, coach, meaning, rewrite
 from offerseal import extract as ex
 
 JD = """Junior Data Analyst (synthetic example)
@@ -90,6 +90,7 @@ def test_personal_details_ids_and_padding_are_removed_with_quotes():
     assert any("Aadhaar" in t for t in removes)
     personal = next(s for t, s in removes.items() if "date of birth" in t)
     assert "marital status" in personal.title and "parents' names" in personal.title
+    assert len(personal.quotes) == len(set(personal.quotes))  # date of birth and gender share a line: quoted once
     assert by_title(r, "Remove the declaration").quotes == [
         "I hereby declare that the above information is true to the best of my knowledge."
     ]
@@ -101,7 +102,9 @@ def test_personal_details_ids_and_padding_are_removed_with_quotes():
 def test_weak_lines_are_quoted_for_improving():
     r = ats.scan(WEAK, JD)
     weak = by_title(r, "Start lines with what you did")
-    assert any(q.startswith("Responsible for") for q in weak.quotes)
+    after = [e["after"] for e in weak.examples]
+    assert any(a.startswith("Created a website for the college library") for a in after)
+    assert any(a.startswith("Predicted house prices") for a in after)
     numbers = by_title(r, "Add numbers to show results")
     assert all("Skills" not in q and "Objective" not in q for q in numbers.quotes)
     assert r.rewrite and r.rewrite[0].startswith("Responsible for")
@@ -218,18 +221,37 @@ def test_the_real_model_when_it_is_installed(monkeypatch, tmp_path):
 # ---- AI rewrites -----------------------------------------------------------------------------------------------
 
 
-def answer(rewrites) -> bytes:
-    content = json.dumps({"rewrites": rewrites})
+@pytest.fixture(autouse=True)
+def fresh_ai_state(monkeypatch):
+    """Each test starts with today's AI cap unused and no model resting."""
+    monkeypatch.setattr(rewrite, "_used", 0)
+    monkeypatch.setattr(rewrite, "_day", "")
+    monkeypatch.setattr(rewrite, "_resting", {})
+
+
+def answer(rewrites, summary=None) -> bytes:
+    content = json.dumps({"rewrites": rewrites, "summary": summary})
     return json.dumps({"choices": [{"message": {"content": content}}]}).encode()
+
+
+FACTS = {
+    "title": "Junior Data Analyst (synthetic example)",
+    "duties": ["Build weekly sales reports and dashboards"],
+    "job_skills": ["SQL", "Python"],
+    "cv_skills": ["Python", "Excel"],
+    "degree": ["B.Sc"],
+    "projects": ["Project: house prices predicted with Python for 3 cities"],
+}
 
 
 def test_rewrites_are_off_without_a_key(monkeypatch):
     monkeypatch.delenv(rewrite.KEY_ENV, raising=False)
     assert not rewrite.available()
-    assert rewrite.rewrite(["Responsible for the website"], JD, post=lambda *a: pytest.fail("sent")) == []
+    out = rewrite.rewrite(["Responsible for the website"], FACTS, post=lambda *a: pytest.fail("sent"))
+    assert out.pairs == [] and out.summary is None
 
 
-def test_only_redacted_weak_lines_are_sent(monkeypatch):
+def test_only_redacted_lines_and_short_facts_are_sent(monkeypatch):
     monkeypatch.setenv(rewrite.KEY_ENV, "test-key-not-real")
     sent = {}
 
@@ -240,11 +262,14 @@ def test_only_redacted_weak_lines_are_sent(monkeypatch):
     line = (
         "Responsible for the college library website with a team of 4, see github.com/ravi-example or ravi@mail.example"
     )
-    out = rewrite.rewrite([line], JD, post=post)
+    out = rewrite.rewrite([line], FACTS, post=post)
+    body = json.dumps(sent["body"])
     user = json.loads(sent["body"]["messages"][1]["content"])
     assert user["lines"][0]["line"].count("[removed]") == 2
-    assert "github.com" not in json.dumps(sent["body"]) and "ravi@" not in json.dumps(sent["body"])
-    assert out == [(line, "Built the college library website with a team of 4")]
+    assert "github.com" not in body and "ravi@" not in body
+    assert user["job"]["duties"] == FACTS["duties"] and user["cv_facts"]["skills"] == ["Python", "Excel"]
+    assert sent["body"]["model"] == "openai/gpt-oss-120b" and sent["body"]["reasoning_effort"] == "low"
+    assert out.pairs == [(line, "Built the college library website with a team of 4")]
 
 
 def test_rewrites_that_invent_things_are_dropped(monkeypatch):
@@ -257,8 +282,84 @@ def test_rewrites_that_invent_things_are_dropped(monkeypatch):
         {"id": True, "text": "A bool is not an id"},
         "not an object",
     ]
-    out = rewrite.rewrite(lines, JD, post=lambda *a: answer(invented))
-    assert out == [(lines[1], "Predicted house prices with [number]% accuracy")]
+    out = rewrite.rewrite(lines, FACTS, post=lambda *a: answer(invented))
+    assert out.pairs == [(lines[1], "Predicted house prices with [number]% accuracy")]
+
+
+def test_the_summary_may_use_only_the_cvs_facts(monkeypatch):
+    monkeypatch.setenv(rewrite.KEY_ENV, "test-key-not-real")
+    good = (
+        "B.Sc graduate applying for Junior Data Analyst, with Python and Excel, and a house price project in 3 cities."
+    )
+    for summary, kept in [
+        (good, True),
+        (good.replace("Python and Excel", "Python, Excel and SQL"), False),  # SQL is not in the CV
+        (good.replace("3 cities", "12 cities"), False),  # a new number
+        ("Passionate " + good, False),
+        ("Too short.", False),
+    ]:
+        out = rewrite.rewrite([], FACTS, post=lambda *a, s=summary: answer([], s))
+        assert (out.summary == good) is kept, summary
+    assert rewrite.rewrite([], {}, post=lambda *a: pytest.fail("sent")).summary is None
+
+
+def test_a_rate_limited_model_rests_and_the_next_one_answers(monkeypatch):
+    monkeypatch.setenv(rewrite.KEY_ENV, "test-key-not-real")
+    tried = []
+
+    def post(body, key, timeout):
+        tried.append(body["model"])
+        if body["model"] == "openai/gpt-oss-120b":
+            raise rewrite.RateLimited(120)
+        return answer([{"id": 0, "text": "Created a website for the library"}])
+
+    out = rewrite.rewrite(["Responsible for making a website for the library"], FACTS, post=post)
+    assert out.model == "openai/gpt-oss-20b" and tried == ["openai/gpt-oss-120b", "openai/gpt-oss-20b"]
+    tried.clear()
+    rewrite.rewrite(["Responsible for making a website for the library"], FACTS, post=post)
+    assert tried == ["openai/gpt-oss-20b"]  # the first is still resting
+
+    def busy(body, key, timeout):
+        raise rewrite.RateLimited(60)
+
+    monkeypatch.setattr(rewrite, "_resting", {})
+    with pytest.raises(rewrite.RewriteError, match="busy"):
+        rewrite.rewrite(["Responsible for the website"], FACTS, post=busy)
+
+
+def test_a_model_that_refuses_reasoning_effort_is_asked_again_without_it(monkeypatch):
+    monkeypatch.setenv(rewrite.KEY_ENV, "test-key-not-real")
+    bodies = []
+
+    def post(body, key, timeout):
+        bodies.append(dict(body))
+        if "reasoning_effort" in body:
+            raise rewrite.BadRequest("400")
+        return answer([{"id": 0, "text": "Created a website for the library"}])
+
+    out = rewrite.rewrite(["Responsible for making a website for the library"], FACTS, post=post)
+    assert out.pairs and len(bodies) == 2 and "reasoning_effort" not in bodies[1]
+
+
+def test_the_daily_cap(monkeypatch):
+    monkeypatch.setenv(rewrite.KEY_ENV, "test-key-not-real")
+    monkeypatch.setenv(rewrite.DAILY_ENV, "2")
+    ok = lambda *a: answer([])  # noqa: E731
+    rewrite.rewrite(["Responsible for the website"], FACTS, post=ok)
+    rewrite.rewrite(["Responsible for the website"], FACTS, post=ok)
+    with pytest.raises(rewrite.DailyLimit):
+        rewrite.rewrite(["Responsible for the website"], FACTS, post=ok)
+    monkeypatch.setattr(rewrite, "_day", "2000-01-01")  # a new day resets it
+    rewrite.rewrite(["Responsible for the website"], FACTS, post=ok)
+    monkeypatch.setenv(rewrite.DAILY_ENV, "not a number")
+    assert rewrite._spend()
+
+
+def test_models_can_be_chosen(monkeypatch):
+    monkeypatch.setenv(rewrite.MODEL_ENV, " llama-3.3-70b-versatile , openai/gpt-oss-20b ")
+    assert rewrite._models() == ["llama-3.3-70b-versatile", "openai/gpt-oss-20b"]
+    monkeypatch.delenv(rewrite.MODEL_ENV)
+    assert rewrite._models() == list(rewrite.DEFAULT_MODELS)
 
 
 def test_faithfulness_rules():
@@ -274,10 +375,12 @@ def test_a_bad_answer_raises_rewrite_error(monkeypatch):
     monkeypatch.setenv(rewrite.KEY_ENV, "test-key-not-real")
     for raw in (b"not json", b"{}", json.dumps({"choices": [{"message": {"content": "[1, 2"}}]}).encode()):
         with pytest.raises(rewrite.RewriteError):
-            rewrite.rewrite(["Responsible for the website"], JD, post=lambda *a, raw=raw: raw)
+            rewrite.rewrite(["Responsible for the website"], FACTS, post=lambda *a, raw=raw: raw)
 
 
-def test_the_real_post_fails_cleanly_offline(monkeypatch):
+def test_the_real_post_fails_cleanly(monkeypatch):
+    import email.message
+    import urllib.error
     import urllib.request
 
     def refuse(*a, **k):
@@ -286,6 +389,22 @@ def test_the_real_post_fails_cleanly_offline(monkeypatch):
     monkeypatch.setattr(urllib.request, "urlopen", refuse)
     with pytest.raises(rewrite.RewriteError):
         rewrite._post({}, "test-key-not-real", 1)
+    for code, kind, wait in (
+        (429, rewrite.RateLimited, 7.0),
+        (400, rewrite.BadRequest, None),
+        (500, rewrite.RewriteError, None),
+    ):
+        headers = email.message.Message()
+        headers["retry-after"] = "7"
+
+        def http_error(*a, code=code, headers=headers, **k):
+            raise urllib.error.HTTPError(rewrite.URL, code, "error", headers, None)
+
+        monkeypatch.setattr(urllib.request, "urlopen", http_error)
+        with pytest.raises(kind) as caught:
+            rewrite._post({}, "test-key-not-real", 1)
+        if wait:
+            assert caught.value.wait == wait
 
 
 # ---- the page and the API --------------------------------------------------------------------------------------
@@ -332,14 +451,21 @@ def test_html_in_a_cv_is_escaped(client):
 
 def test_ai_rewrites_on_the_page(client, monkeypatch):
     monkeypatch.setenv(rewrite.KEY_ENV, "test-key-not-real")
+    summary = "Applying for Junior Data Analyst with a website project for the college library."
     monkeypatch.setattr(
-        rewrite, "_post", lambda *a: answer([{"id": 0, "text": "Made a website for the college library with friends"}])
+        rewrite,
+        "_post",
+        lambda *a: answer([{"id": 0, "text": "Made a website for the college library with friends"}], summary),
     )
     assert 'name="ai"' in client.get("/ats").text
     r = client.post("/ats", data={"jd": JD, "cv_text": WEAK, "ai": "1"})
     assert "Made a website for the college library with friends" in r.text and ">AI<" in r.text
+    assert "A two-line summary for this job" in r.text and summary in r.text
+    # the AI's rewrite replaces OfferSeal's own rewrite of the same line
+    assert "Created a website for the college library" not in r.text
     r = client.post("/ats", data={"jd": JD, "cv_text": WEAK})
     assert ">AI<" not in r.text  # not without the student's consent
+    assert "Created a website for the college library" in r.text  # OfferSeal's own rewrite
 
     def down(*a):
         raise rewrite.RewriteError("down")
@@ -350,6 +476,9 @@ def test_ai_rewrites_on_the_page(client, monkeypatch):
     monkeypatch.setattr(rewrite, "_post", lambda *a: answer([{"id": 0, "text": "Built it in React for 900 users"}]))
     r = client.post("/ats", data={"jd": JD, "cv_text": WEAK, "ai": "1"})
     assert "added things your lines didn" in r.text
+    monkeypatch.setenv(rewrite.DAILY_ENV, "0")
+    r = client.post("/ats", data={"jd": JD, "cv_text": WEAK, "ai": "1"})
+    assert "reached today&#39;s free limit" in r.text
 
 
 def test_the_api(client):
@@ -447,3 +576,126 @@ def test_the_region_choice_is_kept(client):
     assert "Advice for a job in India, read from the job description" in r.text
     body = client.post("/api/v1/ats", json={"cv_text": GOOD, "job_description": JD, "region": "abroad"}).json()
     assert body["region"] == "abroad"
+
+
+# ---- the server's own coaching ---------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("line", "better"),
+    [
+        ("Responsible for making a website for the library", "Created a website for the library"),
+        ("Worked on a project about predicting house prices", "Predicted house prices"),
+        (
+            "Helped in organizing the college fest for 2,000 students",
+            "Organized the college fest for 2,000 students as part of a team",
+        ),
+        ("Helped build the placement portal in Django", "Built the placement portal in Django as part of a team"),
+        ("Responsible for the development of an Android app", "Developed an Android app"),
+        ("Worked on the library website", "Built the library website"),
+        ("Was part of the team building a chatbot", "Built a chatbot as part of a team"),
+        ("Tasks included writing weekly reports in Excel", "Wrote weekly reports in Excel"),
+        ("Worked on many things like sales and marketing", None),
+        ("Participated in a hackathon in 2025", None),
+        ("Helped with the website", None),
+        ("Built a dashboard", None),
+    ],
+)
+def test_stronger_starts_add_nothing(line, better):
+    new = coach.strengthen(line)
+    assert new == better
+    if new:
+        assert rewrite.faithful(line, new)
+
+
+def test_job_words_the_line_is_missing():
+    jd = "Sales team. Build weekly sales reports and dashboards. Clean sales data."
+    assert coach.job_words("Build weekly sales reports and dashboards", "Hypothesis testing on cricket data", jd) == [
+        "sales",
+        "build",
+        "reports",
+    ]
+    assert coach.job_words("Build sales reports", "Build sales reports for the shop", jd) == []
+
+
+def test_meaning_tips_name_the_words_to_use():
+    cv = "Ravi (synthetic example)\nProjects\nMade a dashboard of cricket data for the college team\n"
+    r = ats.scan(cv, JD, encode=fake_encode)
+    tip = next((s for s in r.suggestions if s.title.startswith("Use the job's words")), None)
+    assert tip is not None and "Words to use:" in tip.detail
+
+
+def test_a_missing_skill_points_to_its_likely_line():
+    cv = "Asha (synthetic example)\nProjects\nBuilt weekly sales reports and dashboards for the college canteen\n"
+    jd = "Requirements:\n- Power BI for weekly sales reports and dashboards\n"
+    r = ats.scan(cv, jd, encode=fake_encode)
+    add = by_title(r, "Add Power BI")
+    assert add.source == "meaning" and add.quotes[0].startswith("Built weekly sales reports")
+
+
+def test_the_closest_project_goes_first():
+    cv = (
+        "Ravi (synthetic example)\nProjects\nA cricket score library in Java for the college team\n"
+        "Weekly sales reports and dashboards for a shop, with clean sales data\n"
+    )
+    r = ats.scan(cv, JD, encode=fake_encode)
+    order = by_title(r, "Put your closest project first")
+    assert order.quotes[0].startswith("Weekly sales reports")
+    assert not any(s.title.startswith("Put your closest") for s in ats.scan(GOOD, JD, encode=fake_encode).suggestions)
+
+
+def test_facts_for_the_ai_are_the_cvs_own():
+    r = ats.scan(GOOD, JD)
+    assert r.facts["title"].startswith("Junior Data Analyst") and "Python" in r.facts["cv_skills"]
+    assert r.facts["projects"] and not r.facts["has_summary"]
+    assert "facts" not in r.model_dump()
+
+
+# ---- the meaning model in the companies' CV screener -----------------------------------------------------------
+
+
+def test_screener_duties_come_from_the_form():
+    from offerseal import screen
+
+    text = "Build weekly sales reports\nshort\nBuild weekly sales reports\n" + "\n".join(
+        f"Duty number {i}" for i in range(20)
+    )
+    duties = screen.duties_from(text)
+    assert duties[0] == "Build weekly sales reports" and len(duties) == 10 and "short" not in duties
+
+
+def test_screener_shows_work_by_meaning_without_changing_the_order():
+    from offerseal import screen
+
+    req = screen.Requirements(must=["Python"], duties=["Build weekly sales reports and dashboards"])
+    cvs = [
+        ("a.txt", b"Asha (synthetic example)\nSkills: Python\nMade weekly sales dashboards for the canteen\n"),
+        ("b.txt", b"Ravi (synthetic example)\nSkills: Python\nCaptain of the college cricket team\n"),
+    ]
+    plain = screen.screen(cvs, req)
+    meant = screen.screen(cvs, req, encode=fake_encode)
+    assert [r.label for r in plain.results] == [r.label for r in meant.results]
+    work = {r.label: r.work[0] for r in meant.results}
+    assert work["a.txt"]["band"] == "close" and work["a.txt"]["line"].startswith("Made weekly")
+    assert work["b.txt"]["line"] is None
+    assert plain.results[0].work == []
+
+
+def test_screener_page_offers_the_work_field_only_with_the_model(client, monkeypatch):
+    page = client.post("/screen", data={"step": "jd", "sample": "1"}).text
+    assert 'name="duties"' not in page
+    monkeypatch.setattr(meaning, "configured", lambda: True)
+    monkeypatch.setattr(meaning, "encoder", lambda: fake_encode)
+    page = client.post("/screen", data={"step": "jd", "sample": "1"}).text
+    assert 'name="duties"' in page and "Build weekly sales reports" in page
+    r = client.post(
+        "/screen",
+        data={
+            "step": "cvs",
+            "sample": "1",
+            "must": "SQL\nPython",
+            "duties": "Build weekly sales reports and dashboards",
+        },
+    )
+    assert r.status_code == 200 and "The work, matched by meaning" in r.text
+    assert 'name="duties" value="Build weekly sales reports and dashboards"' in r.text

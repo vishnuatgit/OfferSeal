@@ -120,6 +120,7 @@ class Requirements(BaseModel):
     must: list[str] = Field(default_factory=list)
     nice: list[str] = Field(default_factory=list)
     min_cgpa: float | None = None
+    duties: list[str] = Field(default_factory=list)  # the job's work, matched with CV lines by meaning (optional)
 
 
 def _min_cgpa(text: str) -> float | None:
@@ -284,6 +285,7 @@ class Screened(BaseModel):
     email: str | None = None  # contact details, only when names are shown (not in blind review)
     phone: str | None = None
     same_as: str | None = None  # the label of an earlier CV with the same text: sent twice
+    work: list[dict] = Field(default_factory=list)  # each duty with the CV line closest in meaning; not ranked on
 
     @computed_field
     @property
@@ -359,8 +361,28 @@ def rank(results: list[Screened]) -> list[Screened]:
     return sorted(results, key=lambda r: (r.error is not None, -r.must_found, -r.nice_found, r.cgpa_ok is False))
 
 
-def screen(cvs: list[tuple[str, bytes]], req: Requirements, *, blind: bool = False) -> Screening:
-    """Screen CVs given as (file name, bytes). With blind, file names are replaced by "CV 1", "CV 2"..."""
+def duties_from(text: str) -> list[str]:
+    """The job's work as edited on the form: one duty a line, at most 10."""
+    out = [" ".join(line.split())[:200] for line in text.splitlines() if len(line.split()) >= 3]
+    return list(dict.fromkeys(out))[:10]
+
+
+def _work(text: str, duties: list[str], encode) -> list[dict]:
+    """Each duty with the CV line closest in meaning: {"duty", "line" or None, "band": close/related/none}."""
+    from offerseal import meaning
+
+    lines = [line for line in (BULLET.sub("", raw).strip() for raw in text.splitlines()) if len(line.split()) >= 4]
+    out = []
+    for duty, line, score in meaning.closest(duties, lines, encode):
+        band = "close" if score >= meaning.CLOSE else "related" if score >= meaning.RELATED else "none"
+        out.append({"duty": duty, "line": line[:200] if band != "none" else None, "band": band})
+    return out
+
+
+def screen(cvs: list[tuple[str, bytes]], req: Requirements, *, blind: bool = False, encode=None) -> Screening:
+    """Screen CVs given as (file name, bytes). With blind, file names are replaced by "CV 1", "CV 2"...
+    `encode` (meaning.encoder()) also matches the job's duties with each CV's lines by meaning, shown but not
+    used for the order, which stays on the stated requirements only."""
     results = []
     scans = 0
     seen: dict[str, str] = {}
@@ -374,6 +396,11 @@ def screen(cvs: list[tuple[str, bytes]], req: Requirements, *, blind: bool = Fal
             if key and key in seen:
                 result.same_as = seen[key]
             seen.setdefault(key, label)
+            if encode is not None and req.duties:
+                try:
+                    result.work = _work(read.text, req.duties, encode)
+                except Exception:  # noqa: BLE001 - the meaning model is extra
+                    result.work = []
             if not blind:
                 found = followup.contacts(read.text)
                 result.email = next(iter(found["Email"]), None)

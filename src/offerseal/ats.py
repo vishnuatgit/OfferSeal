@@ -16,6 +16,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from offerseal import coach
 from offerseal import meaning as sense
 from offerseal.screen import BULLET, Requirements, Screened, known, parse_jd, screen_text, term_for
 from offerseal.text import EMAIL, PHONE, normalise
@@ -97,6 +98,7 @@ class Suggestion(BaseModel):
     quotes: list[str] = Field(default_factory=list)  # the CV's own lines this is about
     source: Literal["rules", "meaning", "ai"] = "rules"
     priority: int = 3  # 1 matters most: a must-have skill, contact details, an ID number on show
+    examples: list[dict] = Field(default_factory=list)  # {"before": a CV line or None, "after": a suggested line}
 
 
 class Item(BaseModel):
@@ -124,6 +126,7 @@ class AtsReport(BaseModel):
     good: list[str] = Field(default_factory=list)  # what the CV already does well
     job_warnings: list[dict] = Field(default_factory=list)  # scam signs in the job description itself
     rewrite: list[str] = Field(default_factory=list, exclude=True)  # weak lines an AI rewrite could help
+    facts: dict = Field(default_factory=dict, exclude=True)  # what an AI summary may use: the CV's own facts
 
 
 def pictures(pdf: bytes) -> int:
@@ -216,6 +219,11 @@ def _duties(jd: str) -> list[str]:
     return out
 
 
+def duties_of(jd: str) -> list[str]:
+    """The job description's lines about the work itself (for the screener's meaning match)."""
+    return _duties(normalise(jd))
+
+
 def region_of(jd: str) -> tuple[Literal["india", "abroad"], bool]:
     """Where the job is, from the job description: India unless it points abroad. And whether it said at all."""
     india, abroad = len(INDIA.findall(jd)), len(ABROAD.findall(jd))
@@ -284,13 +292,15 @@ def _meaning(cv_lines: list[str], jd: str, encode) -> tuple[list[dict], list[Sug
         band = "close" if score >= sense.CLOSE else "related" if score >= sense.RELATED else "none"
         out.append({"job": _short(job_line), "cv": _short(cv_line) if band != "none" else None, "band": band})
         if band == "related":
+            words = coach.job_words(job_line, cv_line, jd)
+            said = " Words to use: " + ", ".join(f"\u201c{w}\u201d" for w in words) + "." if words else ""
             related.append(
                 Suggestion(
                     kind="improve",
-                    title=f"Maybe say it in the job's words: \u201c{_short(job_line, 80)}\u201d",
+                    title=f"Use the job's words for \u201c{_short(job_line, 80)}\u201d",
                     priority=3,
-                    detail="This line of yours may be about the same work. If it is, using the job's own words "
-                    "helps an ATS and a recruiter see the match. Keep it true.",
+                    detail="This line of yours looks like the same kind of work. If it is, say it the way the "
+                    "job does, so an ATS and a recruiter see the match. Keep it true." + said,
                     quotes=[_short(cv_line)],
                     source="meaning",
                 )
@@ -307,6 +317,92 @@ def _meaning(cv_lines: list[str], jd: str, encode) -> tuple[list[dict], list[Sug
                 )
             )
     return out, related[:3] + missing[:3]
+
+
+PROJECT_LINE = re.compile(r"^projects?\s*[:\-]", re.I)
+SUMMARY = re.compile(r"^(?:professional\s+|career\s+)?(?:summary|profile|objective|about\s+me)\b", re.I)
+
+
+def _projects(lines: list[str]) -> list[str]:
+    """The CV's project lines: under a Projects heading, or starting "Project:"."""
+    out, section = [], None
+    for line in lines:
+        heading = _heading(line)
+        if heading:
+            section = heading
+            continue
+        if len(line.split()) >= 4 and (section == "Projects" or PROJECT_LINE.match(line)):
+            out.append(line)
+    return out
+
+
+def _places(names: list[str], jd: str, work: list[str], encode) -> dict[str, str]:
+    """For each missing skill, the CV line where it was most likely used, by meaning: {skill: line}."""
+    if not names or not work:
+        return {}
+    jd_lines = _lines(jd)
+    contexts = []
+    for name in names:
+        term = term_for(name)
+        contexts.append(next((line for line in jd_lines if term and term.pattern.search(line)), name))
+    sims = sense.matrix(contexts, work[: sense.MAX_CV_LINES], encode)
+    out = {}
+    for i, name in enumerate(names):
+        best = int(sims[i].argmax())
+        if sims[i, best] >= sense.PLACE:
+            out[name] = work[best]
+    return out
+
+
+def _project_order(lines: list[str], jd: str, encode) -> Suggestion | None:
+    """Suggests putting the project closest to the job first, when it isn't."""
+    projects, duties = _projects(lines)[:8], _duties(jd)
+    if len(projects) < 2 or not duties:
+        return None
+    best_fit = sense.matrix(projects, duties, encode).max(axis=1)
+    best = int(best_fit.argmax())
+    if best == 0 or best_fit[best] < sense.RELATED or best_fit[best] - best_fit[0] < 0.08:
+        return None
+    return Suggestion(
+        kind="improve",
+        title="Put your closest project first",
+        detail="Of your projects, this one is the closest to the job's work. Recruiters read the first one most.",
+        quotes=[_short(projects[best])],
+        source="meaning",
+        priority=3,
+    )
+
+
+def apply_ai(report: AtsReport, pairs: list[tuple[str, str]], summary: str | None) -> None:
+    """Adds AI rewrites and a summary to a report, replacing the server's own rewrites of the same lines."""
+    done = {old for old, _ in pairs}
+    for s in report.suggestions:
+        s.examples = [e for e in s.examples if e.get("before") not in done]
+    if pairs:
+        report.suggestions.append(
+            Suggestion(
+                kind="improve",
+                title="AI rewrites of your weak lines",
+                detail="Rewritten from your own lines for this job. Check that every word is true, and replace "
+                "[number] with a real number or remove it.",
+                examples=[{"before": old, "after": new} for old, new in pairs],
+                source="ai",
+                priority=2,
+            )
+        )
+    if summary:
+        report.suggestions.append(
+            Suggestion(
+                kind="improve" if report.facts.get("has_summary") else "add",
+                title="A two-line summary for this job",
+                detail="Made only from what your CV already says. Put it under your name and contact details, "
+                "and change it into your own words.",
+                examples=[{"before": None, "after": summary}],
+                source="ai",
+                priority=3,
+            )
+        )
+    report.suggestions.sort(key=lambda x: x.priority)
 
 
 def scan(
@@ -345,6 +441,14 @@ def scan(
     weight = 2 * len(screened.must) + len(screened.nice)
     match = round(100 * (2 * screened.must_found + screened.nice_found) / weight) if weight else None
     school = bool(SCHOOL.search(jd)) and not SCHOOL.search(cv)
+    work = _work_lines(lines)
+    places: dict[str, str] = {}
+    if encode is not None:
+        missing = [f.name for f in screened.must if not f.found and (t := term_for(f.name)) and t.kind != "degree"]
+        try:
+            places = _places(missing, jd, work, encode)
+        except Exception:  # noqa: BLE001 - the meaning model is extra
+            places = {}
     for f in screened.must:
         if not f.found and school and SCHOOL.search(f.name):
             continue  # "Add your 10th and 12th marks" below says it better
@@ -355,7 +459,10 @@ def scan(
                     title=f"Add {f.name}, if you have it",
                     priority=1,
                     detail="The job asks for it and your CV doesn't mention it. Put it in your skills and in the "
-                    "project or internship where you used it. Never add a skill you don't have: interviews check.",
+                    "project or internship where you used it. Never add a skill you don't have: interviews check."
+                    + (" If you used it, this line looks like the place:" if f.name in places else ""),
+                    quotes=[_short(places[f.name])] if f.name in places else [],
+                    source="meaning" if f.name in places else "rules",
                 )
             )
         elif f.via:
@@ -541,7 +648,7 @@ def scan(
                 detail="These don't help anyone judge your work, and they can lead to unfair bias. Use the space "
                 "for skills and projects." + (" CVs for jobs abroad almost never include them." if abroad else ""),
                 priority=2 if abroad else 3,
-                quotes=[_short(line) for _, line in personal[:MAX_QUOTES]],
+                quotes=list(dict.fromkeys(_short(line) for _, line in personal))[:MAX_QUOTES],
             )
         )
     for rx, title, detail in (
@@ -581,16 +688,18 @@ def scan(
 
     # ---- how the lines are written ----
     body = [line for line in lines[1:] if len(line.split()) >= 6 and not _heading(line)]
-    work = _work_lines(lines)
     weak = [line for line in body if WEAK_START.match(line)]
+    tries = {line: new for line in weak if (new := coach.strengthen(line))}
     if weak:
         suggestions.append(
             Suggestion(
                 kind="improve",
                 title="Start lines with what you did",
                 detail="“Responsible for” or “worked on” hides your part. Start with a verb like "
-                "Built, Designed, Cleaned, Automated or Led.",
-                quotes=[_short(line) for line in weak[:MAX_QUOTES]],
+                "Built, Designed, Cleaned, Automated or Led."
+                + (" Stronger starts for your lines are below. Check that each is still true." if tries else ""),
+                quotes=[_short(line) for line in weak if line not in tries][:MAX_QUOTES],
+                examples=[{"before": line, "after": new} for line, new in list(tries.items())[:MAX_QUOTES]],
             )
         )
     plain = [line for line in work if not DIGIT.search(line)]
@@ -700,6 +809,9 @@ def scan(
         try:
             matched, more = _meaning(lines, jd, encode)
             suggestions.extend(more)
+            order = _project_order(lines, jd, encode)
+            if order:
+                suggestions.append(order)
         except Exception:  # noqa: BLE001 - the meaning model is extra; the rest of the check stands
             matched = []
     if match is None:
@@ -737,6 +849,15 @@ def scan(
         meaning=matched,
         notes=notes,
         rewrite=list(dict.fromkeys([*weak, *plain]))[:5],
+        facts={
+            "title": _short(_lines(jd)[0], 80) if jd.strip() else "",
+            "duties": [_short(line, 160) for line in _duties(jd)[:8]],
+            "job_skills": [f.name for f in [*screened.must, *screened.nice]][:15],
+            "cv_skills": [t.name for t in known() if t.kind != "degree" and t.pattern.search(cv[:20_000])][:20],
+            "degree": [t.name for t in known() if t.kind == "degree" and t.pattern.search(cv[:20_000])][:3],
+            "projects": [_short(line, 120) for line in _projects(lines)[:4]],
+            "has_summary": any(SUMMARY.match(line) for line in lines[:12]),
+        },
         region=region,
         region_found=region_found,
         outlook=outlook,

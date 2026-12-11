@@ -26,6 +26,12 @@ _tried = False
 _lock = threading.Lock()
 
 
+def configured() -> bool:
+    """True when a model folder is set, without loading it (for showing the fields that use it)."""
+    path = os.environ.get(MODEL_ENV, "")
+    return bool(path) and os.path.isdir(path)
+
+
 def encoder() -> Encode | None:
     """The model's encode function, loaded once on first use; None when it isn't installed or configured."""
     global _model, _tried
@@ -43,15 +49,23 @@ def encoder() -> Encode | None:
         return _model.encode if _model is not None else None
 
 
-def closest(job: list[str], cv: list[str], encode: Encode) -> list[tuple[str, str, float]]:
-    """(job line, closest CV line, similarity from -1 to 1) for each job line."""
+PLACE = 0.30  # a missing skill's line in the job and a CV line: probably where the skill was used
+
+
+def matrix(a: list[str], b: list[str], encode: Encode):
+    """Cosine similarity of every line of `a` with every line of `b` (rows: a)."""
     import numpy as np
 
+    vectors = np.asarray(encode([*a, *b]), dtype=np.float32)
+    vectors /= np.maximum(np.linalg.norm(vectors, axis=1, keepdims=True), 1e-9)
+    return vectors[: len(a)] @ vectors[len(a) :].T
+
+
+def closest(job: list[str], cv: list[str], encode: Encode) -> list[tuple[str, str, float]]:
+    """(job line, closest CV line, similarity from -1 to 1) for each job line."""
     job, cv = job[:MAX_JOB_LINES], cv[:MAX_CV_LINES]
     if not job or not cv:
         return []
-    vectors = np.asarray(encode([*job, *cv]), dtype=np.float32)
-    vectors /= np.maximum(np.linalg.norm(vectors, axis=1, keepdims=True), 1e-9)
-    sims = vectors[: len(job)] @ vectors[len(job) :].T
+    sims = matrix(job, cv, encode)
     best = sims.argmax(axis=1)
     return [(line, cv[int(best[i])], float(sims[i, best[i]])) for i, line in enumerate(job)]

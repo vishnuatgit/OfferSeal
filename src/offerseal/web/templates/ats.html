@@ -3,6 +3,19 @@
 {% block title %}Check your CV against a job description · OfferSeal{% endblock %}
 {% block main %}
 {% set kinds = {"add": ("Add", "check"), "remove": ("Remove", "x"), "improve": ("Improve", "arrow")} %}
+{% set ns = namespace(n=0) %}
+{% macro tip_body(s, ns) -%}
+  <strong class="tip-title">{{ s.title }}</strong>{% if s.source == "meaning" %} <span class="tag">by meaning</span>{% elif s.source == "ai" %} <span class="tag">AI</span>{% endif %}
+  <p>{{ s.detail }}</p>
+  {% for q in s.quotes %}<p class="tip-quote">{{ q }}</p>{% endfor %}
+  {% for e in s.examples %}{% set ns.n = ns.n + 1 %}
+  <div class="try">
+    {% if e.before %}<p class="try-before"><span class="try-label">Now</span><span>{{ e.before }}</span></p>{% endif %}
+    <p class="try-after"><span class="try-label">Try</span><span id="try-{{ ns.n }}">{{ e.after }}</span></p>
+    <button class="btn btn-ghost btn-sm" type="button" data-copy="try-{{ ns.n }}" hidden>{{ icon("clipboard") }}<span>Copy</span></button>
+  </div>
+  {% endfor %}
+{%- endmacro %}
 <div class="wrap ats-page">
   {% if not report %}
   <div class="page-head">
@@ -58,9 +71,7 @@
       {% for s in top3 %}
       <li class="tip tip-{{ s.kind }}">
         <span class="tip-kind">{{ icon(kinds[s.kind][1]) }}{{ kinds[s.kind][0] }}</span>
-        <strong class="tip-title">{{ s.title }}</strong>{% if s.source == "meaning" %} <span class="tag">by meaning</span>{% elif s.source == "ai" %} <span class="tag">AI</span>{% endif %}
-        <p>{{ s.detail }}</p>
-        {% for q in s.quotes %}<p class="tip-quote">{{ q }}</p>{% endfor %}
+        {{ tip_body(s, ns) }}
       </li>
       {% endfor %}
     </ol>
@@ -80,9 +91,7 @@
       <ul class="tips">
         {% for s in items %}
         <li class="tip">
-          <strong class="tip-title">{{ s.title }}</strong>{% if s.source == "meaning" %} <span class="tag">by meaning</span>{% elif s.source == "ai" %} <span class="tag">AI</span>{% endif %}
-          <p>{{ s.detail }}</p>
-          {% for q in s.quotes %}<p class="tip-quote">{{ q }}</p>{% endfor %}
+          {{ tip_body(s, ns) }}
         </li>
         {% endfor %}
       </ul>
@@ -178,7 +187,7 @@
       </div>
     </div>
     {% if ai %}
-    <label class="check"><input type="checkbox" name="ai" value="1"> <span>Also suggest AI rewrites of weak lines. This sends up to 5 lines of your CV, with emails, phone numbers and links removed, to Groq's AI service, under <a href="https://console.groq.com/docs/your-data" rel="noopener">its own terms</a>. Rewrites that add anything your line didn't say are thrown away.</span></label>
+    <label class="check"><input type="checkbox" name="ai" value="1"> <span>Also ask AI for rewrites and a two-line summary for this job. This sends up to 5 lines of your CV and its skill names, degree and project lines, with emails, phone numbers and links removed, to Groq's AI service, under <a href="https://console.groq.com/docs/your-data" rel="noopener">its own terms</a>. Never your name or your whole CV. Anything that adds what your CV doesn't say is thrown away.</span></label>
     {% endif %}
     <div class="form-actions">
       <button class="btn btn-primary btn-wide" type="submit">Check my CV {{ icon("arrow") }}</button>
