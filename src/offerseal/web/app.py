@@ -632,7 +632,13 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
         del cvs
         log.info("screen cvs=%d must=%d nice=%d", len(result.results), len(req.must), len(req.nice))
         return page(
-            request, "screen_results.html", nav="screen", screening=result, csv=screen.csv_text(result), **again
+            request,
+            "screen_results.html",
+            nav="screen",
+            screening=result,
+            csv=screen.csv_text(result),
+            csv_rows=screen.csv_rows(result),
+            **again,
         )
 
     @app.post("/api/v1/screen")
@@ -1094,6 +1100,10 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
     @app.get("/about", response_class=HTMLResponse)
     def about(request: Request):
         return page(request, "about.html", nav="about")
+
+    @app.get("/learn", response_class=HTMLResponse)
+    def learn(request: Request):
+        return page(request, "learn.html", nav="learn")
 
     # ---- the demo issuer ------------------------------------------------------------------------
 

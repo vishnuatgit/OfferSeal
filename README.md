@@ -93,10 +93,11 @@ python scripts/smoke.py http://127.0.0.1:8000   # end-to-end test of a running c
 | Set | Result |
 |---|---|
 | Signed-letter fixtures (`eval/proof/`) | 28 of 28 give their expected result |
-| Seed scams with at least one warning (`eval/seed/`) | 29 of 29 |
-| Seed genuine offers with a false alarm | 0 of 26 (2 hard cases get an expected caution) |
+| Seed scams with at least one warning (`eval/seed/`) | 32 of 32 |
+| Seed genuine offers with a false alarm | 0 of 28 (2 hard cases get an expected caution) |
 | Of those: Hinglish and Hindi | scams 6 of 6 warned, genuine 0 of 4 flagged |
 | Of those: screenshots, read by OCR | scams 3 of 3 warned, genuine 0 of 2 flagged |
+| Of those: job posts | scams 3 of 3 warned, genuine 0 of 2 flagged |
 | Time per sample, offline (p95) | under 10 ms for text, about 1 s for a screenshot |
 
 CI fails if a fixture fails, if these results get worse than the recorded baseline (`eval/baseline.json`), or if they fall below fixed floors (at least 90% of scams warned about, at most 5% of genuine offers flagged). CI installs Tesseract for this step, so the screenshots are read there too. After a change that improves them, record the new baseline with `python -m eval.run --update-baseline`.

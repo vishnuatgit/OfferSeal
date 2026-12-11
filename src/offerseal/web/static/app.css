@@ -989,3 +989,10 @@ details > summary, .more > summary, .skipped > summary { min-height: var(--tap);
   .theme-toggle { width: var(--tap); height: var(--tap); }
 }
 input[type=date] { height: var(--field); }
+
+/* The screener's decision and notes under each CV (kept in the page, written into the spreadsheet). */
+.cv-decide { display: flex; flex-wrap: wrap; gap: .5rem; padding: 0 1rem .9rem 3.4rem; }
+.cv-decide select, .cv-decide input { min-height: var(--ctl-sm); font-size: 1rem; padding-block: .35rem; }
+.cv-decide .cv-notes { flex: 1 1 14rem; }
+.cv-decide .cv-notes input { width: 100%; }
+@media (max-width: 720px) { .cv-decide { padding-left: 1rem; } .cv-decide select, .cv-decide input { min-height: var(--tap); } }

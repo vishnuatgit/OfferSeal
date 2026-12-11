@@ -25,6 +25,7 @@ from offerseal.report import (
     Document,
     Line,
     Report,
+    Severity,
     SignedDetails,
     Status,
     proof_line,
@@ -103,12 +104,24 @@ def _next_steps(report: Report, source: str = "") -> list[str]:
     ids = {c.id for c in report.checks if c.status == Status.WARNING}
     steps = []
     if source == "recruiter":
+        oc = next((c for c in report.checks if c.id == "official_channels"), None)
         if ids:
             steps.append("Do not pay any money, and never share an OTP, PIN or password, for a job.")
-        steps.append(
-            "Find the company's own website yourself, then ask its HR team, using the email or number listed there, "
-            "whether this person or address recruits for them."
-        )
+        if oc is not None and oc.status == Status.PASSED and any("listed" in n for n in oc.notes):
+            steps.append(
+                "The company's own file lists this contact. Scammers can copy a real address into a message, so "
+                "reply to the listed address or number yourself rather than to the message you got."
+            )
+        elif oc is not None and oc.status == Status.WARNING and oc.severity == Severity.SERIOUS:
+            steps.append(
+                "The company's file doesn't list this contact. If the file may be out of date, ask the company's HR "
+                "team, using the email or number on its own website, whether this person recruits for them."
+            )
+        else:
+            steps.append(
+                "Find the company's own website yourself, then ask its HR team, using the email or number listed "
+                "there, whether this person or address recruits for them."
+            )
         steps.append("Check that the job is listed on the company's careers page.")
         if ids:
             steps.append("If you have already paid or shared details, report it at cybercrime.gov.in or call 1930.")

@@ -130,7 +130,7 @@ def test_cv_text_errors():
 def test_csv_cells_cannot_run_as_formulas():
     s = screen.screen([("=HYPERLINK(1).txt", b"Python"), ("+cmd.txt", b"")], req("Python\n-x"))
     rows = screen.csv_text(s).splitlines()
-    assert rows[0].startswith("Rank,CV,")
+    assert rows[0].startswith("Rank,CV,") and rows[0].endswith("Your decision,Your notes")
     assert all(not line.split(",")[1].startswith(("=", "+", "-", "@")) for line in rows[1:])
 
 

@@ -1,0 +1,16 @@
+{
+  "id": "seed-post-002",
+  "label": "scam_reported",
+  "synthetic": true,
+  "pattern": "job post: paid course sold with a '100% job guarantee'",
+  "form": "job_post",
+  "expected_signals": [
+    "fee_request",
+    "pressure_language"
+  ],
+  "must_not_fire": [],
+  "source": "pending: a dated public report for this pattern is to be added by hand (docs/data-plan.md section 3)",
+  "source_date": null,
+  "collected": "2026-12-11",
+  "consent": "n/a"
+}

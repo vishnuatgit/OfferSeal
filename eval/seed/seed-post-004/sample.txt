@@ -1,0 +1,9 @@
+Example Analytics Pvt Ltd is hiring Data Analyst Interns (6 months, Bengaluru, on-site).
+
+What you will do: clean and analyse sales data in SQL and Python, and build weekly dashboards.
+Who can apply: final-year students in any engineering or science stream.
+Stipend: Rs 20,000 per month.
+Selection: an online test, then two interviews (technical and HR).
+
+Apply on our careers page: https://careers.example.com/jobs/1234
+We never charge candidates a fee at any stage of hiring.
