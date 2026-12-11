@@ -125,8 +125,10 @@
           <p class="small muted">The offer gives no email or link to compare with {{ co.domain }}. Contact {{ co_name }} through its website to confirm the offer.</p>
           {% endif %}
         {% elif co.looked_up %}
+          {% if co.agrees == "name_absent" %}<div class="notice notice-caution">{{ icon("question") }}<div><p>The offer uses {{ co.offer_domains | join(", ") }}, which doesn't carry the name "{{ co.named }}" or its initials. Some companies do use another domain, so find the company's own website yourself and check that it uses this one.</p></div></div>{% endif %}
           <p>OfferSeal couldn't find an official website for "{{ co.named }}"{% if co.error %} ({{ co.error }}){% endif %}. Small companies are often missing from public sources, so this alone isn't a warning. Search for it yourself, and be careful if you find nothing at all.</p>
         {% else %}
+          {% if co.agrees == "name_absent" %}<div class="notice notice-caution">{{ icon("question") }}<div><p>The offer uses {{ co.offer_domains | join(", ") }}, which doesn't carry the name "{{ co.named }}" or its initials. Some companies do use another domain, so find the company's own website yourself and check that it uses this one.</p></div></div>{% endif %}
           <p>Search for "{{ co.named }}" yourself and use contact details from its own website, not from this offer.</p>
         {% endif %}
         <a class="btn btn-ghost btn-sm" href="{{ co.search_url }}" target="_blank" rel="noopener noreferrer" data-no-prefetch>{{ icon("eye") }} Search the web for {{ co_name | truncate(40) }}</a>

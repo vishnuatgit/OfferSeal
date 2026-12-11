@@ -684,6 +684,34 @@ def scan(
         )
     school = bool(SCHOOL.search(jd)) and not SCHOOL.search(cv)
     work = _work_lines(lines)
+    if work:
+        # Skills the job wants that the CV lists but no project or internship line uses: show them in use.
+        shown = "\n".join(work)
+        listed_only = [
+            f
+            for f in [*screened.must, *screened.nice]
+            if f.found
+            and not f.via
+            and f.name not in repeated
+            and f.name.lower() not in coach.SOFT
+            and (t := term_for(f.name)) is not None
+            and t.kind != "degree"
+            and not t.pattern.search(shown)
+        ]
+        if listed_only:
+            names = ", ".join(f.name for f in listed_only[:4])
+            suggestions.append(
+                Suggestion(
+                    kind="improve",
+                    title=f"Show {names} in a project or internship",
+                    priority=3,
+                    detail=f"Your CV lists {names}, but none of your project or internship lines uses "
+                    + ("it" if len(listed_only) == 1 else "them")
+                    + ". Screeners trust a skill they can see in use: name it in the line about the work where "
+                    "you used it.",
+                    quotes=[listed_only[0].quote] if listed_only[0].quote else [],
+                )
+            )
     places: dict[str, str] = {}
     if encode is not None:
         missing = [f.name for f in screened.must if not f.found and (t := term_for(f.name)) and t.kind != "degree"]
