@@ -116,6 +116,7 @@ Two more optional extras:
 - [Architecture](https://github.com/vishnuatgit/OfferSeal/blob/main/docs/architecture.md): the code layout and how a check runs.
 - [Phase one plan](https://github.com/vishnuatgit/OfferSeal/blob/main/docs/phase-1-plan.md) and [build plan](https://github.com/vishnuatgit/OfferSeal/blob/main/docs/build-plan.md): what is done and what comes next.
 - [Data plan](https://github.com/vishnuatgit/OfferSeal/blob/main/docs/data-plan.md): how samples and fixtures are made, labelled and kept private.
+- [Legal and ethics](https://github.com/vishnuatgit/OfferSeal/blob/main/docs/legal.md): licences, company names, synthetic data and personal data.
 - [Security](https://github.com/vishnuatgit/OfferSeal/blob/main/SECURITY.md).
 
 Built for Indian students, freshers and small companies first. MIT licence.

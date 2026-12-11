@@ -44,13 +44,13 @@ class Bot:
 
 def pick_file(message: dict) -> tuple[str, str] | str | None:
     """(file_id, file name) for the photo or document in a message; a reason string if it can't be read."""
-    photos = message.get("photo")
-    if isinstance(photos, list) and photos:
-        best = max(photos, key=lambda p: (p.get("file_size") or 0, p.get("width") or 0))
-        return str(best.get("file_id", "")), "photo.jpg"
+    photos = [p for p in message.get("photo") or [] if isinstance(p, dict) and isinstance(p.get("file_id"), str)]
+    if photos:
+        best = max(photos, key=lambda p: (_number(p.get("file_size")), _number(p.get("width"))))
+        return best["file_id"], "photo.jpg"
     doc = message.get("document")
-    if isinstance(doc, dict):
-        if (doc.get("file_size") or 0) > MAX_FILE:
+    if isinstance(doc, dict) and isinstance(doc.get("file_id"), str):
+        if _number(doc.get("file_size")) > MAX_FILE:
             return "That file is over 5 MB. Send a screenshot of the offer instead."
         mime = str(doc.get("mime_type") or "")
         name = str(doc.get("file_name") or "file")
@@ -58,6 +58,10 @@ def pick_file(message: dict) -> tuple[str, str] | str | None:
             return "I can read PDFs, screenshots, photos and email files (.eml). Or paste the offer's text."
         return str(doc.get("file_id", "")), name
     return None
+
+
+def _number(value) -> int:
+    return value if isinstance(value, int) and not isinstance(value, bool) else 0
 
 
 def reply_text(report: Report, titles: dict[str, str], site: str | None) -> str:

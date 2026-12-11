@@ -7,6 +7,7 @@
 {% block main %}
 <div class="wrap stage">
   <div class="page-head tight">
+    <h1 class="sr">{{ {"verify": "Signed letter", "recruiter": "Recruiter check", "check": "Offer check"}[mode] }}: the result</h1>
     <div class="eyebrow">{{ {"verify": "Signed letter", "recruiter": "Recruiter check", "check": "Offer check"}[mode] }}{% if sample_title %}: {{ sample_title }} (an example){% endif %}</div>
   </div>
   {% if hi %}{% include "_hi_summary.html" %}{% endif %}
@@ -203,7 +204,7 @@
 {% for c in warnings %}- {{ titles.get(c.id, c.title) }}: {{ c.status == "warning" and (c.severity == "serious" and "serious" or "caution") }}
 {% endfor %}{% if report.next_steps %}What to do: {{ report.next_steps[0] }}
 {% endif %}Not a verdict: check it yourself on the company's own website.</pre>
-      <div class="feedback no-print" data-feedback hidden>
+      <div class="feedback no-print" data-feedback="{{ feedback_token }}" hidden>
         <span>Was this result right?</span>
         <button class="btn btn-ghost btn-sm" type="button" data-answer="yes">Yes</button>
         <button class="btn btn-ghost btn-sm" type="button" data-answer="no">No</button>

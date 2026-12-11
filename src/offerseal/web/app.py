@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import hashlib
 import hmac
 import json
 import logging
 import os
-from collections import Counter
+import secrets
+from collections import Counter, OrderedDict
+from contextlib import asynccontextmanager
 from datetime import date
 from pathlib import Path
 from typing import Literal
@@ -173,6 +176,25 @@ def _demo_domain() -> str:
 
 class Feedback(BaseModel):
     answer: Literal["yes", "no"]
+    token: str = Field(default="", max_length=100)
+
+
+class QrBatch(BaseModel):
+    links: list[str] = Field(min_length=1, max_length=200)
+
+
+def verify_link(link: str) -> bool:
+    """An OfferSeal verify link (http or https, a code after /v#), short enough for a QR code."""
+    scheme, _, rest = link.partition("://")
+    return scheme in ("http", "https") and "/v#eyJ" in rest and len(link) <= 4400 and not any(c.isspace() for c in link)
+
+
+def ascii_domain(value: str) -> str:
+    """A website name in another script (bücher.de, 例え.jp) in the form DNS uses (xn--...); others unchanged."""
+    try:
+        return value.encode("idna").decode("ascii") if not value.isascii() else value
+    except UnicodeError:
+        return value
 
 
 class QrRequest(BaseModel):
@@ -199,7 +221,21 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
     limiter = RateLimiter(int(os.environ.get("OFFERSEAL_RATE_LIMIT", "30")), 60)
     trusted = int(os.environ.get("OFFERSEAL_TRUSTED_PROXIES", "0"))
 
-    app = FastAPI(title="OfferSeal", version=__version__, docs_url=None, redoc_url=None, openapi_url=None)
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        yield
+        await run_in_threadpool(stats.flush)  # a redeploy or restart keeps the last minute's counts
+
+    app = FastAPI(
+        title="OfferSeal", version=__version__, docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan
+    )
+    feedback_key = secrets.token_bytes(32)
+    answered: OrderedDict[str, None] = OrderedDict()  # feedback tokens already used (nonces only, nothing else)
+
+    def feedback_token() -> str:
+        nonce = secrets.token_urlsafe(12)
+        return nonce + "." + hmac.new(feedback_key, nonce.encode(), "sha256").hexdigest()[:32]
+
     big = screen.MAX_CVS * screen.MAX_CV_BYTES + 256 * 1024
     app.add_middleware(BodyLimit, limit=MAX_UPLOAD + 64 * 1024, paths={"/screen": big, "/api/v1/screen": big})
     # Only static files are compressed: pages can echo what a visitor sent, and compressing those invites BREACH.
@@ -217,6 +253,8 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
     )
 
     def page(request: Request, name: str, status: int = 200, **ctx) -> HTMLResponse:
+        if name == "report.html":
+            ctx.setdefault("feedback_token", feedback_token())
         response = templates.TemplateResponse(request, name, ctx, status_code=status)
         # Browsers that support it fetch a page as soon as the pointer rests on its link, so clicks land fast.
         response.headers["speculation-rules"] = '"/speculation-rules.json"'
@@ -319,8 +357,10 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
         has_file = file is not None and bool(file.filename)
         shared = "\n".join(part for part in (title, text, url) if part.strip())
         mode = "pdf" if has_file else "text"
-        stats.add("checks.shared")
-        return await check_page(request, text=shared[: MAX_TEXT + 1], company="", sample="", mode=mode, file=file)
+        response = await check_page(request, text=shared[: MAX_TEXT + 1], company="", sample="", mode=mode, file=file)
+        if response.status_code == 200:
+            stats.add("checks.shared")
+        return response
 
     @app.post("/check", response_class=HTMLResponse)
     async def check_page(
@@ -542,8 +582,8 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
             reading.release()
         if not form.get("sample"):
             stats.add("screen.batches")
-            stats.add("screen.cvs", len(cvs))
-            del cvs
+            stats.add("screen.cvs", min(len(cvs), screen.MAX_CVS))
+        del cvs
         log.info("screen cvs=%d must=%d nice=%d", len(result.results), len(req.must), len(req.nice))
         return page(
             request, "screen_results.html", nav="screen", screening=result, csv=screen.csv_text(result), **again
@@ -582,7 +622,7 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
         finally:
             reading.release()
         stats.add("screen.batches")
-        stats.add("screen.cvs", len(cvs))
+        stats.add("screen.cvs", min(len(cvs), screen.MAX_CVS))
         return JSONResponse(result.model_dump())
 
     COMPANY_FIELDS = (
@@ -618,18 +658,26 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
     def api_qr(body: QrRequest):
         """A QR image for a verify link made by the sign page. The link holds only the public, signed code."""
         link = body.link.strip()
-        scheme, _, rest = link.partition("://")
-        if scheme not in ("http", "https") or "/v#eyJ" not in rest or any(c.isspace() for c in link):
-            return JSONResponse({"error": "Send a OfferSeal verify link."}, status_code=422)
+        if not verify_link(link):
+            return JSONResponse({"error": "Send an OfferSeal verify link."}, status_code=422)
         stats.add("sealed.letters")
         return Response(qr.png(link, scale=6), media_type="image/png")  # POST answers are no-store already
+
+    @app.post("/api/v1/qr/batch")
+    def api_qr_batch(body: QrBatch):
+        """QR images for many letters sealed from a spreadsheet, in one request (one request per letter would run
+        into the rate limit after 30)."""
+        links = [link.strip() for link in body.links]
+        if not all(verify_link(link) for link in links):
+            return JSONResponse({"error": "Send OfferSeal verify links only."}, status_code=422)
+        stats.add("sealed.letters", len(links))
+        return {"images": [base64.b64encode(qr.png(link, scale=6)).decode("ascii") for link in links]}
 
     @app.post("/api/v1/stamp")
     async def api_stamp(file: UploadFile = File(...), link: str = Form(...)):
         """The letter PDF with its QR code drawn on, made in memory and sent straight back."""
         link = link.strip()
-        scheme, _, rest = link.partition("://")
-        if scheme not in ("http", "https") or "/v#eyJ" not in rest or any(c.isspace() for c in link):
+        if not verify_link(link):
             return JSONResponse({"error": "Seal the letter first, then choose its PDF."}, status_code=422)
         data = await file.read(MAX_UPLOAD + 1)
         if len(data) > MAX_UPLOAD:
@@ -645,7 +693,9 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
     @app.post("/companies/check", response_class=HTMLResponse)
     async def hiring_check(request: Request, domain: str = Form("")):
         """Fetch a company's hiring.json (with the safe fetcher) and show what candidates' checks will see."""
-        site = plain_domain(domain.strip().lower().removeprefix("https://").removeprefix("http://").split("/")[0])
+        site = plain_domain(
+            ascii_domain(domain.strip().lower().removeprefix("https://").removeprefix("http://").split("/")[0])
+        )
         ctx = {"domain": domain[:253]}
         if not site:
             return page(
@@ -685,7 +735,12 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
         """Telegram's webhook. Unknown without the secret in both the address and the header."""
         header = request.headers.get("x-telegram-bot-api-secret-token", "")
         bot = app.state.telegram_bot
-        if not bot or not hmac.compare_digest(secret, tg_secret) or not hmac.compare_digest(header, tg_secret):
+        expected = tg_secret.encode()
+        if (
+            not bot
+            or not hmac.compare_digest(secret.encode(), expected)
+            or not hmac.compare_digest(header.encode(), expected)
+        ):
             return Response(status_code=404)
         try:
             message = (await request.json()).get("message") or {}
@@ -731,7 +786,14 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
 
     @app.post("/api/v1/feedback")
     def api_feedback(body: Feedback):
-        """ "Was this result right?": a yes or a no, counted. Nothing about the offer is sent or kept."""
+        """ "Was this result right?": a yes or a no, counted once per result. Nothing about the offer is kept."""
+        nonce, _, mac = body.token.partition(".")
+        good = hmac.new(feedback_key, nonce.encode(), "sha256").hexdigest()[:32]
+        if not nonce or not hmac.compare_digest(mac.encode(), good.encode()) or nonce in answered:
+            return {"ok": True}  # already counted, or not from a result page: thank them anyway, count nothing
+        answered[nonce] = None
+        while len(answered) > 100_000:
+            answered.popitem(last=False)
         stats.add(f"feedback.{body.answer}")
         return {"ok": True}
 

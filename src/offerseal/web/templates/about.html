@@ -22,11 +22,14 @@
     </ul>
     <h2 id="privacy">Privacy</h2>
     <ul>
-      <li>Your text and PDFs are read in memory and thrown away once you see the result. Nothing is saved, and there is no database.</li>
+      <li>Your text, files, CVs and photos are read in memory and thrown away once you see the result. None of it is saved.</li>
+      <li>OfferSeal keeps only counts, such as how many offers were checked, which kinds of warning sign were found and how many people answered "Was this right?" with yes or no. These may be saved to a database so they survive a restart. They never include your text, your files, your name or your IP address, so they can't point back to you or to any offer.</li>
       <li>The server only logs which checks ran and how long they took. Never your text, your name or the letter's details.</li>
+      <li>To stop one visitor flooding the service, the server remembers each visitor's IP address in memory for about a minute. It is never written to a log, a file or the database. The hosting service may keep its own short connection logs.</li>
       <li>In a verify link, the code comes after a <code>#</code>. Browsers never send that part to the server, so it can't end up in logs.</li>
       <li>OfferSeal fetches the company's file itself, so the company never learns who is checking.</li>
       <li>To find a company's official website, OfferSeal sends only the company's name to DuckDuckGo's public answer service. Never your text, your name or anything else from the offer.</li>
+      <li>If you use the Telegram bot, your message also passes through Telegram, under Telegram's own privacy policy. OfferSeal reads it the same way and keeps nothing.</li>
       <li>No cookies, no tracking, and no outside fonts or scripts. Your theme and your paste or upload choice are remembered in your browser only.</li>
     </ul>
     <h2>Limits</h2>
@@ -34,6 +37,12 @@
       <li>This is a prototype. It has only been tested on made-up samples, so how well it works on real offers isn't known yet.</li>
       <li>The warning checks read English and common Hinglish. Text in screenshots and scans is read by OCR, which can make small mistakes, so the text it read is shown back to you.</li>
       <li>Few companies sign their letters yet, so most results will say "Not signed". That on its own isn't a warning.</li>
+    </ul>
+    <h2 id="names">Company names</h2>
+    <ul>
+      <li>OfferSeal is an independent project. It isn't linked to, paid by or approved by any company it names.</li>
+      <li>Company names and trademarks belong to their owners. They are used only to identify a company, for example to warn that a letter uses a well-known name with a website that isn't the company's own. The official websites come from each company's own pages.</li>
+      <li>A result is information to help you decide, not legal advice and not a finding that anyone committed a crime. If you are unsure, ask the company through its official website.</li>
     </ul>
     <h2>Report a scam</h2>
     <p>If you've lost money or shared bank details, report it at <a href="https://cybercrime.gov.in" rel="noopener">cybercrime.gov.in</a> or call 1930 as soon as you can.</p>

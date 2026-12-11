@@ -28,6 +28,7 @@ The seed set (synthetic) proves the harness and catches regressions. The signed-
 
   Keep the scammer's details that are part of the signal (the fee amount, the Gmail address, the UPI ID, the domain), because those are what the checks look for. Replace the victim's details with `[NAME]`, `[PHONE]` and so on.
 - **Do not republish.** Raw screenshots and long quotes stay in `samples-private/`. The public repository gets our own rewritten synthetic versions that follow the same pattern, plus the link.
+- **Nothing in a synthetic sample may point at a real person or account.** Websites use the reserved `.example` ending (RFC 2606); phone numbers use the `+91 90000 000xx` range; UPI IDs and emails start with `fictional.` or use an `.example` domain. A real company's name may appear only in a scam sample that shows how scammers misuse it, never as the sender of a genuine-looking letter, and the examples page says the company has nothing to do with it.
 
 ## 3. Where to look
 

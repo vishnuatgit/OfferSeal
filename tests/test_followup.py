@@ -7,14 +7,14 @@ import offerseal
 from offerseal import followup
 
 SCAM = (
-    "Welcome to Infosys Limited! You are selected. Pay Rs 1,850 to UPI ID careersdesk.hr@ybl. "
+    "Welcome to Infosys Limited! You are selected. Pay Rs 1,850 to UPI ID fictional.hrdesk@ybl. "
     "Mail hr@infosys-careers.in or call 98765 43210. Details: https://infosys-careers.in/join"
 )
 
 
 def test_contacts_are_found_and_capped():
     found = followup.contacts(SCAM + " a@b.co c@d.co e@f.co g@h.co i@j.co k@l.co")
-    assert found["UPI ID"] == ["careersdesk.hr@ybl"]  # found at the end of a sentence too
+    assert found["UPI ID"] == ["fictional.hrdesk@ybl"]  # found at the end of a sentence too
     assert "hr@infosys-careers.in" in found["Email"] and len(found["Email"]) == 5
     assert found["Phone"] == ["98765 43210"] and found["Link"] == ["https://infosys-careers.in/join"]
     assert "hr@infosys-careers.in" not in found["UPI ID"]  # an email address isn't a UPI ID
@@ -24,7 +24,7 @@ def test_a_scam_gets_both_drafts_with_the_evidence():
     r = offerseal.check_text(SCAM)
     assert "Hello Infosys Limited hiring team" in r.confirm_note and "- Email: hr@infosys-careers.in" in r.confirm_note
     assert "UPI" not in r.confirm_note  # the company doesn't need the scammer's payment ID
-    assert '- Money asked of the candidate: "' in r.complaint and "- UPI ID: careersdesk.hr@ybl" in r.complaint
+    assert '- Money asked of the candidate: "' in r.complaint and "- UPI ID: fictional.hrdesk@ybl" in r.complaint
     assert "[amount, date and transaction ID (UTR)" in r.complaint
 
 

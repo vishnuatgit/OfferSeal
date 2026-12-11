@@ -63,8 +63,15 @@ def test_the_impact_page_counts_real_checks_but_not_examples(client):
     assert "Fees or deposits" in page and "start again when it restarts" in page
 
 
-def test_was_this_right_counts_a_yes_or_a_no(client):
-    assert client.post("/api/v1/feedback", json={"answer": "yes"}).json() == {"ok": True}
-    assert client.post("/api/v1/feedback", json={"answer": "maybe"}).status_code == 422
-    assert "100%" in client.get("/impact").text
-    assert "data-feedback" in client.post("/check", data={"text": "Pay Rs 999 fee"}).text
+def test_was_this_right_counts_one_answer_per_result(client):
+    import re
+
+    page = client.post("/check", data={"text": "Pay Rs 999 fee"}).text
+    token = re.search(r'data-feedback="([^"]+)"', page).group(1)
+    assert client.post("/api/v1/feedback", json={"answer": "yes", "token": token}).json() == {"ok": True}
+    for _ in range(5):  # the same result again, a made-up token, or none: thanked, never counted
+        client.post("/api/v1/feedback", json={"answer": "no", "token": token})
+    client.post("/api/v1/feedback", json={"answer": "no", "token": "abc.def"})
+    client.post("/api/v1/feedback", json={"answer": "no"})
+    assert client.post("/api/v1/feedback", json={"answer": "maybe", "token": token}).status_code == 422
+    assert "100%" in client.get("/impact").text and "(1 answer)" in client.get("/impact").text

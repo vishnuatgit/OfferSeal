@@ -16,7 +16,7 @@ from offerseal import extract as ex
 from offerseal.cli import main
 from offerseal.proof import qr
 
-FEE = "To confirm your joining, pay the registration fee of Rs. 1,850 to UPI ID careersdesk.hr@ybl."
+FEE = "To confirm your joining, pay the registration fee of Rs. 1,850 to UPI ID fictional.hrdesk@ybl."
 
 
 def qr_png(link: str, scale: int = 4, size: tuple[int, int] | None = None) -> bytes:
