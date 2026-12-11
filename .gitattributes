@@ -1,2 +1,6 @@
 *.js text eol=lf
 *.css text eol=lf
+# Byte-exact files: never convert line endings (a sealed PDF must keep its exact bytes).
+*.pdf binary
+*.png binary
+*.jpg binary

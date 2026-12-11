@@ -44,7 +44,7 @@ from offerseal.report import Contact, Document, Report, Status
 from offerseal.text import EMAIL, PHONE, normalise
 from offerseal.web import hindi, telegram
 from offerseal.web.demo import Demo, make_demo
-from offerseal.web.security import BodyLimit, RateLimiter, SecurityHeaders, StaticCache, client_ip
+from offerseal.web.security import BodyLimit, RateLimiter, SecurityHeaders, StaticCache, UnexpectedErrors, client_ip
 from offerseal.web.stats import Stats
 
 HERE = Path(__file__).parent
@@ -243,7 +243,10 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
     app = FastAPI(
         title="OfferSeal", version=__version__, docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan
     )
-    feedback_key = secrets.token_bytes(32)
+    # A fixed secret keeps "Was this right?" links working after a restart or a free host's sleep; without one,
+    # a random key works until the next restart.
+    secret = os.environ.get("OFFERSEAL_SECRET", "").strip()
+    feedback_key = hmac.new(secret.encode(), b"feedback", "sha256").digest() if secret else secrets.token_bytes(32)
     answered: OrderedDict[str, None] = OrderedDict()  # feedback tokens already used (nonces only, nothing else)
 
     def feedback_token() -> str:
@@ -298,6 +301,24 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
                 slow.headers.update(wait)
                 return slow
         return await call_next(request)
+
+    def on_error(scope, exc: Exception):
+        """A bug's answer: a plain page, or JSON for the API. The log gets the error's type only, because an
+        error's message or traceback could quote what a visitor sent."""
+        request = Request(scope)
+        path = "/telegram/…" if request.url.path.startswith("/telegram/") else request.url.path[:100]
+        log.error("unexpected error %s on %s %s", type(exc).__name__, request.method, path)
+        if request.url.path.startswith("/api/"):
+            return JSONResponse({"error": "Something went wrong on our side. Try again."}, status_code=500)
+        return page(
+            request,
+            "message.html",
+            500,
+            title="Something went wrong",
+            message="Something went wrong on our side, and nothing you sent was kept. Try again in a minute.",
+        )
+
+    app.add_middleware(UnexpectedErrors, on_error=on_error)
 
     # Added last, so it is outermost: every response gets the headers, the rate limiter's 429 pages included.
     app.add_middleware(SecurityHeaders)
@@ -774,9 +795,16 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
         return Response(qr.png(link, scale=6), media_type="image/png")  # POST answers are no-store already
 
     @app.post("/api/v1/qr/batch")
-    def api_qr_batch(body: QrBatch):
+    def api_qr_batch(body: QrBatch, request: Request):
         """QR images for many letters sealed from a spreadsheet, in one request (one request per letter would run
-        into the rate limit after 30)."""
+        into the rate limit after 30). Every 20 links count as one more request, so 200 cost 10."""
+        ip = client_ip(
+            request.client.host if request.client else None, request.headers.getlist("x-forwarded-for"), trusted
+        )
+        if not all(limiter.allow(ip) for _ in range((len(body.links) - 1) // 20)):
+            return JSONResponse(
+                {"error": "Too many requests. Try again in a minute."}, status_code=429, headers={"Retry-After": "60"}
+            )
         links = [link.strip() for link in body.links]
         if not all(verify_link(link) for link in links):
             return JSONResponse({"error": "Send OfferSeal verify links only."}, status_code=422)

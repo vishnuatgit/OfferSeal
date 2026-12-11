@@ -108,6 +108,8 @@ CI fails if a fixture fails, if these results get worse than the recorded baseli
 
 After that, every push to `main` that passes CI deploys. CI then waits until `/health` reports the new commit and runs `scripts/smoke.py` against the live site. Optional: set `OFFERSEAL_DEMO_KEY` in Render to a key from `offerseal keys new`, so printed demo QR codes keep working after restarts, and `OFFERSEAL_CONTACT` to a contact URL or email to also look companies up on Wikidata (its policy asks for one).
 
+`render.yaml` also makes a random `OFFERSEAL_SECRET` once, so "Was this right?" keeps working after the free service sleeps. Running OfferSeal somewhere else, set it to any long random text.
+
 Three more optional extras:
 - **AI rewrites in the CV check:** make a free Groq API key and set it as `OFFERSEAL_GROQ_KEY` in Render. Students then see a box to ask for AI rewrites and a summary; without the key, the box doesn't appear and the server's own rewrites are still shown. To stay inside the free plan it uses `openai/gpt-oss-120b`, then `openai/gpt-oss-20b` when the first is rate-limited (change with `OFFERSEAL_GROQ_MODEL`, comma-separated), and at most 300 AI checks a day (`OFFERSEAL_AI_DAILY`). The meaning model needs nothing: the Docker image downloads it.
 - **Impact counts that survive restarts:** make a free Neon Postgres database and set its connection string as `OFFERSEAL_DATABASE_URL` in Render. Only counts are saved (see `/impact`).

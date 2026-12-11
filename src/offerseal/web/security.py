@@ -46,6 +46,32 @@ class SecurityHeaders:
         await self.app(scope, receive, wrapped)
 
 
+class UnexpectedErrors:
+    """The last line of defence: a bug becomes the answer `on_error(scope, exc)` gives (a plain page, or JSON for
+    the API) instead of the server's traceback. Plain ASGI, so it adds no extra task around each request."""
+
+    def __init__(self, app: ASGIApp, on_error):
+        self.app = app
+        self.on_error = on_error
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        started = False
+
+        async def wrapped(message: Message) -> None:
+            nonlocal started
+            started = started or message["type"] == "http.response.start"
+            await send(message)
+
+        try:
+            await self.app(scope, receive, wrapped)
+        except Exception as exc:
+            if started:  # half an answer is already sent: nothing better can follow it
+                raise
+            await self.on_error(scope, exc)(scope, receive, send)
+
+
 class StaticCache:
     """Static files whose URL carries a version (?v=...) never change, so browsers may keep them for a year."""
 
