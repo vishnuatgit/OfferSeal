@@ -58,11 +58,15 @@ def scan(
     """Matches of `patterns`, skipping sentences that match `unless` and, if given, lack `also`."""
     found: list[Evidence] = []
     seen: set[tuple[int, int]] = set()
+    skip: set[tuple[int, int]] = set()  # sentences already ruled out, so each is read once
     for pattern in patterns:
         for m in pattern.finditer(text):
             span = sentence_at(text, m.start())
+            if span in seen or span in skip:
+                continue
             sentence = text[span[0] : span[1]]
-            if span in seen or (unless and unless.search(sentence)) or (also and not also.search(sentence)):
+            if (unless and unless.search(sentence)) or (also and not also.search(sentence)):
+                skip.add(span)
                 continue
             seen.add(span)
             found.append(quote(text, m.start(), m.end()))

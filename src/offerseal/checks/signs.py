@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from bisect import bisect_right
 
 from offerseal.checks import Context, quote, register, result, scan, warn_or_pass
 from offerseal.data import load
@@ -27,21 +28,26 @@ HEADER_LINE = rx(r"^[ \t]*(?:from|reply-to|sender)[ \t]*:", IC | re.M)
 RECIPIENT_LINE = rx(r"^[ \t]*(?:to|cc|bcc)[ \t]*:", IC | re.M)
 
 
-def _line(text: str, pos: int) -> str:
-    start = text.rfind("\n", 0, pos) + 1
-    end = text.find("\n", pos)
-    return text[start : end if end != -1 else len(text)]
-
-
 def contact_matches(text: str, pattern: re.Pattern[str]) -> list[re.Match[str]]:
     """Emails or numbers given as a way to reach the sender, not the candidate's own details."""
     out = []
+    # Lines and sentences are each read once, however many matches they hold (a pasted list of 10,000 emails
+    # would otherwise be read 10,000 times).
+    starts = [0] + [m.end() for m in re.finditer("\n", text)]
+    lines: dict[int, tuple[bool, bool]] = {}
+    about_contact: dict[tuple[int, int], bool] = {}
     for m in pattern.finditer(text):
-        line = _line(text, m.start())
-        if RECIPIENT_LINE.match(line):
+        i = bisect_right(starts, m.start()) - 1
+        if i not in lines:
+            line = text[starts[i] : starts[i + 1] - 1 if i + 1 < len(starts) else len(text)]
+            lines[i] = (bool(RECIPIENT_LINE.match(line)), bool(HEADER_LINE.match(line)))
+        recipient, header = lines[i]
+        if recipient:
             continue
-        s, e = sentence_at(text, m.start())
-        if HEADER_LINE.match(line) or CONTACT_WORDS.search(text[s:e]):
+        span = sentence_at(text, m.start())
+        if span not in about_contact:
+            about_contact[span] = bool(CONTACT_WORDS.search(text[span[0] : span[1]]))
+        if header or about_contact[span]:
             out.append(m)
     return out
 

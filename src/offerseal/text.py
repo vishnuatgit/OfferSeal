@@ -4,6 +4,10 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from bisect import bisect_right
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 
 # Zero-width characters, bidi controls and the BOM: invisible, and used to split keywords apart.
 _INVISIBLE = dict.fromkeys(
@@ -55,7 +59,30 @@ def sentences(text: str) -> list[tuple[int, int]]:
     return spans
 
 
+# The sentences of the text being checked, split once for the whole check (see sentence_scope).
+_SCOPE: ContextVar[tuple[str, list[int], list[tuple[int, int]]] | None] = ContextVar("sentences", default=None)
+
+
+@contextmanager
+def sentence_scope(text: str) -> Iterator[None]:
+    """Split `text` into sentences once while a check runs, instead of once per match: a text with thousands of
+    emails or amounts would otherwise take minutes. Nothing outlives the block, so no offer is kept."""
+    spans = sentences(text)
+    token = _SCOPE.set((text, [s for s, _ in spans], spans))
+    try:
+        yield
+    finally:
+        _SCOPE.reset(token)
+
+
 def sentence_at(text: str, pos: int) -> tuple[int, int]:
+    scope = _SCOPE.get()
+    if scope is not None and scope[0] is text:
+        starts, spans = scope[1], scope[2]
+        i = bisect_right(starts, pos) - 1
+        if i >= 0 and spans[i][0] <= pos < spans[i][1]:
+            return spans[i]
+        return 0, len(text)
     for s, e in sentences(text):
         if s <= pos < e:
             return s, e

@@ -9,12 +9,19 @@ from __future__ import annotations
 
 import re
 
+from offerseal.data import load
 from offerseal.report import Report, Status
 from offerseal.text import EMAIL, PHONE, links
 
 # A UPI ID: a handle at a bank's short name, with no dot after the @ (an email address has one).
 UPI_ID = re.compile(r"(?<![\w.@-])[\w.-]{2,64}@[a-z]{2,20}(?![\w@-])(?!\.\w)", re.IGNORECASE)
 MAX_EACH = 5
+
+
+def _mail_service(value: str) -> bool:
+    """ "john@gmail" at the end of a sentence is an email address cut short, not a UPI ID."""
+    handle = value.rsplit("@", 1)[1].lower()
+    return any(domain.split(".")[0] == handle for domain in load("free_mail"))
 
 
 def contacts(text: str) -> dict[str, list[str]]:
@@ -26,7 +33,7 @@ def contacts(text: str) -> dict[str, list[str]]:
     return {
         "Email": first(m.group(0) for m in EMAIL.finditer(text)),
         "Phone": first(re.sub(r"\s+", " ", m.group(0)).strip() for m in PHONE.finditer(text)),
-        "UPI ID": first(m.group(0) for m in UPI_ID.finditer(text)),
+        "UPI ID": first(m.group(0) for m in UPI_ID.finditer(text) if not _mail_service(m.group(0))),
         "Link": first(m.group(0).rstrip(".,;:!?") for m in links(text)),
     }
 

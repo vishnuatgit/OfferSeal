@@ -33,7 +33,9 @@ def stamp(pdf: bytes, link: str, *, page: str = "last", corner: str = "bottom-ri
         mark = PdfReader(io.BytesIO(buf.getvalue())).pages[0]
         writer = PdfWriter(clone_from=reader)
         target = writer.pages[0 if page == "first" else -1]
-        box = target.mediabox
+        if target.rotation % 360:
+            target.transfer_rotation_to_content()  # a turned page: place the code where the reader sees the corner
+        box = target.cropbox  # the part of the page that is shown and printed
         scale = SIZE / float(mark.mediabox.width)
         left = float(box.left) + MARGIN if corner.endswith("left") else float(box.right) - MARGIN - SIZE
         bottom = float(box.top) - MARGIN - SIZE if corner.startswith("top") else float(box.bottom) + MARGIN

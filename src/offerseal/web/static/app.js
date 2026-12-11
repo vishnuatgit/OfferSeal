@@ -135,7 +135,7 @@ const sizeText = (bytes) => bytes < MB ? `${Math.max(1, Math.round(bytes / 1024)
         box.textContent = "Thanks. That helps make OfferSeal more accurate.";
         try {
           await fetch("/api/v1/feedback", {
-            method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ answer: button.dataset.answer }),
+            method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ answer: button.dataset.answer, token: box.dataset.feedback || "" }),
           });
         } catch (e) { /* offline: the thanks still stands */ }
       });
@@ -957,16 +957,26 @@ document.addEventListener("touchstart", () => {}, { passive: true });
       if (at("name") < 0) throw new Error("The first row must name the columns: name, role, start, pay.");
       if (!rows.length) throw new Error("There are no candidates in that file.");
       if (rows.length > 200) throw new Error("Seal at most 200 letters at a time.");
-      const files = [], list = [["name", "role", "start", "pay", "link"]];
+      const sealed = [], list = [["name", "role", "start", "pay", "link"]];
       for (const [i, row] of rows.entries()) {
         status.textContent = `Sealing ${i + 1} of ${rows.length}…`;
         const details = Object.fromEntries(["name", "role", "start", "pay"].map((c) => [c, at(c) >= 0 ? (row[at(c)] || "").trim() : ""]));
         if (!details.name) throw new Error(`Row ${i + 2} has no name.`);
+        if (details.start && !/^\d{4}-\d{2}-\d{2}$/.test(details.start)) throw new Error(`Row ${i + 2}: write the date as YYYY-MM-DD, such as 2027-01-11.`);
         const { link } = await seal(details, iss, kid, doc);
-        const png = new Uint8Array(await (await qrBlob(link)).arrayBuffer());
-        files.push({ name: `${String(i + 1).padStart(3, "0")}-${slug(details.name)}.png`, data: png });
+        sealed.push({ details, link });
         list.push([details.name, details.role, details.start, details.pay, link]);
       }
+      status.textContent = "Drawing the QR codes…";
+      const response = await fetch("/api/v1/qr/batch", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ links: sealed.map((s) => s.link) }),
+      });
+      if (!response.ok) throw new Error(response.status === 429 ? "Too many requests just now. Try again in a minute." : "The QR codes couldn't be drawn. Try again in a minute.");
+      const { images } = await response.json();
+      const files = sealed.map((s, i) => ({
+        name: `${String(i + 1).padStart(3, "0")}-${slug(s.details.name)}.png`,
+        data: Uint8Array.from(atob(images[i]), (c) => c.charCodeAt(0)),
+      }));
       files.push({ name: "links.csv", data: utf8("﻿" + list.map(csvLine).join("\r\n") + "\r\n") });
       save(zip(files), "offerseal-letters.zip");
       status.textContent = `Sealed ${rows.length} letters. The ZIP has a QR code for each and links.csv with every link.`;

@@ -29,7 +29,7 @@ from offerseal.report import (
     proof_line,
     warning_line,
 )
-from offerseal.text import host_of, normalise
+from offerseal.text import host_of, normalise, sentence_scope
 
 log = logging.getLogger("offerseal.engine")
 ORDER = [
@@ -233,9 +233,20 @@ def run(
     registry: dict[str, Check] | None = None,
     lookups: Lookups | None = None,
 ) -> Report:
+    text = normalise(doc.text)
+    with sentence_scope(text):
+        return _run(doc, text, files, registry, lookups)
+
+
+def _run(
+    doc: Document,
+    text: str,
+    files: CompanyFiles | None,
+    registry: dict[str, Check] | None,
+    lookups: Lookups | None,
+) -> Report:
     started = time.perf_counter()
     registry = REGISTRY if registry is None else registry
-    text = normalise(doc.text)
     code = doc.code or jws.find_code(text)
     proof: Outcome | None = None
     if code:

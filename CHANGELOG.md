@@ -43,5 +43,10 @@ The first release: proof first, warning signs second.
 - Offer letters are processed in memory, never stored and never logged.
 - A JSON API (`/api/v1/check`, `/api/v1/verify`, `/api/v1/screen`) and a Python library (`offerseal.check_text`, `check_file`, `verify`, `screen_cvs`).
 - Every text pattern runs in linear time, checked by a timing test; uploads that unpack into huge files are refused.
+- A 100 KB paste is checked in about 2 seconds even when it is made to be slow (thousands of emails, `@` signs or fee lines); a hostile-input test sends odd text, broken files and wrong JSON to every route and expects no crash.
+- Sealing from a CSV makes every QR code in one request, so 200 letters no longer hit the rate limit; a QR code stamped onto a PDF lands in the visible corner of turned and cropped pages.
+- "Was this right?" counts one answer per result; a shared page with nothing in it is not counted; counts wait for a sleeping database and are saved all or nothing.
+- Pages pass an accessibility check in light and dark mode: one main heading, no skipped heading levels, labelled fields, named buttons, visible keyboard focus and readable contrast.
+- The About page lists exactly what is kept (counts only, IP addresses in memory for a minute) and says OfferSeal is not linked to any company it names; `docs/legal.md` covers licences, company names, synthetic data and personal data.
 - Named HireProof until 10 Dec 2026; renamed because other projects use that name.
 - 40 synthetic samples and an accuracy gate in CI.

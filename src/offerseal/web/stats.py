@@ -43,6 +43,7 @@ class Stats:
         self.pending: Counter[str] = Counter()
         self.since = date.today()
         self.lock = threading.Lock()
+        self.loaded = False  # the saved totals have been read; until then nothing is written
         if url:
             self._load()
 
@@ -61,7 +62,8 @@ class Stats:
         return self.counts.get(name, 0)
 
     def starting(self, prefix: str) -> dict[str, int]:
-        return {k[len(prefix) :]: v for k, v in self.counts.items() if k.startswith(prefix)}
+        with self.lock:
+            return {k[len(prefix) :]: v for k, v in self.counts.items() if k.startswith(prefix)}
 
     def _load(self) -> None:
         try:
@@ -84,10 +86,15 @@ class Stats:
                     self.since = date.fromordinal(int(n))
                 else:
                     self.counts[name] += int(n)
+            self.loaded = True
 
     def flush(self) -> None:
         if not self.url:
             return
+        if not self.loaded:
+            self._load()  # the database was asleep or unreachable at start: try again before writing
+            if not self.loaded:
+                return
         with self.lock:
             batch, self.pending = self.pending, Counter()
         if not batch:
@@ -95,6 +102,7 @@ class Stats:
         try:
             con = self.connect(self.url)
             try:
+                con.run("START TRANSACTION")  # all or nothing, so a retry never counts a name twice
                 for name, n in batch.items():
                     con.run(
                         "INSERT INTO offerseal_stats (name, n) VALUES (:name, :n) "
@@ -102,6 +110,7 @@ class Stats:
                         name=name,
                         n=n,
                     )
+                con.run("COMMIT")
             finally:
                 con.close()
         except Exception as exc:  # noqa: BLE001 - keep the counts and try again next time
@@ -120,7 +129,6 @@ class Stats:
                 self.flush()
 
         threading.Thread(target=loop, name="offerseal-stats", daemon=True).start()
-        self._stop = stop
 
     def record(self, report, channel: str) -> None:
         """One checked document: where it came from, the headline, and which warning signs fired."""

@@ -201,7 +201,7 @@ def test_static_files_are_fingerprinted(client):
 
 
 def test_switch_uses_only_the_visible_input(client):
-    text = "Pay the registration fee of Rs. 1,850 to UPI ID careersdesk.hr@ybl to confirm."
+    text = "Pay the registration fee of Rs. 1,850 to UPI ID fictional.hrdesk@ybl to confirm."
     junk = {"file": ("x.pdf", b"not a pdf", "application/pdf")}
     assert client.post("/check", data={"mode": "text", "text": text}, files=junk).status_code == 200
     r = client.post("/check", data={"mode": "pdf", "text": text}, files=junk)

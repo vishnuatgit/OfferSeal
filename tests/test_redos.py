@@ -96,15 +96,21 @@ def patterns():
 PATTERNS = patterns()
 
 
+def _timed(pattern, text: str) -> float:
+    started = time.perf_counter()
+    for _ in pattern.finditer(text):
+        pass
+    return time.perf_counter() - started
+
+
 @pytest.mark.parametrize(("name", "pattern"), PATTERNS, ids=[n for n, _ in PATTERNS])
 def test_pattern_is_linear(name, pattern):
     slow = []
     for label, text in INPUTS.items():
-        started = time.perf_counter()
-        for _ in pattern.finditer(text):
-            pass
-        took = time.perf_counter() - started
+        took = _timed(pattern, text)
         if took > LIMIT:
+            took = min(took, _timed(pattern, text), _timed(pattern, text))
+        if took > LIMIT:  # slow three times running: the pattern, not a busy machine
             slow.append(f"{label}: {took:.2f}s")
             break  # one slow input is enough to fail, and keeps a failing run short
     assert not slow, f"{name} is slow on hostile input: {', '.join(slow)}"

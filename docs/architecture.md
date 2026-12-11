@@ -7,7 +7,8 @@ Phase one, 9 Dec 2026; phase two inputs, checks, the companies form, the library
 ```
 src/offerseal/
   report.py        result model (pydantic): Document, CheckResult, Report; the proof line and warning line
-  engine.py        verifies any signed code, loads the company file, runs every check, builds the report
+  engine.py        verifies any signed code, loads the company file, runs every check, builds the report;
+                   the text is split into sentences once per run (text.sentence_scope), not once per match
   text.py          normalisation (NFKC, invisible characters removed) and shared parsers
   online.py        the safe HTTP client: HTTPS only, public IPs only, same-site redirects, size and time caps
   lookups.py       the online lookups: registration dates (RDAP via the IANA bootstrap), the company website, and a
@@ -87,12 +88,12 @@ Each check is a pure function of a `Context` (the document, its normalised text,
 ## The web app
 
 - Server-rendered pages; every form works without JavaScript except `/sign`. `app.js` reads the code from the verify link's `#fragment`, removes it from the address bar and submits it in a POST body; it also adds multi-file and folder upload to the screener.
-- `web/stats.py` keeps impact counts: a name and a number each (`signs.fee_request = 41`), never text, names, addresses, IP addresses or times. `/impact` shows them; "Was this right?" adds a yes or a no.
+- `web/stats.py` keeps impact counts: a name and a number each (`signs.fee_request = 41`), never text, names, addresses, IP addresses or times. `/impact` shows them; "Was this right?" adds a yes or a no, once per result: each result page carries a signed one-time token. Counts are saved once a minute and on shutdown, in one transaction.
 - `web/telegram.py` is the Telegram bot. Telegram posts each message to `/telegram/<secret>` with the secret in a header too; the reply is the webhook's answer, so the bot never sends anything itself. A photo or file is fetched once through `getFile` (the safe fetcher), read in memory and dropped. Each chat may send 10 messages a minute.
 - `followup.py` drafts what a student sends next: a note asking the named company to confirm the offer, and, when there are warning signs, a cybercrime complaint with the quoted evidence and the contacts used. Both are made from the report in memory.
 - `proof/stamp.py` draws a letter's QR code onto the last page of its PDF in memory (pypdf); `proof/review.py` looks over a company's hiring.json for `/companies/check`.
 - `web/hindi.py` holds the Hindi titles for `/hi` and the Hindi summary at the top of its results (beta).
-- `/sign` makes the Ed25519 key and the signature in the browser (WebCrypto). Only the finished, public code is sent, to `/api/v1/qr`, to draw its QR image; the key never leaves the browser.
+- `/sign` makes the Ed25519 key and the signature in the browser (WebCrypto). Only the finished, public code is sent, to `/api/v1/qr`, to draw its QR image; the key never leaves the browser. Sealing from a CSV sends every code at once to `/api/v1/qr/batch` (up to 200).
 - The app serves its own `/.well-known/hiring.json` for the demo company and answers for that domain from memory, so it never fetches itself.
 - Middleware order: security headers (outermost), rate limit on POST (30 a minute per client by default; IPv6 per /64), body cap (5 MB, or 20 MB for a batch of CVs).
 - Settings, all optional, from the environment:
