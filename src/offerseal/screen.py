@@ -11,6 +11,7 @@ import csv
 import io
 import json
 import re
+import time
 from dataclasses import dataclass
 from functools import cache
 from importlib.resources import files
@@ -27,6 +28,7 @@ MAX_CVS = 20
 MAX_CV_BYTES = 2 * 1024 * 1024
 MAX_CV_PAGES = 10
 MAX_OCR_CVS = 5  # photos and scans are read with OCR, a few seconds each
+BUDGET_SECONDS = 60.0  # one screening stops reading new CVs after this; the rest are listed to screen again
 MAX_TERMS = 40
 MAX_TERM_LEN = 60
 
@@ -397,15 +399,33 @@ def _work(text: str, duties: list[str], encode) -> list[dict]:
     return out
 
 
-def screen(cvs: list[tuple[str, bytes]], req: Requirements, *, blind: bool = False, encode=None) -> Screening:
+def screen(
+    cvs: list[tuple[str, bytes]],
+    req: Requirements,
+    *,
+    blind: bool = False,
+    encode=None,
+    budget: float = BUDGET_SECONDS,
+    clock=time.monotonic,
+) -> Screening:
     """Screen CVs given as (file name, bytes). With blind, file names are replaced by "CV 1", "CV 2"...
     `encode` (meaning.encoder()) also matches the job's duties with each CV's lines by meaning, shown but not
     used for the order, which stays on the stated requirements only."""
     results = []
     scans = 0
     seen: dict[str, str] = {}
+    started = clock()
     for i, (name, data) in enumerate(cvs[:MAX_CVS], start=1):
         label = f"CV {i}" if blind else (name or f"CV {i}")
+        if clock() - started > budget:  # partial results beat a timed-out page
+            results.append(
+                Screened(
+                    label=label,
+                    file=None if blind else name,
+                    error="Not read: this screening reached its time limit. Screen this CV again with fewer files.",
+                )
+            )
+            continue
         try:
             read = cv_text(data, name, ocr=scans < MAX_OCR_CVS)
             scans += read.ocr
@@ -432,7 +452,21 @@ def screen(cvs: list[tuple[str, bytes]], req: Requirements, *, blind: bool = Fal
 def csv_rows(screening: Screening) -> list[list[str]]:
     """The shortlist as rows for a spreadsheet, first row the headings."""
     req = screening.requirements
-    rows = [["Rank", "CV", "Must-haves", "Nice-to-haves", "CGPA", "Missing must-haves", "Email", "Phone", "Note"]]
+    rows = [
+        [
+            "Rank",
+            "CV",
+            "Must-haves",
+            "Nice-to-haves",
+            "CGPA",
+            "Missing must-haves",
+            "Email",
+            "Phone",
+            "Note",
+            "Your decision",
+            "Your notes",
+        ]
+    ]
     for i, r in enumerate(screening.results, start=1):
         rows.append(
             [
@@ -447,6 +481,8 @@ def csv_rows(screening: Screening) -> list[list[str]]:
                 r.error
                 or (f"Same text as {r.same_as}" if r.same_as else "")
                 or ("Read from a photo or scan" if r.ocr else ""),
+                "",  # filled in the browser from the page's decision and notes fields; never sent
+                "",
             ]
         )
     return rows

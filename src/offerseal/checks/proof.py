@@ -179,6 +179,13 @@ def sealed_file(ctx: Context) -> CheckResult:
     )
 
 
+def _file_date(f) -> str:
+    """When the company last updated its file, so a stale file isn't mistaken for a fake recruiter."""
+    if f.updated:
+        return f"The file was last updated on {f.updated}; a newer recruiter or number may not be in it yet."
+    return "The file doesn't say when it was last updated, so a newer recruiter or number may not be in it yet."
+
+
 def _no_file(ctx: Context, title: str, status: Status, reason: str) -> CheckResult:
     """No company file to compare with: an email address can still be compared with the company's own domain."""
     domain = ctx.company_domain or ""
@@ -241,7 +248,7 @@ def official_channels(ctx: Context) -> CheckResult:
     def phone_check(number: str, whatsapp: bool) -> str | None:
         entry = phones.get(phone_key(number))
         if entry is None:
-            return f"{number} is not a hiring number {f.organisation.name} lists"
+            return f"{number} is not listed in {f.organisation.name}'s hiring file"
         if whatsapp and "whatsapp" not in entry.channels:
             return f"{number} is listed for {', '.join(entry.channels)} only, not WhatsApp"
         return None
@@ -251,7 +258,7 @@ def official_channels(ctx: Context) -> CheckResult:
         if email_ok(m.group(1)):
             ok.append(f"{m.group(0)} is on a listed domain.")
         else:
-            serious.append(quote(text, m.start(), m.end(), f"{m.group(1)} is not an email domain the company lists"))
+            serious.append(quote(text, m.start(), m.end(), f"{m.group(1)} is not listed in the company's hiring file"))
     for m in contact_phones(text):
         s, e = sentence_at(text, m.start())
         problem = phone_check(m.group(0), "whatsapp" in text[s:e].lower())
@@ -264,7 +271,7 @@ def official_channels(ctx: Context) -> CheckResult:
         if CODE_IN_TEXT.search(m.group(0)):
             continue  # a verify link: any verifier may carry the code
         if host and not within(host, site_domains) and registrable(host) not in site_domains:
-            caution.append(quote(text, m.start(), m.end(), f"{host} is not a site the company lists"))
+            caution.append(quote(text, m.start(), m.end(), f"{host} is not a site listed in the company's hiring file"))
     for c in ctx.doc.contacts:
         value = c.value.strip()
         if c.kind == "email":
@@ -272,7 +279,7 @@ def official_channels(ctx: Context) -> CheckResult:
             (
                 ok.append(f"{value} is on a listed domain.")
                 if email_ok(domain)
-                else serious.append(Evidence(quote=value, note=f"{domain} is not an email domain the company lists"))
+                else serious.append(Evidence(quote=value, note=f"{domain} is not listed in the company's hiring file"))
             )
         elif c.kind == "phone":
             problem = phone_check(value, c.channel == "whatsapp")
@@ -286,13 +293,13 @@ def official_channels(ctx: Context) -> CheckResult:
             if match:
                 ok.append(f"{match.name} is a listed agency.")
             else:
-                serious.append(Evidence(quote=value, note="not an agency the company lists"))
+                serious.append(Evidence(quote=value, note="not an agency listed in the company's hiring file"))
         elif c.kind == "link":
             host = host_of(value)
             if within(host, site_domains):
                 ok.append(f"{host} is a listed site.")
             else:
-                serious.append(Evidence(quote=value, note=f"{host} is not a site the company lists"))
+                serious.append(Evidence(quote=value, note=f"{host} is not a site listed in the company's hiring file"))
     if f.never_charges_candidates:
         for ev in fee_evidence(text):
             ev.note = f"{f.organisation.name}'s hiring file says it never charges candidates"
@@ -306,7 +313,7 @@ def official_channels(ctx: Context) -> CheckResult:
             severity=Severity.SERIOUS if serious else Severity.CAUTION,
             why=f"{f.organisation.name} publishes its official hiring channels at "
             f"https://{ctx.company_domain}/.well-known/hiring.json. Anything not listed there did not come from "
-            "its hiring team, as far as the company's own file says.",
+            f"its hiring team, as far as the company's own file says. {_file_date(f)}",
             evidence=evidence,
             notes=ok,
         )

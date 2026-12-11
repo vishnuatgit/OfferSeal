@@ -23,6 +23,7 @@ CANARY = "Zebra-Canary-7731"
         "/recruiter",
         "/companies",
         "/about",
+        "/learn",
         "/demo",
         "/demo/letter/valid",
         "/demo/letter/edited",

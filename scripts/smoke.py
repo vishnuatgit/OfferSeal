@@ -96,6 +96,7 @@ class Smoke:
             ("/companies", "Make your offer letters checkable"),
             ("/examples", "Try it with example offers"),
             ("/about", "About OfferSeal"),
+            ("/learn", "Spot a fake job offer"),
             ("/demo", "Try it with two demo letters"),
             ("/health", '"status":"ok"'),
             ("/.well-known/hiring.json", '"kty":"OKP"'),

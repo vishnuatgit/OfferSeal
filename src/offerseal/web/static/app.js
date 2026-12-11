@@ -437,6 +437,29 @@ const sizeText = (bytes) => bytes < MB ? `${Math.max(1, Math.round(bytes / 1024)
     });
   }
 
+  // The screener's decision and notes for each CV: kept in this page and written into the spreadsheet you
+  // download or copy. Nothing is sent. Cells are quoted as Python's csv module does, and never start a formula.
+  const sheet = document.getElementById("screen-csv");
+  if (sheet && sheet.dataset.rows) {
+    const rows = JSON.parse(sheet.dataset.rows);
+    const cell = (value) => {
+      const s = /^[=+\-@\t\r]/.test(String(value)) ? `'${value}` : String(value);
+      return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const write = (event) => {
+      if (!event.target.closest("[data-decide]")) return;
+      for (const box of document.querySelectorAll("[data-decide]")) {
+        const row = rows[Number(box.dataset.decide)];
+        if (!row) continue;
+        row[row.length - 2] = box.querySelector("[data-decide-status]").value;
+        row[row.length - 1] = box.querySelector("[data-decide-notes]").value.trim();
+      }
+      sheet.textContent = rows.map((r) => r.map(cell).join(",")).join("\r\n") + "\r\n";
+    };
+    document.addEventListener("input", write);
+    document.addEventListener("change", write);
+  }
+
   // Many files at once (CV screening): choose them, drag them or a whole folder in, or paste screenshots.
   // Every file is listed with a Remove button, and files that can't be used are named before anything is sent.
   const multi = document.querySelector("[data-multi-drop]");

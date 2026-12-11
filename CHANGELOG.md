@@ -16,6 +16,7 @@ The first release: proof first, warning signs second.
 - Roles on signing keys: hiring.json can say who holds each key and what it may sign, so a recruiter's or an agency's own key can be limited to interview invitations. A leaked agency key can't sign an offer. Interview invitations can be sealed too.
 - The CV screener hides names by default (blind review); one tick shows them.
 - Seal the PDF itself: when the QR code is stamped onto the letter, the signed details also hold the file's fingerprint, and a check says whether the uploaded PDF is byte for byte the one that was sealed. The stamp is added without changing the original bytes.
+- The screener: mark each CV (shortlist, maybe, no) and add notes; they stay in the page and go into the downloaded spreadsheet. A screening stops reading new CVs after 60 seconds and lists the rest to screen again, instead of timing out.
 - An optional end date for an offer (`--open-until`, the "Offer open until" field on `/sign`, or an `open_until` CSV column). After it, a check says the letter was signed by the company but the offer has ended.
 - `offerseal keys rotate` makes a new key, retires the active one (letters it signed stay valid) and updates hiring.json.
 - A revoked key is now a serious warning ("Key revoked by"), not "could not verify", and company files are cached for 3 minutes, not 10, so a revoked key or withdrawn letter shows sooner.
@@ -34,6 +35,9 @@ The first release: proof first, warning signs second.
 - A new check, "Your college's recruiter list": on the list, not matching (a listed name from another address, a caution), or not on the list (not a warning). The college is remembered on the student's device only. A demo college is built in.
 
 **For people getting hired**
+- A "Spot a fake offer" page at `/learn`: six warning signs, how to check an offer yourself, what to do if you've paid, and recent warnings, each outside fact with its source and the date it was read.
+- Job posts: a fee named with its amount ("Registration fee Rs 1,499, refundable after first salary") is flagged even when the sentence mentions salary, and simple work such as data entry offered at Rs 40,000 a month or more gets a caution. 5 synthetic job posts join the accuracy gate.
+- The recruiter check says the company's file "doesn't list" a contact, shows when the file was last updated, and gives next steps for each case: listed, not listed, or no file.
 - Check your CV against a job description at `/ats` (also `/api/v1/ats`): the match with the job's skills and degree, what a recruiter sees in the first few seconds, what an ATS needs, and what to add, remove or improve, quoting the CV's own lines. "Fix these first" puts the three changes that matter most on top, and an outlook says how the CV is likely to fare against a typical keyword screen, labelled as an estimate.
 - The CV check also looks for the job's title, measurable results, spelling of common words and tool names ("Javascript" → "JavaScript"), mixed date formats, a file type an ATS reads, and soft skills the job asks for, with an example of how to show each. It counts how often the job and the CV mention each skill, says whether the job suits a fresher (level, years asked, batch), and keeps the CV's text on the result page to edit and check again.
 - The CV check reads the file's layout: contact details only in a Word header or footer, tables and text boxes, two columns side by side in a PDF, and more than three fonts. It also explains how the match is worked out.

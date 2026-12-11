@@ -32,7 +32,8 @@
       <button class="btn btn-ghost btn-sm" type="submit">Change the requirements</button>
     </form>
   </div>
-  <pre id="screen-csv" hidden>{{ csv }}</pre>
+  <pre id="screen-csv" hidden data-rows='{{ csv_rows | tojson }}'>{{ csv }}</pre>
+  <p class="small muted" data-decide-note>Mark each CV and add notes below. They stay in this page, are never sent, and go into the spreadsheet you download or copy.</p>
 
   <ol class="shortlist">
     {% for r in screening.results %}
@@ -88,6 +89,16 @@
         </div>
         {% endif %}
       </details>
+      {% if not r.error %}
+      <div class="cv-decide" data-decide="{{ loop.index }}">
+        <label><span class="sr">Your decision on {{ r.label }}</span>
+          <select data-decide-status>
+            <option value="">Not decided</option><option>Shortlist</option><option>Maybe</option><option>No</option>
+          </select></label>
+        <label class="cv-notes"><span class="sr">Your notes on {{ r.label }}</span>
+          <input type="text" maxlength="300" placeholder="Your notes" autocomplete="off" data-decide-notes></label>
+      </div>
+      {% endif %}
     </li>
     {% endfor %}
   </ol>

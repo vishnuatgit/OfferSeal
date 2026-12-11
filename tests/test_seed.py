@@ -8,12 +8,13 @@ SEEDS = seed_dirs()
 
 
 def test_the_synthetic_samples_load():
-    assert len(SEEDS) == 55
+    assert len(SEEDS) == 60
     metas = [load_seed(d)[0] for d in SEEDS]
-    assert [m["label"] for m in metas].count("genuine") == 26
+    assert [m["label"] for m in metas].count("genuine") == 28
     assert all(m["synthetic"] is True for m in metas)
     assert sum(m.get("language") in ("hindi", "hinglish") for m in metas) == 10
     assert sum(m.get("form") == "screenshot" for m in metas) == 5
+    assert sum(m.get("form") == "job_post" for m in metas) == 5
 
 
 @pytest.mark.parametrize("folder", SEEDS, ids=lambda p: p.name)

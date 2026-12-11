@@ -114,11 +114,33 @@ def _one_per_sentence(text: str, evidence: list[Evidence]) -> list[Evidence]:
     return out
 
 
+# A fee named with its amount ("Registration fee Rs 1,499", "Rs 499 processing charges") is a fee even when the
+# sentence also mentions pay ("refundable after first salary"): only saying there is no fee cancels it.
+FEE_KIND = (
+    r"(?:registration|processing|joining|training|kit|security|verification|onboarding|activation|application|"
+    r"enrol(?:l)?ment|admission|id card|uniform)"
+)
+FEE_NAMED = rx(
+    r"\b" + FEE_KIND + r"\s+(?:fees?|charges?|amount|deposit)\b[^.\n]{0,25}?(?:₹|\brs\.?|\binr\b|\brupees\b)\s?\d|"
+    r"(?:₹|\brs\.?|\binr\b)\s?\d[\d,]{0,12}(?:/-)?\s+(?:as\s+)?(?:a\s+|the\s+)?"
+    + FEE_KIND
+    + r"\s+(?:fees?|charges?|amount|"
+    r"deposit)\b"
+)
+FEE_NEGATED = rx(
+    r"\b(?:no|not|never|zero|nil|without|free of|nahi|nahin)\b[^.\n]{0,40}\b(?:fees?|charges?|cost|payment|"
+    r"deposit|money|amount|paise|pay|buy|purchase)\b|\bfree of (?:cost|charge)\b|\b(?:do|does|will|shall) not "
+    r"(?:charge|ask)|\b(?:don't|won't|never) (?:charge|ask)|\bno need to pay\b|\bneed not pay\b|\breimburs\w*|"
+    r"\b(?:borne|covered|paid|sponsored)\s+by\s+(?:the\s+)?(?:company|us|employer|organi[sz]ation)\b"
+)
+
+
 def fee_evidence(text: str) -> list[Evidence]:
     also = rx(AMOUNT.pattern + "|" + r"\b" + PAY_VERB + r"\b|" + NUMBER_ONLY.pattern)
     return _one_per_sentence(
         text,
         scan(text, [FEE_TERM, OVERSEAS], unless=FEE_NOT, also=also)
+        + scan(text, [FEE_NAMED], unless=FEE_NEGATED)
         + scan(text, [FEE_PURPOSE, PAY_AMOUNT, UPI_AMOUNT, BUY], unless=FEE_NOT)
         + scan(text, [DEV_FEE], unless=DEV_FEE_NOT, also=DEV_FEE_ALSO),
     )
@@ -163,6 +185,45 @@ EASY = [
 ]
 EASY_NOT = rx(r"\bstipend\b|\bsalary\b|\bctc\b|\bper (?:month|annum)\b")
 
+# Too good to be true: simple work (data entry, typing jobs) offered at a monthly pay few such jobs reach.
+SIMPLE_WORK = rx(
+    r"\bdata[- ]entry\b|\btyping\s+(?:jobs?|work)\b|\bsimple\s+typing\b|\bcopy[- ]?paste\s+(?:jobs?|work)\b|"
+    r"\bform[- ]filling\b|\bcaptcha\s+(?:entry|typing|jobs?|work)\b|\bsms[- ]sending\b|\bad[- ]posting\b"
+)
+PER_MONTH = rx(r"\bper\s+month\b|/\s?(?:month|mo)\b|\ba\s+month\b|\bmonthly\b")
+# Rupee amounts only: "Rs 45,000", "80,000" (Indian or Western commas), "45k"; never a bare phone number.
+MONTH_AMOUNT = rx(r"(?:₹|\brs\.?|\binr)\s?(\d[\d,]{0,9})|(?<![\d,])(\d{1,3}(?:,\d{2,3})+)(?![\d,])|\b(\d{2,3})\s?k\b")
+HIGH_MONTHLY = 40_000  # rupees a month; a fresher's data-entry job pays far less
+
+
+SKILLED_ROLE = rx(
+    r"\b(?:engineers?|developers?|analysts?|managers?|designers?|scientists?|consultants?|architects?|accountants?|"
+    r"specialists?)\b"  # not "executive", "associate" or "intern": "data entry executive" is still data entry
+)
+
+
+def simple_work_pay(text: str) -> list[Evidence]:
+    """Simple work in the same sentence as the pay, or as the job itself (named in the opening, with no skilled
+    role there: "Software engineer ... you will also do data entry" is not a data-entry job)."""
+    head = text[:300]
+    job = None if SKILLED_ROLE.search(head) else SIMPLE_WORK.search(head)
+    found, seen = [], set()
+    for m in PER_MONTH.finditer(text):
+        start, end = sentence_at(text, m.start())
+        if (start, end) in seen:  # each sentence once, however often it says "monthly"
+            continue
+        seen.add((start, end))
+        work = SIMPLE_WORK.search(text, start, end) or job
+        if not work:
+            continue
+        top = 0
+        for a in MONTH_AMOUNT.finditer(text, start, end):
+            raw, kilo = (a.group(1) or a.group(2) or "").replace(",", ""), a.group(3)
+            top = max(top, int(kilo) * 1000 if kilo else int(raw) if raw.isdigit() else 0)
+        if top >= HIGH_MONTHLY:
+            found.append(quote(text, m.start(), m.end(), note=f"for {work.group(0).lower()} work"))
+    return _one_per_sentence(text, found)
+
 
 @register
 def easy_money(ctx: Context) -> CheckResult:
@@ -178,14 +239,24 @@ def easy_money(ctx: Context) -> CheckResult:
             "first, then a 'deposit' or 'recharge' to unlock bigger tasks or your commission, which never comes.",
             evidence=_one_per_sentence(ctx.text, tasks + scan(ctx.text, EASY, unless=EASY_NOT))[:8],
         )
+    easy, pay = scan(ctx.text, EASY, unless=EASY_NOT), simple_work_pay(ctx.text)
+    why = (
+        "Promises of thousands of rupees a day from home, with no investment and no interview, are how many "
+        "work-from-home scams find people. Real jobs state a monthly salary or stipend."
+    )
+    if pay:
+        why = (
+            "Simple work such as data entry or typing rarely pays this much, least of all to freshers. Pay that is "
+            "too good to be true is how many work-from-home scams find people. "
+            + ("Promises of easy daily money are another such sign." if easy else "")
+        ).strip()
     return warn_or_pass(
         "easy_money",
         title,
-        scan(ctx.text, EASY, unless=EASY_NOT),
+        _one_per_sentence(ctx.text, easy + pay),
         Severity.CAUTION,
-        "Promises of thousands of rupees a day from home, with no investment and no interview, are how many "
-        "work-from-home scams find people. Real jobs state a monthly salary or stipend.",
-        "No promise of easy daily money or paid tasks found.",
+        why,
+        "No promise of easy daily money, paid tasks or unusually high pay for simple work found.",
     )
 
 

@@ -6,11 +6,11 @@
     "total": 28
   },
   "scams": {
-    "total": 29,
-    "caught": 29
+    "total": 32,
+    "caught": 32
   },
   "genuine": {
-    "total": 26,
+    "total": 28,
     "false_alarms": 0
   },
   "missed_signals": {

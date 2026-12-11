@@ -55,7 +55,7 @@ src/offerseal/
                    theme.js (applies a saved theme before paint), app.js (progressive enhancement
                    only), favicon, og.png (link-preview image)
 eval/
-  seed/            55 synthetic samples (scam and genuine; text, .eml or screenshot .png), each with meta.json
+  seed/            60 synthetic samples (scam and genuine; text, .eml, job posts or screenshot .png), each with meta.json
   make_shots.py    draws some text samples as screenshots, so the OCR path is measured
   proof/           28 signed-letter fixtures and the test-only keys that made them
   make_fixtures.py regenerates eval/proof (deterministic)
