@@ -119,7 +119,7 @@ pip install -e ".[dev]"
 uvicorn offerseal.web.app:app --reload
 ```
 
-Open http://127.0.0.1:8000. Example offers (synthetic, all names made up) are at `/examples`, and the demo letters at `/demo`; to scan one with a phone, run on your network (`--host 0.0.0.0`) and open the demo page using your computer's IP address.
+Open http://127.0.0.1:8000. Every section has one example to try (synthetic, all names made up), and the demo letter is at `/demo`; to scan one with a phone, run on your network (`--host 0.0.0.0`) and open the demo page using your computer's IP address.
 
 ### Run with Docker
 

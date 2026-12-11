@@ -1107,4 +1107,19 @@ document.addEventListener("touchstart", () => {}, { passive: true });
       status.textContent = e.message || "That file couldn't be read as a CSV.";
     }
   });
+
+  // Seal letters: one example to fill in, so anyone can try sealing without real details. Empty fields only.
+  document.querySelector("[data-sign-example]")?.addEventListener("click", () => {
+    const form = document.querySelector("[data-sign-form]");
+    const start = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+    const values = { iss: "example.com", kid: "2026-12", name: "Ananya Rao", role: "Software Engineering Intern", start, pay: "INR 25,000 per month" };
+    for (const [name, value] of Object.entries(values)) {
+      const field = form.querySelector(`[name=${name}]`);
+      if (field && !field.value) {
+        field.value = value;
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+    }
+    form.querySelector("[name=name]").focus();
+  });
 })();

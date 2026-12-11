@@ -57,9 +57,10 @@ def register(app, s) -> None:
             saved=stats.saved,
         )
 
-    @app.get("/examples", response_class=HTMLResponse)
-    def examples(request: Request):
-        return page(request, "examples.html", nav="check")
+    @app.get("/examples")
+    def examples():
+        """Each page now has its own example; old links to the gallery land on the home page."""
+        return RedirectResponse("/", status_code=301)
 
     @app.get("/about", response_class=HTMLResponse)
     def about(request: Request):

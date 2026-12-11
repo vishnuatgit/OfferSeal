@@ -13,6 +13,9 @@
       <input name="domain" required value="{{ domain }}" placeholder="example.com" autocomplete="off" spellcheck="false" inputmode="url"></label>
     <button class="btn btn-primary" type="submit">Check it {{ icon("arrow") }}</button>
   </form>
+  <div class="try">
+    <form method="post" action="/companies/check" data-busy="Checking…"><input type="hidden" name="domain" value="{{ demo_domain }}"><button class="pill" type="submit">Try it with the demo company</button></form>
+  </div>
   {% if error %}
   <div class="notice notice-caution" role="alert">{{ icon("alert") }}<div><p>{{ error }}</p>{% if site %}<p><a href="/companies#build">Make one on the companies page</a></p>{% endif %}</div></div>
   {% endif %}
@@ -34,9 +37,9 @@
       {% if file.updated %}<dt>Updated</dt><dd>{{ file.updated }}</dd>{% endif %}
     </dl>
     <h3 class="h-sm">Signing keys</h3>
-    {% if keys %}
+    {% if key_rows %}
     <ul class="key-list">
-      {% for k in keys %}
+      {% for k in key_rows %}
       <li><code>{{ k.kid }}</code> · {{ k.status }}{% if k.holder %} · held by {{ k.holder }}{% endif %} · signs {{ k.signs }}{% if k.dates %} · {{ k.dates }}{% endif %}{% if not k.ok %} · <strong>not a valid key</strong>{% endif %}</li>
       {% endfor %}
     </ul>

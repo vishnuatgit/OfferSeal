@@ -22,11 +22,10 @@
       </div>
       <div class="try" aria-label="Try an example">
         <span class="small muted">Try an example:</span>
-        {%- set picks = ("genuine-internship", "campus-name-misused") if college and college_site == demo_domain else ("fee-upi", "brand-lookalike", "genuine-internship") %}
+        {%- set picks = ("campus-name-misused",) if college and college_site == demo_domain else ("fee-upi",) %}
         {%- for s in samples if s.id in picks %}
-        <form method="post" action="/check" data-busy="Checking…"><input type="hidden" name="sample" value="{{ s.id }}">{% if college %}<input type="hidden" name="college" value="{{ college_site }}">{% endif %}<button class="pill" type="submit">{{ s.id == "genuine-internship" and college and "A campus recruiter's real offer" or s.title }}</button></form>
+        <form method="post" action="/check" data-busy="Checking…"><input type="hidden" name="sample" value="{{ s.id }}">{% if college %}<input type="hidden" name="college" value="{{ college_site }}">{% endif %}<button class="pill" type="submit">{{ s.title }}</button></form>
         {%- endfor %}
-        <a class="pill" href="/examples">See all examples</a>
       </div>
     </div>
     <form class="card card-lg vt-offer hero-form" method="post" action="/check" enctype="multipart/form-data" data-busy="Checking…" data-need-input>

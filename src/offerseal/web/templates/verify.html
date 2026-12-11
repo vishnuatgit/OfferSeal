@@ -35,6 +35,10 @@
     </details>
     <button class="btn btn-primary btn-block" type="submit">Check this letter {{ icon("arrow") }}</button>
   </form>
+  <div class="try">
+    <span class="small muted">No sealed letter to hand?</span>
+    <a class="pill" href="/demo/letter/valid">Try it with the demo letter</a>
+  </div>
   <div class="notice notice-info mt">{{ icon("lock") }}<p>Open OfferSeal yourself instead of tapping a link in a message: a fake checking page can say anything. The code in a link comes after the <code>#</code>, so it never reaches the server's logs.</p></div>
 </div>
 {% endblock %}

@@ -83,7 +83,12 @@ def register(app, s) -> None:
         ctx = {"domain": domain[:253]}
         if not site:
             return page(
-                request, "hiring_check.html", nav="companies", error="Enter a website, such as example.com.", **ctx
+                request,
+                "hiring_check.html",
+                demo_domain=demo.domain,
+                nav="companies",
+                error="Enter a website, such as example.com.",
+                **ctx,
             )
         try:
             file = await run_in_threadpool(files.get, site)
@@ -93,21 +98,24 @@ def register(app, s) -> None:
                 if exc.missing
                 else f"The hiring.json at {site} couldn't be read: {exc.reason}"
             )
-            return page(request, "hiring_check.html", nav="companies", error=reason, site=site, **ctx)
+            return page(
+                request, "hiring_check.html", demo_domain=demo.domain, nav="companies", error=reason, site=site, **ctx
+            )
         return page(
             request,
             "hiring_check.html",
+            demo_domain=demo.domain,
             nav="companies",
             site=site,
             file=file,
-            keys=review.keys(file),
+            key_rows=review.keys(file),  # not `keys`: that name clashes inside the template
             advice=review.advice(file),
             **ctx,
         )
 
     @app.get("/companies/check", response_class=HTMLResponse)
     def hiring_check_form(request: Request):
-        return page(request, "hiring_check.html", nav="companies", domain="")
+        return page(request, "hiring_check.html", demo_domain=demo.domain, nav="companies", domain="")
 
     @app.post("/companies", response_class=HTMLResponse)
     async def companies_post(request: Request):
