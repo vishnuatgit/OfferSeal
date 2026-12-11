@@ -8,7 +8,7 @@ from offerseal import followup
 
 SCAM = (
     "Welcome to Infosys Limited! You are selected. Pay Rs 1,850 to UPI ID fictional.hrdesk@ybl. "
-    "Mail hr@infosys-careers.in or call 98765 43210. Details: https://infosys-careers.in/join"
+    "Mail hr@infosys-careers.in or call 90000 00077. Details: https://infosys-careers.in/join"
 )
 
 
@@ -16,7 +16,7 @@ def test_contacts_are_found_and_capped():
     found = followup.contacts(SCAM + " a@b.co c@d.co e@f.co g@h.co i@j.co k@l.co")
     assert found["UPI ID"] == ["fictional.hrdesk@ybl"]  # found at the end of a sentence too
     assert "hr@infosys-careers.in" in found["Email"] and len(found["Email"]) == 5
-    assert found["Phone"] == ["98765 43210"] and found["Link"] == ["https://infosys-careers.in/join"]
+    assert found["Phone"] == ["90000 00077"] and found["Link"] == ["https://infosys-careers.in/join"]
     assert "hr@infosys-careers.in" not in found["UPI ID"]  # an email address isn't a UPI ID
 
 

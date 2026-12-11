@@ -138,9 +138,11 @@ def parse(text: str) -> Parsed:
     for name in CLAIM_FIELDS:
         if name in claims and (not isinstance(claims[name], str) or len(claims[name]) > 300):
             raise CodeError(f"The signed field {name!r} is not valid.")
-    for name in ("iat", "pdf_bytes"):
+    for name in ("iat", "pdf_bytes", "exp"):
         if name in claims and (not isinstance(claims[name], int) or isinstance(claims[name], bool) or claims[name] < 0):
             raise CodeError(f"The signed field {name!r} is not valid.")
+    if "exp" in claims and isinstance(claims.get("iat"), int) and claims["exp"] <= claims["iat"]:
+        raise CodeError("The signed end date (exp) is before the letter was signed.")
     if ("pdf_sha256" in claims) != ("pdf_bytes" in claims) or len(claims.get("pdf_sha256", "x" * 43)) != 43:
         raise CodeError("The signed file fingerprint is not valid.")
     if len(b64d(parts[2])) != 64:

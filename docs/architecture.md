@@ -24,7 +24,7 @@ src/offerseal/
   rewrite.py       optional AI rewrites and a summary (Groq), redacted, checked for faithfulness; model
                    fallback on rate limits and a daily cap to stay inside the free plan
   api.py           the library: check_text, check_file, verify, screen_cvs (also importable as offerseal.check_text, ...)
-  cli.py           offerseal keys new | init | sign | verify | check
+  cli.py           offerseal keys new | keys rotate | init | sign | verify | check
   proof/
     jws.py         compact JWS, EdDSA only; parse refuses bad headers and issuers before any fetch
     domains.py     what counts as a plain domain; registrable domains (bundled public suffix list)

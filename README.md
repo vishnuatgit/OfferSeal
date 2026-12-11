@@ -38,7 +38,8 @@ offerseal keys new --out hiring-key.pem --kid 2026-12
 offerseal init --domain example.com --name "Example Labs" --key hiring-key.pem --kid 2026-12 --out hiring.json
 offerseal sign --key hiring-key.pem --kid 2026-12 --iss example.com \
   --name "Ananya Rao" --role "Software Engineering Intern" --start 2027-01-11 \
-  --pay "INR 25,000 per month" --out-dir signed/
+  --pay "INR 25,000 per month" --open-until 2027-01-31 --out-dir signed/   # --open-until is optional
+offerseal keys rotate --hiring hiring.json --out new-key.pem   # new key; the old one is retired, its letters stay valid
 offerseal verify @signed/link.txt --key-file hiring.json     # offline
 offerseal check offer.pdf                                     # warning signs in a PDF, screenshot, Word, text or .eml file
 ```
@@ -71,6 +72,8 @@ curl -s localhost:8000/api/v1/verify -H 'content-type: application/json' -d '{"c
 curl -s localhost:8000/api/v1/screen -F jd='Must have: SQL, Python' -F cvs=@cv1.pdf -F cvs=@cv2.pdf
 curl -s localhost:8000/health
 ```
+
+Every field, answer and error is in [docs/api.md](docs/api.md).
 
 `/api/v1/screen` takes `cvs` (files) and either `jd` or `must` and `nice` (one per line), with optional `min_cgpa` and `blind`, and returns the ranked shortlist. The check and verify endpoints return the same report: `proof` and `warnings` (the two summary lines), `signed` (the signed details), `checks` (each with `status`, `severity` and quoted `evidence`) and `next_steps`.
 

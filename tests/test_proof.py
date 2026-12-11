@@ -49,7 +49,7 @@ def test_demo_letters(demo):
     [
         (Contact(kind="phone", value="+91 90000 00000", channel="whatsapp"), True),
         (Contact(kind="phone", value="9000000000"), True),
-        (Contact(kind="phone", value="+91 98765 43210", channel="whatsapp"), False),
+        (Contact(kind="phone", value="+91 90000 00077", channel="whatsapp"), False),
         (Contact(kind="email", value="careers@demo.offerseal.test"), True),
         (Contact(kind="email", value="demo.labs.hr@gmail.com"), False),
         (Contact(kind="agency", value="Example Staffing (fictional)"), True),

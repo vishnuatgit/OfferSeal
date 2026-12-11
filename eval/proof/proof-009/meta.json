@@ -3,6 +3,6 @@
   "case": "key marked revoked",
   "synthetic": true,
   "expected": {
-    "signature": "unverified"
+    "signature": "warning"
   }
 }

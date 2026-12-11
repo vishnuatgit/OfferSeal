@@ -22,18 +22,30 @@ def signature(ctx: Context) -> CheckResult:
     if ctx.proof is None:
         return result("signature", title, Status.NOT_APPLICABLE, reason="No signed code was found.")
     p = ctx.proof
-    if p.status == Status.WARNING:
+    if p.status == Status.WARNING and p.expired_on:
         return result(
             "signature",
             title,
             Status.WARNING,
-            severity=Severity.SERIOUS,
+            severity=Severity.CAUTION,
             reason=p.reason,
-            why="The company has withdrawn this letter, so it is no longer a valid offer."
-            if p.withdrawn
-            else "A signature that does not match means this code was not made by the company it names, or "
-            "was changed after it was made.",
+            why="The company gave this offer an end date when it sealed it, and that date has passed. That doesn't "
+            "make the letter fake, but the offer may no longer stand.",
         )
+    if p.status == Status.WARNING:
+        if p.withdrawn:
+            why = "The company has withdrawn this letter, so it is no longer a valid offer."
+        elif p.revoked:
+            why = (
+                "The company has revoked the key that made this code, for example because it leaked, so the "
+                "signature no longer proves who made it."
+            )
+        else:
+            why = (
+                "A signature that does not match means this code was not made by the company it names, or was "
+                "changed after it was made."
+            )
+        return result("signature", title, Status.WARNING, severity=Severity.SERIOUS, reason=p.reason, why=why)
     return result("signature", title, p.status, reason=p.reason)
 
 

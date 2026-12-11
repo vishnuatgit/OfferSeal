@@ -119,7 +119,7 @@ class OnlineCompanyFiles:
         self,
         fetcher: SafeFetcher | None = None,
         *,
-        ttl: float = 600,
+        ttl: float = 180,  # a revoked key or withdrawn letter shows within 3 minutes
         local: dict[str, HiringFile] | None = None,
         url_for: Callable[[str], str] = well_known_url,
         parse: Callable[[bytes], Any] = parse_file,

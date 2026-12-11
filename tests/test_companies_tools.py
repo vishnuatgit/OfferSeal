@@ -71,7 +71,7 @@ def test_certificates_show_completion_not_pay(client, demo):
 
 
 def test_screener_flags_duplicates_and_shows_contacts_unless_blind():
-    cv = b"Asha Rao asha@example.in +91 98765 43210 Python SQL"
+    cv = b"Asha Rao asha@example.in +91 90000 00077 Python SQL"
     req = screen.Requirements(must=["Python"])
     named = screen.screen([("a.txt", cv), ("b.txt", cv)], req)
     first, second = sorted(named.results, key=lambda r: r.label)

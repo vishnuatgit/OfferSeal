@@ -186,7 +186,7 @@ Every warning quotes the text that triggered it and explains why it matters.
 | `sensitive_request` | Asks for an OTP, a card PIN, a password or banking login (serious); or for Aadhaar or PAN copies before any interview (caution) | Offline | Serious or caution | v0.1 |
 | `free_mail_sender` | A company offer sent from, or asking replies to, Gmail, Yahoo, Outlook, Rediff and similar | Offline | Caution | v0.1 |
 | `brand_impersonation` | Names a well-known employer, but the sender or link domain is not one of that employer's official domains | Offline (curated list of official domains) | Serious | v0.1 |
-| `lookalike_domain` | A domain that imitates a known employer's domain (`infosys-careers.in`, `tcs-hr.com`, near-misspellings) | Offline | Serious | v0.1 |
+| `lookalike_domain` | A domain that imitates a known employer's domain (a brand name plus words like `-careers` or `-hr` on another domain, near-misspellings) | Offline | Serious | v0.1 |
 | `company_ids` | CIN format and what it encodes (listed or unlisted, state, incorporation year, company type); GSTIN and PAN check digits; the PAN inside the GSTIN matching the stated PAN; the GSTIN state matching the address | Offline (python-stdnum for GSTIN and PAN, own CIN parser) | Serious for a failed check digit; caution for a recent incorporation or a mismatch | v0.1 |
 | `pressure_language` | "Accept within 24 hours", "limited seats", "do not share this", "final reminder" | Offline | Caution | v0.1 |
 | `chat_only_process` | Selected without an interview, or joining and onboarding done only over WhatsApp or Telegram | Offline | Caution | v0.1 |

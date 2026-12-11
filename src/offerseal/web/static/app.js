@@ -834,6 +834,14 @@ document.addEventListener("touchstart", () => {}, { passive: true });
       pay: String(details.pay || "").trim(),
       ...extra,
     };
+    // An optional end date: the last second of that day in India. After it, checks say the offer has ended.
+    const until = String(details.open_until || "").trim();
+    if (until) {
+      const exp = Math.floor(Date.parse(`${until}T23:59:59+05:30`) / 1000);
+      if (!Number.isFinite(exp)) throw new Error("Write the 'open until' date as YYYY-MM-DD.");
+      if (exp <= claims.iat) throw new Error("The 'open until' date has passed. Pick a later day or leave it empty.");
+      claims.exp = exp;
+    }
     for (const name of Object.keys(claims)) if (claims[name] === "") delete claims[name];
     const header = { alg: "EdDSA", kid, typ: "hiring-doc+jws" };
     const input = `${b64url(utf8(JSON.stringify(header)))}.${b64url(utf8(JSON.stringify(claims)))}`;
@@ -1010,15 +1018,15 @@ document.addEventListener("touchstart", () => {}, { passive: true });
       const rows = parseCsv((await file.text()).replace(/^﻿/, ""));
       const head = (rows.shift() || []).map((h) => h.trim().toLowerCase());
       const at = (name) => head.indexOf(name);
-      if (at("name") < 0) throw new Error("The first row must name the columns: name, role, start, pay.");
+      if (at("name") < 0) throw new Error("The first row must name the columns: name, role, start, pay (and, if you like, open_until).");
       if (!rows.length) throw new Error("There are no candidates in that file.");
       if (rows.length > 200) throw new Error("Seal at most 200 letters at a time.");
       const sealed = [], list = [["name", "role", "start", "pay", "letter_id", "link"]];
       for (const [i, row] of rows.entries()) {
         status.textContent = `Sealing ${i + 1} of ${rows.length}…`;
-        const details = Object.fromEntries(["name", "role", "start", "pay"].map((c) => [c, at(c) >= 0 ? (row[at(c)] || "").trim() : ""]));
+        const details = Object.fromEntries(["name", "role", "start", "pay", "open_until"].map((c) => [c, at(c) >= 0 ? (row[at(c)] || "").trim() : ""]));
         if (!details.name) throw new Error(`Row ${i + 2} has no name.`);
-        if (details.start && !/^\d{4}-\d{2}-\d{2}$/.test(details.start)) throw new Error(`Row ${i + 2}: write the date as YYYY-MM-DD, such as 2027-01-11.`);
+        for (const c of ["start", "open_until"]) if (details[c] && !/^\d{4}-\d{2}-\d{2}$/.test(details[c])) throw new Error(`Row ${i + 2}: write the date as YYYY-MM-DD, such as 2027-01-11.`);
         const { claims, link } = await seal(details, iss, kid, doc);
         sealed.push({ details, link });
         list.push([details.name, details.role, details.start, details.pay, claims.jti, link]);

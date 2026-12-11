@@ -21,6 +21,8 @@ class Outcome:
     company: HiringFile | None = None
     company_error: CompanyFileError | None = None
     withdrawn: bool = False  # the company has listed this letter's ID as withdrawn
+    revoked: bool = False  # the company has revoked the key that signed it
+    expired_on: str | None = None  # the signed end date (exp) has passed: that day, as YYYY-MM-DD in India
 
     @property
     def iss(self) -> str | None:
@@ -53,9 +55,12 @@ def verify_code(text: str, files: CompanyFiles) -> Outcome:
     out.key_status = key.status
     out.key_holder = key.holder
     if key.status == "revoked":
+        out.status = Status.WARNING
+        out.revoked = True
         out.reason = (
-            f"{parsed.iss} has revoked the key this letter was signed with, so its signature can no longer "
-            "be trusted. Confirm the offer with the company directly."
+            f"{parsed.iss} has revoked the key {parsed.kid!r} that signed this code, so its signature can no longer "
+            "be trusted: anyone who got hold of the key could have made it. Confirm the offer with the company "
+            "directly, using contact details from its own website."
         )
         return out
     try:
@@ -87,11 +92,30 @@ def verify_code(text: str, files: CompanyFiles) -> Outcome:
             "is a newer letter."
         )
         return out
+    ended = _ended(parsed.claims.get("exp"))
+    if ended:
+        out.status = Status.WARNING
+        out.expired_on = ended
+        out.reason = (
+            f"{parsed.iss} sealed this offer with an end date, {ended}, and that day has passed. It was really "
+            "signed by the company, but it is no longer an open offer. Ask the company whether it still stands."
+        )
+        return out
     out.status = Status.PASSED
     retired = " (a retired key: still valid for letters issued while it was in use)" if key.status == "retired" else ""
     held = f", held by {key.holder}" if key.holder else ""
     out.reason = f"Signed by {parsed.iss} with key {parsed.kid!r}{held}{retired}."
     return out
+
+
+def _ended(exp, now: float | None = None) -> str | None:
+    """The signed end date as YYYY-MM-DD (India time) if it has passed, else None."""
+    import time
+    from datetime import datetime, timedelta, timezone
+
+    if not isinstance(exp, int) or isinstance(exp, bool) or exp > (now if now is not None else time.time()):
+        return None
+    return datetime.fromtimestamp(exp, timezone(timedelta(hours=5, minutes=30))).date().isoformat()
 
 
 DOC_NAMES = {"offer": "offer letters", "interview": "interview invitations", "certificate": "certificates"}
