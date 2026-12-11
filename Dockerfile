@@ -19,7 +19,7 @@ COPY scripts/get_model.py /tmp/get_model.py
 RUN apt-get update \
     && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng tesseract-ocr-hin \
     && rm -rf /var/lib/apt/lists/* \
-    && pip install --no-index /wheels/* && rm -rf /wheels \
+    && pip install --no-index /wheels/*.whl && rm -rf /wheels \
     && python /tmp/get_model.py "$OFFERSEAL_EMBED_MODEL" && rm -rf /tmp/get_model.py "$OFFERSEAL_EMBED_MODEL/.cache" \
     && useradd --create-home --uid 1000 app
 ENV HF_HUB_OFFLINE=1

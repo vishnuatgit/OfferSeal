@@ -2,7 +2,7 @@
 
 ## Reporting a problem
 
-Please report a vulnerability privately: on this repository's **Security** tab, choose **Report a vulnerability**. Don't open a public issue for it, and don't include real offer letters or personal data. You'll get a reply within 7 days.
+Please report a vulnerability privately: [open a private report](https://github.com/vishnuatgit/OfferSeal/security/advisories/new) (on this repository's **Security** tab, choose **Report a vulnerability**). Don't open a public issue for it, and don't include real offer letters or personal data. You'll get a reply within 7 days.
 
 ## Supported versions
 
