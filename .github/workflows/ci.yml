@@ -122,11 +122,13 @@ jobs:
 
   deploy:
     # Calls the Render deploy hook once every check on main has passed. The hook URL is the
-    # RENDER_DEPLOY_HOOK_URL repository secret; without it the job skips. If the RENDER_SERVICE_URL
-    # repository variable is set, it then waits for the live /health to answer.
+    # RENDER_DEPLOY_HOOK_URL secret of the "production" environment, which only main may use, so no
+    # other branch or pull request can read it; without it the job skips. If the RENDER_SERVICE_URL
+    # variable is set, it then waits for the live /health to answer.
     name: Deploy to Render
     needs: [lint, audit, test, docker]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    environment: production
     runs-on: ubuntu-latest
     permissions:
       contents: read
