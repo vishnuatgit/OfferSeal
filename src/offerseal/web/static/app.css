@@ -539,7 +539,7 @@ details[open] > :not(summary) { animation: expand-in .28s var(--ease-out); }
     -webkit-backdrop-filter: saturate(180%) blur(16px); backdrop-filter: saturate(180%) blur(16px); border-top: 1px solid var(--line);
     transition: transform .25s var(--ease-out); }
   .tabbar a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .2rem; min-height: 54px; border-radius: 14px;
-    color: var(--muted); text-decoration: none; font-size: .72rem; font-weight: 600; transition: transform .12s var(--ease-out); }
+    color: var(--muted); text-decoration: none; font-size: .75rem; font-weight: 600; transition: transform .12s var(--ease-out); }
   .tabbar a svg { width: 22px; height: 22px; }
   .tabbar a[aria-current="page"] { color: var(--link); background: var(--brand-soft); }
   .tabbar a:active { transform: scale(.94); }
@@ -717,7 +717,7 @@ summary:hover { color: var(--ink); }
 .cv-stats { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .35rem 1rem; font-size: .85rem; color: var(--muted); }
 .cv-stats strong { color: var(--ink); }
 .cv-stats .below strong { color: var(--caution); }
-.tag { font-size: .72rem; font-weight: 650; padding: .1rem .5rem; border-radius: 999px; background: var(--info-soft); color: var(--info); }
+.tag { font-size: .75rem; font-weight: 650; padding: .1rem .5rem; border-radius: 999px; background: var(--info-soft); color: var(--info); }
 .cv-detail { padding: 0 1.1rem 1rem 4.1rem; }
 .cv-missing { margin: 0 0 .75rem; font-size: .925rem; }
 .cv-error { opacity: .85; }
@@ -854,3 +854,17 @@ form.is-file-over { outline: 3px dashed color-mix(in srgb, var(--brand) 70%, tra
 .hi-summary.tone-serious { border-left-color: var(--serious); }
 .hi-summary.tone-caution { border-left-color: var(--caution); }
 .hi-summary ul { padding-left: 1.1rem; }
+/* Touch screens: every fold-out row and file picker is at least a comfortable 44px to tap */
+@media (pointer: coarse) {
+  details > summary { padding-block: .55rem; }
+  .more > summary { padding-block: .7rem; }
+}
+input[type=file]:not(.file-input) { width: 100%; min-height: 44px; padding: .55rem; border: 1px dashed var(--line); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink-2); font: inherit; font-size: .9rem; }
+/* Tablets (iPad, Android tabs): the top bar uses the tab bar's short labels so all five fit */
+.nav-short { display: none; }
+@media (min-width: 721px) and (max-width: 1080px) {
+  .nav-long { display: none; }
+  .nav-short { display: inline; }
+  .nav a { padding: .45rem .65rem; }
+}
+@media (pointer: coarse) { .check-row, label.check { min-height: 44px; } }

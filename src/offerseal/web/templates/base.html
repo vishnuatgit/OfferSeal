@@ -32,8 +32,8 @@
   <div class="wrap">
     <a class="brand" href="/" aria-label="OfferSeal home">{{ logo() }}OfferSeal</a>
     <nav class="nav" aria-label="Main">
-      {%- for key, href, label in [("check", "/", "Check an offer"), ("verify", "/v", "Verify a letter"), ("recruiter", "/recruiter", "Check a recruiter"), ("screen", "/screen", "Screen CVs"), ("companies", "/companies", "For companies")] %}
-      <a href="{{ href }}"{% if nav == key %} aria-current="page"{% endif %}>{{ label }}</a>
+      {%- for key, href, label, short in [("check", "/", "Check an offer", "Check offer"), ("verify", "/v", "Verify a letter", "Verify"), ("recruiter", "/recruiter", "Check a recruiter", "Recruiter"), ("screen", "/screen", "Screen CVs", "Screen CVs"), ("companies", "/companies", "For companies", "Companies")] %}
+      <a href="{{ href }}"{% if nav == key %} aria-current="page"{% endif %}><span class="nav-long">{{ label }}</span><span class="nav-short">{{ short }}</span></a>
       {%- endfor %}
     </nav>
     <button class="theme-toggle" type="button" data-theme-toggle data-mode="system" aria-label="Theme: match device">{{ icon("monitor", "i ic-system") }}{{ icon("sun", "i ic-light") }}{{ icon("moon", "i ic-dark") }}</button>
