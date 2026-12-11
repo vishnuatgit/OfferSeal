@@ -1,5 +1,7 @@
 # OfferSeal
 
+[![CI](https://github.com/vishnuatgit/OfferSeal/actions/workflows/ci.yml/badge.svg)](https://github.com/vishnuatgit/OfferSeal/actions/workflows/ci.yml) [![CodeQL](https://github.com/vishnuatgit/OfferSeal/actions/workflows/codeql.yml/badge.svg)](https://github.com/vishnuatgit/OfferSeal/actions/workflows/codeql.yml) [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/vishnuatgit/OfferSeal/badge)](https://scorecard.dev/viewer/?uri=github.com/vishnuatgit/OfferSeal) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
+
 Proof that a job or internship offer is real, not another guess.
 
 ## The problem
@@ -16,7 +18,7 @@ A student holding an offer letter in India can't tell whether the company really
 
 It never calls a company a fraud. A signature proves who sent a letter, not that the employer is honest, so the domain and the warning signs are always shown too. Open standards (JWS and JWK with Ed25519). Offers are never stored; the only optional database holds counts.
 
-**Status: v0.1 is built and being tested.** The repository stays private until v0.1.
+**Status: v0.1 is built and being tested.** Free and open source under the MIT licence: see [CONTRIBUTING.md](CONTRIBUTING.md) to help, and [SECURITY.md](SECURITY.md) to report a vulnerability privately.
 
 ## Run it locally
 
@@ -25,7 +27,8 @@ Python 3.11 or 3.12.
 ```bash
 python -m venv .venv
 .venv/Scripts/activate            # Windows; on macOS or Linux: source .venv/bin/activate
-pip install -r requirements.txt -e ".[dev]"
+pip install --require-hashes -r requirements.txt   # locked with hashes
+pip install -e ".[dev]"
 uvicorn offerseal.web.app:app --reload
 ```
 

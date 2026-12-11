@@ -3,6 +3,7 @@ name: CodeQL
 # Code scanning (security-extended queries) for the Python, the page scripts and these workflows.
 # Free on public repositories; while the repository is private the job skips.
 on:
+  workflow_dispatch:
   push:
     branches: [main]
   pull_request:

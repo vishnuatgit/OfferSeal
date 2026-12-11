@@ -4,6 +4,7 @@ name: Scorecard
 # branch protection, dependency updates...) and shows the results under Security, Code scanning.
 # Public repositories only; while the repository is private the job skips.
 on:
+  workflow_dispatch:
   push:
     branches: [main]
   schedule:
