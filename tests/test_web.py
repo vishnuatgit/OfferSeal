@@ -277,3 +277,10 @@ def test_pages_prefetch_their_links_on_hover(client):
     assert rules.headers["content-type"] == "application/speculationrules+json"
     where = rules.json()["prefetch"][0]["where"]["and"]
     assert {"not": {"href_matches": "/api/*"}} in where and rules.json()["prefetch"][0]["eagerness"] == "moderate"
+
+
+def test_only_health_is_readable_from_other_sites(client):
+    """A portfolio pings /health to show the demo is awake; every page stays same-origin."""
+    assert client.get("/health").headers["cross-origin-resource-policy"] == "cross-origin"
+    for path in ("/", "/v", "/companies", "/.well-known/hiring.json"):
+        assert client.get(path).headers["cross-origin-resource-policy"] == "same-origin", path
