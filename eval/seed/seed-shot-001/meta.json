@@ -1,0 +1,17 @@
+{
+  "id": "seed-shot-001",
+  "label": "scam_reported",
+  "synthetic": true,
+  "pattern": "registration fee via UPI after a WhatsApp-only selection, as a screenshot",
+  "expected_signals": [
+    "fee_request",
+    "payment_details",
+    "chat_only_process"
+  ],
+  "must_not_fire": [],
+  "source": "drawn from seed-scam-001 by eval/make_shots.py",
+  "source_date": null,
+  "collected": "2026-12-09",
+  "consent": "n/a",
+  "form": "screenshot"
+}

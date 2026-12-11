@@ -20,6 +20,7 @@ class Outcome:
     key_holder: str | None = None
     company: HiringFile | None = None
     company_error: CompanyFileError | None = None
+    withdrawn: bool = False  # the company has listed this letter's ID as withdrawn
 
     @property
     def iss(self) -> str | None:
@@ -75,6 +76,16 @@ def verify_code(text: str, files: CompanyFiles) -> Outcome:
     if outside:
         out.status = Status.WARNING
         out.reason = outside
+        return out
+    jti = parsed.claims.get("jti")
+    if jti and jti in out.company.withdrawn_letters:
+        out.status = Status.WARNING
+        out.withdrawn = True
+        out.reason = (
+            f"{parsed.iss} has withdrawn this letter (ID {jti}) in its own company file, so it is no longer a "
+            "valid offer. Ask the company directly, using contact details from its own website, whether there "
+            "is a newer letter."
+        )
         return out
     out.status = Status.PASSED
     retired = " (a retired key: still valid for letters issued while it was in use)" if key.status == "retired" else ""

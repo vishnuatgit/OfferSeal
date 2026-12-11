@@ -821,7 +821,7 @@ document.addEventListener("touchstart", () => {}, { passive: true });
   // One sealed code: the claims, signed with the key in this browser, and its verify link.
   const cleanDomain = (value) => String(value).trim().toLowerCase().replace(/^https?:\/\//, "").replace(/[/?#].*$/, "")
     .replace(/^www\./, "").replace(/\.$/, "");
-  const seal = async (details, iss, kid, doc) => {
+  const seal = async (details, iss, kid, doc, extra = {}) => {
     const random = crypto.getRandomValues(new Uint8Array(8));
     const claims = {
       iss,
@@ -832,6 +832,7 @@ document.addEventListener("touchstart", () => {}, { passive: true });
       role: String(details.role || "").trim(),
       start: String(details.start || "").trim(),
       pay: String(details.pay || "").trim(),
+      ...extra,
     };
     for (const name of Object.keys(claims)) if (claims[name] === "") delete claims[name];
     const header = { alg: "EdDSA", kid, typ: "hiring-doc+jws" };
@@ -868,6 +869,25 @@ document.addEventListener("touchstart", () => {}, { passive: true });
   };
   let lastLink = null;
   let lastName = "letter";
+  let lastSeal = null;  // what was sealed last, to seal again with the letter's PDF fingerprint when stamping
+  // Show a sealed letter's QR code, link and ID (again after stamping, so the page matches the PDF).
+  const showSeal = async (claims, link) => {
+    const image = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = reject;
+      qrBlob(link).then((blob) => reader.readAsDataURL(blob), reject);
+    });
+    lastLink = link;
+    lastName = slug(claims.name);
+    $("[data-qr]").src = image;
+    $("[data-qr-download]").href = image;
+    $("[data-qr-download]").download = `offerseal-${lastName}.png`;
+    $("[data-link]").textContent = link;
+    $("[data-letter-id]").textContent = claims.jti;
+    $("#sealed-link").textContent = link;
+    $("[data-open-link]").href = link;
+  };
 
   $("[data-sign-form]").addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -875,21 +895,10 @@ document.addEventListener("touchstart", () => {}, { passive: true });
     if (!key) { say("Make a key or open your key file first (step 1)."); return; }
     try {
       const { form, iss, kid, doc } = settings();
-      const { claims, link } = await seal(Object.fromEntries(form), iss, kid, doc);
-      const image = await new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result);
-        reader.onerror = reject;
-        qrBlob(link).then((blob) => reader.readAsDataURL(blob), reject);
-      });
-      lastLink = link;
-      lastName = slug(claims.name);
-      $("[data-qr]").src = image;
-      $("[data-qr-download]").href = image;
-      $("[data-qr-download]").download = `offerseal-${lastName}.png`;
-      $("[data-link]").textContent = link;
-      $("#sealed-link").textContent = link;
-      $("[data-open-link]").href = link;
+      const details = Object.fromEntries(form);
+      const { claims, link } = await seal(details, iss, kid, doc);
+      lastSeal = { details, iss, kid, doc };
+      await showSeal(claims, link);
       $("[data-stamp-status]").textContent = "";
       const result = $("[data-sign-result]");
       result.hidden = false;
@@ -905,19 +914,26 @@ document.addEventListener("touchstart", () => {}, { passive: true });
     const file = event.target.files[0];
     const status = $("[data-stamp-status]");
     event.target.value = "";
-    if (!file || !lastLink) return;
+    if (!file || !lastLink || !lastSeal) return;
     status.textContent = "Putting the QR code on the letter…";
-    const body = new FormData();
-    body.append("file", file);
-    body.append("link", lastLink);
     try {
+      // Seal again with this PDF's fingerprint, so the code proves the whole file, not only the details.
+      const bytes = await file.arrayBuffer();
+      const fingerprint = { pdf_sha256: b64url(await subtle.digest("SHA-256", bytes)), pdf_bytes: bytes.byteLength };
+      const { claims, link } = await seal(lastSeal.details, lastSeal.iss, lastSeal.kid, lastSeal.doc, fingerprint);
+      const body = new FormData();
+      body.append("file", file);
+      body.append("link", link);
       const response = await fetch("/api/v1/stamp", { method: "POST", body });
       if (!response.ok) {
         const answer = await response.json().catch(() => ({}));
         throw new Error(answer.error || "That PDF couldn't be stamped.");
       }
       save(await response.blob(), `${file.name.replace(/\.pdf$/i, "")}-sealed.pdf`);
-      status.textContent = "Done: the sealed letter was downloaded. Print it or send it as it is.";
+      await showSeal(claims, link);
+      status.textContent = "Done: the sealed letter was downloaded. Its code also seals the PDF file itself, so a " +
+        "student who checks this PDF sees that every word is what you sent. Send it as it is; printing or saving " +
+        "it again makes a different file. The link and QR code above are now the ones on this PDF.";
     } catch (e) {
       status.textContent = e.message;
     }
@@ -997,15 +1013,15 @@ document.addEventListener("touchstart", () => {}, { passive: true });
       if (at("name") < 0) throw new Error("The first row must name the columns: name, role, start, pay.");
       if (!rows.length) throw new Error("There are no candidates in that file.");
       if (rows.length > 200) throw new Error("Seal at most 200 letters at a time.");
-      const sealed = [], list = [["name", "role", "start", "pay", "link"]];
+      const sealed = [], list = [["name", "role", "start", "pay", "letter_id", "link"]];
       for (const [i, row] of rows.entries()) {
         status.textContent = `Sealing ${i + 1} of ${rows.length}…`;
         const details = Object.fromEntries(["name", "role", "start", "pay"].map((c) => [c, at(c) >= 0 ? (row[at(c)] || "").trim() : ""]));
         if (!details.name) throw new Error(`Row ${i + 2} has no name.`);
         if (details.start && !/^\d{4}-\d{2}-\d{2}$/.test(details.start)) throw new Error(`Row ${i + 2}: write the date as YYYY-MM-DD, such as 2027-01-11.`);
-        const { link } = await seal(details, iss, kid, doc);
+        const { claims, link } = await seal(details, iss, kid, doc);
         sealed.push({ details, link });
-        list.push([details.name, details.role, details.start, details.pay, link]);
+        list.push([details.name, details.role, details.start, details.pay, claims.jti, link]);
       }
       status.textContent = "Drawing the QR codes…";
       const response = await fetch("/api/v1/qr/batch", {

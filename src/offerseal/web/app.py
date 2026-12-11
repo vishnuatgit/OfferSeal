@@ -663,6 +663,7 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
         "phones",
         "agencies",
         "portals",
+        "withdrawn",
         "key",
         "kid",
         "holder",
@@ -704,14 +705,14 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
         data = await cv.read(screen.MAX_CV_BYTES + 1) if cv is not None and cv.filename else b""
         if not data and not cv_text.strip():
             return ats_page(request, 400, error="Upload your CV, or paste its text.", **again)
-        text, images, ocr, kind = cv_text, 0, False, None
+        text, images, ocr, kind, lay = cv_text, 0, False, None, None
         if data:
             try:
                 await asyncio.wait_for(reading.acquire(), timeout=READ_QUEUE_SECONDS)
             except TimeoutError:
                 return ats_page(request, 503, error="OfferSeal is busy reading other files. Try again in a minute.")
             try:
-                text, images, ocr, kind = await run_in_threadpool(ats.read_cv, data, cv.filename or "")
+                text, images, ocr, kind, lay = await run_in_threadpool(ats.read_cv, data, cv.filename or "")
                 again["cv_text"] = text[:MAX_TEXT]  # sent back in the form to edit and check again; never kept
             except ExtractError as exc:
                 return ats_page(request, 400, error=str(exc), **again)
@@ -720,7 +721,7 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
                 del data
         encode = await run_in_threadpool(meaning.encoder)
         report = await run_in_threadpool(
-            ats.scan, text, jd, images=images, ocr=ocr, encode=encode, region=region, file_kind=kind
+            ats.scan, text, jd, images=images, ocr=ocr, encode=encode, region=region, file_kind=kind, file_layout=lay
         )
         if ai and rewrite.available():
             try:

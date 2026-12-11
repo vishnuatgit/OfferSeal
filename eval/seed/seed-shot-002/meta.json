@@ -1,0 +1,16 @@
+{
+  "id": "seed-shot-002",
+  "label": "scam_reported",
+  "synthetic": true,
+  "pattern": "refundable security deposit for a company laptop, as a screenshot",
+  "expected_signals": [
+    "fee_request",
+    "pressure_language"
+  ],
+  "must_not_fire": [],
+  "source": "drawn from seed-scam-002 by eval/make_shots.py",
+  "source_date": null,
+  "collected": "2026-12-09",
+  "consent": "n/a",
+  "form": "screenshot"
+}

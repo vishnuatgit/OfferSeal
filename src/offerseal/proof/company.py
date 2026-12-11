@@ -6,10 +6,10 @@ import json
 import threading
 import time
 from collections.abc import Callable
-from typing import Any, Literal, Protocol
+from typing import Annotated, Any, Literal, Protocol
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
 
 from offerseal.online import FetchError, SafeFetcher
 from offerseal.proof.jws import CodeError, b64d
@@ -65,6 +65,11 @@ class HiringFile(_Model):
     job_portals: list[str] = Field(default_factory=list, max_length=50)
     never_charges_candidates: bool = False
     keys: list[KeyEntry] = Field(default_factory=list, max_length=20)
+    # Letters the company has taken back: the `jti` (letter ID) of each, so one letter can be withdrawn
+    # without revoking the key that signed it.
+    withdrawn_letters: list[Annotated[str, StringConstraints(min_length=1, max_length=64)]] = Field(
+        default_factory=list, max_length=1000
+    )
 
     def key(self, kid: str) -> KeyEntry | None:
         return next((k for k in self.keys if k.kid == kid), None)

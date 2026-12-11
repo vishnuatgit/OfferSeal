@@ -10,6 +10,7 @@
     <h1>Shortlist</h1>
     <p>{{ screening.results | length }} {{ screening.results | length == 1 and "CV" or "CVs" }} against {{ req.must | length }} must-{{ req.must | length == 1 and "have" or "haves" }}{% if req.nice %} and {{ req.nice | length }} nice-to-{{ req.nice | length == 1 and "have" or "haves" }}{% endif %}{% if req.min_cgpa is not none %}, minimum CGPA {{ req.min_cgpa }}{% endif %}. Open a CV to see the lines that matched.</p>
   </div>
+  {% if req and req.left_out %}<div class="notice notice-caution" role="status">{{ icon("alert") }}<div><p>Left out: {% for x in req.left_out %}&ldquo;{{ x }}&rdquo;{{ ", " if not loop.last }}{% endfor %}. OfferSeal never ranks CVs on gender, age, religion, caste, marital status or looks: they say nothing about doing the job, and screening on them is unfair and often unlawful.</p></div></div>{% endif %}
 
   <ol class="steps" aria-label="Steps">
     <li class="is-done"><span>1</span>Job description</li>

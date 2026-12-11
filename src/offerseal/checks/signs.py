@@ -338,6 +338,11 @@ PRESSURE = [
     rx(r"\b\d+\s+(?:seats?|slots?)\s+only\b|\bonly\s+\d+\s+(?:seats?|slots?)\b"),
     re.compile(r"किसी\s*को\s*(?:न|ना|मत)\s*बता|सीमित\s*सीट"),
     rx(r"\b(?:cancel\w*|withdraw\w*|forfeit\w*)\b[^.\n]{0,60}\b(?:pay|payment|fees?|deposit)\b"),
+    # Hinglish: "24 ghante ke andar", "warna seat cancel ho jayegi", "sirf aaj tak".
+    rx(r"\b(?:[1-9]|[1-6]\d|7[0-2])\s*(?:ghante|ghanton|ghanta)\s+(?:ke\s+)?(?:andar|bhitar|mein|me)\b"),
+    rx(r"\b(?:warna|nahi\s+to|nahin\s+to)\b[^.\n]{0,40}\b(?:cancel\w*|radd|khatam|chali\s+jayegi)\b"),
+    rx(r"\bsirf\s+aaj\b|\baaj\s+tak\s+hi\b"),
+    re.compile(r"(?<!\d)\d{1,2}\s*घंटे\s*(?:के\s*)?(?:अंदर|भीतर)|वरना|केवल\s*आज"),
 ]
 # "Do not share your password with anyone" is safety advice, not secrecy.
 PRESSURE_NOT = rx(r"\b(?:terms|compensation|salary|ctc|remuneration|confidential|passwords?|otp|pin|cvv|credentials)\b")

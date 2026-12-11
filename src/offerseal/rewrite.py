@@ -122,25 +122,72 @@ def _spend() -> bool:
         return True
 
 
-def redact(line: str) -> str:
-    """The line without emails, phone numbers or links."""
+def redact(line: str, owner: str = "") -> str:
+    """The line without emails, phone numbers, links or the CV owner's name (each part of it)."""
     for rx in (EMAIL, LINK, PHONE):
         line = rx.sub("[removed]", line)
+    parts = [p for p in re.findall(r"[^\W\d_]{3,}", owner or "") if p.lower() not in NOT_NAMES]
+    if parts:
+        line = re.sub(r"(?<!\w)(?:" + "|".join(map(re.escape, parts)) + r")(?!\w)", "[name]", line, flags=re.I)
     return line
+
+
+NOT_NAMES = frozenset({"resume", "curriculum", "vitae", "synthetic", "example", "profile", "cv"})
 
 
 def _terms(text: str) -> set[str]:
     return {t.name for t in known() if t.pattern.search(text)}
 
 
+NUMBER_WORDS = re.compile(
+    r"\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty|"
+    r"hundred|thousand|lakh|crore|million|dozen|half|double|twice|triple)\b",
+    re.IGNORECASE,
+)
+LEAD_WORDS = re.compile(
+    r"\b(?:led|lead|leading|managed|managing|headed|spearheaded|directed|supervised|mentored|owned|architected|"
+    r"founded|co-?founded|oversaw)\b",
+    re.IGNORECASE,
+)
+ABBREVIATIONS = {
+    "ml": "machine learning",
+    "ai": "artificial intelligence",
+    "nlp": "natural language processing",
+    "ui": "user interface",
+    "ux": "user experience",
+    "db": "database",
+    "hr": "human resources",
+}
+_CAPITAL = re.compile(r"(?<![.!?;:]\s)(?<!^)\b[A-Z][\w&.+#-]*")
+
+
+def adds_claims(original: str, new: str) -> bool:
+    """Whether `new` claims more than `original`: a number word ("two years"), a leading role ("led") or a name
+    (a capitalised word mid-sentence, such as an employer or college) that `original` doesn't have."""
+    had = original.lower()
+    if {w.lower() for w in NUMBER_WORDS.findall(new)} - {w.lower() for w in NUMBER_WORDS.findall(original)}:
+        return True
+    if LEAD_WORDS.search(new) and not LEAD_WORDS.search(original):
+        return True
+    known_words = set(re.findall(r"[\w&.+#-]+", had))
+    for m in _CAPITAL.finditer(new.strip()):
+        word = m.group(0).rstrip(".,")
+        lower = word.lower()
+        if lower not in known_words and lower not in had and ABBREVIATIONS.get(lower, "\0") not in had:
+            return True
+    return False
+
+
 def faithful(original: str, new: str) -> bool:
-    """True when `new` adds no number, skill or tool, and no contact details, to `original`."""
+    """True when `new` adds no number, skill or tool, name, leading role or contact details to `original`."""
     new = new.strip()
     if not new or len(new) > 300 or new == original.strip() or EMAIL.search(new) or LINK.search(new):
         return False
     if not set(NUMBER.findall(new)) <= set(NUMBER.findall(original)):
         return False
     if PUFFERY.search(new) and not PUFFERY.search(original):
+        return False
+    if adds_claims(original, new):
         return False
     return _terms(new) <= _terms(original)
 
@@ -153,6 +200,8 @@ def summary_ok(summary: str, facts_text: str) -> bool:
     if any(rx.search(summary) for rx in (EMAIL, LINK, PHONE)):
         return False
     if not set(NUMBER.findall(summary)) <= set(NUMBER.findall(facts_text)):
+        return False
+    if adds_claims(facts_text, summary):
         return False
     return _terms(summary) <= _terms(facts_text)
 
@@ -191,7 +240,7 @@ def _facts_text(facts: dict, lines: list[str]) -> str:
     """What a summary may draw on: the CV's facts, and the job's title, which the summary names."""
     parts = [facts.get("title", ""), *facts.get("cv_skills", []), *facts.get("degree", []), *facts.get("projects", [])]
     parts += lines
-    return "\n".join(redact(p) for p in parts)
+    return "\n".join(redact(p, facts.get("owner", "")) for p in parts)
 
 
 def rewrite(lines: list[str], facts: dict | None = None, *, post=None, timeout: float = TIMEOUT) -> Result:
@@ -205,7 +254,8 @@ def rewrite(lines: list[str], facts: dict | None = None, *, post=None, timeout: 
         return Result()
     if not _spend():
         raise DailyLimit("today's AI limit is used up")
-    sent = [redact(line) for line in lines]
+    owner = facts.get("owner", "")  # used only to take the name out; never sent
+    sent = [redact(line, owner) for line in lines]
     payload = {
         "job": {
             "title": redact(facts.get("title", "")),
@@ -217,7 +267,7 @@ def rewrite(lines: list[str], facts: dict | None = None, *, post=None, timeout: 
         "cv_facts": {
             "skills": facts.get("cv_skills", []),
             "degree": facts.get("degree", []),
-            "projects": [redact(p) for p in facts.get("projects", [])],
+            "projects": [redact(p, owner) for p in facts.get("projects", [])],
         },
     }
     started = time.perf_counter()

@@ -52,9 +52,12 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt -e ".[dev]"
       - run: pytest --cov=offerseal --cov-report=term-missing --cov-fail-under=92
-      # The accuracy gate: fails if a fixture fails or the (synthetic) seed results get worse than eval/baseline.json.
+      # The accuracy gate: fails if a fixture fails, the (synthetic) seed results get worse than eval/baseline.json,
+      # or they fall below fixed floors. Tesseract is installed only here, so the screenshot samples are read too.
+      - name: Install Tesseract for the screenshot samples
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends tesseract-ocr
       - name: Accuracy gate (synthetic samples)
-        run: python -m eval.run --gate
+        run: python -m eval.run --gate --need-ocr
 
   docker:
     runs-on: ubuntu-latest

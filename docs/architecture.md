@@ -55,12 +55,13 @@ src/offerseal/
                    theme.js (applies a saved theme before paint), app.js (progressive enhancement
                    only), favicon, og.png (link-preview image)
 eval/
-  seed/            40 synthetic samples (20 scam patterns, 20 genuine; text or .eml), each with meta.json
+  seed/            55 synthetic samples (scam and genuine; text, .eml or screenshot .png), each with meta.json
+  make_shots.py    draws some text samples as screenshots, so the OCR path is measured
   proof/           28 signed-letter fixtures and the test-only keys that made them
   make_fixtures.py regenerates eval/proof (deterministic)
   fixtures.py      loads fixtures and runs them against a fake company-file server
-  run.py           the harness: python -m eval.run [--gate | --update-baseline]
-  baseline.json    the last recorded results; CI fails if they get worse
+  run.py           the harness: python -m eval.run [--gate [--need-ocr] | --update-baseline]
+  baseline.json    the last recorded results; CI fails if they get worse or fall below fixed floors
 tests/             unit, proof, CLI, web and seed tests
 docs/              scope, BRD, plans, the hiring.json spec and schema
 ```

@@ -11,7 +11,7 @@ from offerseal.data import load
 from offerseal.proof.domains import registrable, within
 from offerseal.proof.jws import CODE_IN_TEXT
 from offerseal.report import CheckResult, Evidence, Severity, Status
-from offerseal.text import digits, fold, host_of, links, phone_key, sentence_at
+from offerseal.text import digits, fold, has_words, host_of, links, phone_key, sentence_at
 
 MONTHS = "january february march april may june july august september october november december".split()  # noqa: SIM905
 
@@ -29,7 +29,9 @@ def signature(ctx: Context) -> CheckResult:
             Status.WARNING,
             severity=Severity.SERIOUS,
             reason=p.reason,
-            why="A signature that does not match means this code was not made by the company it names, or "
+            why="The company has withdrawn this letter, so it is no longer a valid offer."
+            if p.withdrawn
+            else "A signature that does not match means this code was not made by the company it names, or "
             "was changed after it was made.",
         )
     return result("signature", title, p.status, reason=p.reason)
@@ -71,6 +73,22 @@ def claims_match(ctx: Context) -> CheckResult:
             Status.NOT_APPLICABLE,
             reason="The signature failed, so its details can't be trusted.",
         )
+    if not p.claims.get("name") or not any(p.claims.get(f) for f in ("role", "start", "pay")):
+        return result(
+            "claims_match",
+            title,
+            Status.WARNING,
+            severity=Severity.CAUTION,
+            why="The code is signed, but it names too little to tie it to one letter: a code needs at least the "
+            "candidate's name and a role, start date or pay. A code like this could be copied onto any letter.",
+            evidence=[
+                Evidence(
+                    quote=", ".join(f"{k}: {v}" for k, v in p.claims.items() if k in ("name", "role", "start", "pay"))
+                    or "no details",
+                    note="all the details this code signs",
+                )
+            ],
+        )
     letter = CODE_IN_TEXT.sub(" ", ctx.text)
     if len(letter.strip()) < 40:
         return result(
@@ -93,7 +111,7 @@ def claims_match(ctx: Context) -> CheckResult:
         elif field == "pay":
             ok = _pay_found(value, text)
         else:
-            ok = fold(value) in text
+            ok = has_words(value, text)
         if ok:
             matched.append(label)
         else:
@@ -110,6 +128,43 @@ def claims_match(ctx: Context) -> CheckResult:
             notes=[f"Matched: {', '.join(matched)}."] if matched else [],
         )
     return result("claims_match", title, Status.PASSED, notes=[f"Found in the letter: {', '.join(matched)}."])
+
+
+@register
+def sealed_file(ctx: Context) -> CheckResult:
+    """A code that carries the letter's file fingerprint: is this PDF exactly the sealed file?"""
+    title = "The PDF is the file the company sealed"
+    p = ctx.proof
+    if p is None or p.status != Status.PASSED or "pdf_sha256" not in p.claims:
+        return result("sealed_file", title, Status.NOT_APPLICABLE, reason="The code doesn't seal a PDF file.")
+    pdf = ctx.doc.file
+    code = ctx.doc.code or ""
+    link = next((x for x in ctx.doc.links if code and x.endswith("#" + code)), "")
+    if pdf is None or not link:
+        return result(
+            "sealed_file",
+            title,
+            Status.UNVERIFIED,
+            reason="The company sealed the letter's PDF too. Upload that PDF itself, not a photo or the text, to "
+            "check that every word of it is what the company sealed.",
+        )
+    from offerseal.proof.stamp import sealed
+
+    if sealed(pdf, link, p.claims["pdf_sha256"], p.claims["pdf_bytes"]):
+        return result(
+            "sealed_file",
+            title,
+            Status.PASSED,
+            notes=["Every page and every word of this PDF is exactly what the company sealed."],
+        )
+    return result(
+        "sealed_file",
+        title,
+        Status.UNVERIFIED,
+        reason="This PDF isn't byte for byte the file the company sealed. Saving it again or printing it to PDF "
+        "changes the file too, so this alone doesn't mean it was edited. If anything in it looks different from "
+        "what you were told, ask the company for the original file.",
+    )
 
 
 def _no_file(ctx: Context, title: str, status: Status, reason: str) -> CheckResult:

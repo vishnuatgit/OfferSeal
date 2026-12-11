@@ -22,7 +22,7 @@ from offerseal.proof.domains import plain_domain
 MAX_CODE_BYTES = 4096
 TYP = "hiring-doc+jws"
 REFUSED_HEADERS = ("jku", "jwk", "x5u", "x5c", "crit")
-CLAIM_FIELDS = ("name", "role", "start", "pay", "jti", "doc")
+CLAIM_FIELDS = ("name", "role", "start", "pay", "jti", "doc", "pdf_sha256")
 _B64 = re.compile(r"^[A-Za-z0-9_-]*$")
 CODE_IN_TEXT = re.compile(r"eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]*")
 
@@ -138,8 +138,11 @@ def parse(text: str) -> Parsed:
     for name in CLAIM_FIELDS:
         if name in claims and (not isinstance(claims[name], str) or len(claims[name]) > 300):
             raise CodeError(f"The signed field {name!r} is not valid.")
-    if "iat" in claims and not isinstance(claims["iat"], int):
-        raise CodeError("The signed field 'iat' is not valid.")
+    for name in ("iat", "pdf_bytes"):
+        if name in claims and (not isinstance(claims[name], int) or isinstance(claims[name], bool) or claims[name] < 0):
+            raise CodeError(f"The signed field {name!r} is not valid.")
+    if ("pdf_sha256" in claims) != ("pdf_bytes" in claims) or len(claims.get("pdf_sha256", "x" * 43)) != 43:
+        raise CodeError("The signed file fingerprint is not valid.")
     if len(b64d(parts[2])) != 64:
         raise CodeError("The signature is not an Ed25519 signature.", refused=True)
     return Parsed(code=code, header=header, claims=claims)

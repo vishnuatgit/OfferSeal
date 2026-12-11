@@ -1,0 +1,16 @@
+{
+  "id": "seed-shot-003",
+  "label": "scam_reported",
+  "synthetic": true,
+  "pattern": "UPI QR code inside the offer letter, as a screenshot",
+  "expected_signals": [
+    "payment_details",
+    "fee_request"
+  ],
+  "must_not_fire": [],
+  "source": "drawn from seed-scam-003 by eval/make_shots.py",
+  "source_date": null,
+  "collected": "2026-12-09",
+  "consent": "n/a",
+  "form": "screenshot"
+}

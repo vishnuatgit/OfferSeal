@@ -171,7 +171,9 @@ Every warning quotes the text that triggered it and explains why it matters.
 |---|---|---|---|---|
 | `signature` | Verifies the signed code (from the QR code, the PDF or a paste) against the keys in the issuer's `hiring.json` | Online (one fetch of the company file), or a key file offline | Serious if the signature does not match; `passed` if it does; `unverified` if the file cannot be fetched or the key was revoked | v0.1 |
 | `claims_match` | The signed name, role, start date and pay appear in the letter's text | Offline | Serious on a mismatch: the letter was edited after signing, or the code was copied from another letter | v0.1 |
+| `sealed_file` | The PDF is exactly the file the company sealed, when the code carries the PDF's fingerprint (`pdf_sha256`) | Offline | Passed, or `unverified` if the PDF differs or only a photo or text was given | v0.1 |
 | `official_channels` | The sender's email domain, phone or WhatsApp number, agency and links are listed in the company's `hiring.json`. Also flags an offer that asks for a fee when the company's file says it never charges one | Online (the company file) | Serious when the company publishes a file and the channel is not in it; `not_applicable` when the company publishes no file | v0.1 |
+| `college_list` | The company is on the student's college recruiter list (`placements.json`), when the student names a college | Online (one HTTPS request) | Caution if not listed; `unverified` if the list can't be read | v0.1 |
 | `pdf_signature` | A DSC signature inside the PDF: who signed and whether the file changed after signing | Offline (pyHanko) | Info, or serious if the file changed after signing | v0.2 |
 
 **Warning-sign checks**
@@ -180,6 +182,7 @@ Every warning quotes the text that triggered it and explains why it matters.
 |---|---|---|---|---|
 | `fee_request` | Money asked of the candidate: registration, training, security deposit, kit, "refundable" fee, with an amount | Offline | Serious | v0.1 |
 | `payment_details` | A UPI ID, bank account, IFSC or payment link inside an offer | Offline | Serious | v0.1 |
+| `easy_money` | Paid "tasks" (liking videos, rating products), pay per day for little work, "recharge to unlock" earnings | Offline | Serious | v0.1 |
 | `sensitive_request` | Asks for an OTP, a card PIN, a password or banking login (serious); or for Aadhaar or PAN copies before any interview (caution) | Offline | Serious or caution | v0.1 |
 | `free_mail_sender` | A company offer sent from, or asking replies to, Gmail, Yahoo, Outlook, Rediff and similar | Offline | Caution | v0.1 |
 | `brand_impersonation` | Names a well-known employer, but the sender or link domain is not one of that employer's official domains | Offline (curated list of official domains) | Serious | v0.1 |
@@ -197,12 +200,13 @@ Every warning quotes the text that triggered it and explains why it matters.
 | `register_match` | The company name and CIN match the MCA master data; status active or struck off | Offline index built from the data.gov.in download | Serious if struck off or mismatched | v0.2 |
 | `template_match` | Near-identical text to a known scam letter | Offline (MinHash) | Serious | v0.2 |
 
-That is 22 checks: 19 in v0.1 and 3 in v0.2.
+That is 25 checks: the 22 built in v0.1 and 3 planned for v0.2 (`pdf_signature`, `register_match`, `template_match`).
 
 **The result, in two lines:**
 - **Proof line:**
   - "Signed by example.com": the signature is valid;
   - "Signature does not match": the signature or the signed details failed;
+  - "Withdrawn by example.com": the signature is valid, but the company lists the letter as withdrawn;
   - "Could not verify": a signed code was present but could not be checked;
   - "Not signed": there was no signed code.
 - **Warning line:**

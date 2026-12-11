@@ -1,0 +1,15 @@
+{
+  "id": "seed-scam-023",
+  "label": "scam_reported",
+  "synthetic": true,
+  "pattern": "asks for Aadhaar, PAN and a bank OTP before any interview, in Hinglish",
+  "language": "hinglish",
+  "expected_signals": [
+    "sensitive_request"
+  ],
+  "must_not_fire": [],
+  "source": "pending: a dated public report for this pattern is to be added by hand (docs/data-plan.md section 3)",
+  "source_date": null,
+  "collected": "2026-12-11",
+  "consent": "n/a"
+}

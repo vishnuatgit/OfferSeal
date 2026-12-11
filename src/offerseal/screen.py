@@ -121,6 +121,7 @@ class Requirements(BaseModel):
     nice: list[str] = Field(default_factory=list)
     min_cgpa: float | None = None
     duties: list[str] = Field(default_factory=list)  # the job's work, matched with CV lines by meaning (optional)
+    left_out: list[str] = Field(default_factory=list)  # requirements refused: about a person, not the job
 
 
 def _min_cgpa(text: str) -> float | None:
@@ -195,12 +196,28 @@ def parse_jd(text: str) -> Requirements:
     return Requirements(must=must, nice=nice, min_cgpa=_min_cgpa(text))
 
 
+# Who a person is, not what they can do: never something to rank CVs on (India's laws and plain fairness).
+PERSONAL_TRAIT = re.compile(
+    r"\b(?:male|female|gender|boys?|girls?|men|women|man|woman|ladies|gents|age[ds]?|years?\s+old|below\s+\d\d|"
+    r"under\s+\d\d|young|married|unmarried|marital|religion|hindu|muslim|christian|sikh|jain|buddhist|"
+    r"caste|brahmin|photo(?:graph)?s?|height|weight|complexion|good[\s-]looking|looks|pregnan\w*|"
+    r"mother\s+tongue|native\s+of|date\s+of\s+birth|d\.?o\.?b)\b",
+    re.IGNORECASE,
+)
+
+
 def requirements_from(must: str, nice: str, min_cgpa: str | float | None) -> Requirements:
-    """Requirements as the employer edited them: one per line or separated by commas."""
+    """Requirements as the employer edited them: one per line or separated by commas. Requirements about who a
+    person is (gender, age, religion, caste, marital status, looks) are left out and listed in `left_out`."""
+    left_out: list[str] = []
 
     def split(value: str) -> list[str]:
-        items = [i for i in re.split(r"[\n,;]+", value or "")]
-        out = [t.name for t in (term_for(i) for i in items) if t]
+        items = [" ".join(i.split()) for i in re.split(r"[\n,;]+", value or "")]
+        for item in items:
+            if item and PERSONAL_TRAIT.search(item) and not vocabulary().get(item.lower()):
+                left_out.append(item[:60])
+        kept = [i for i in items if not (PERSONAL_TRAIT.search(i) and not vocabulary().get(i.lower()))]
+        out = [t.name for t in (term_for(i) for i in kept) if t]
         return list(dict.fromkeys(out))[:MAX_TERMS]
 
     musts = split(must)
@@ -211,7 +228,8 @@ def requirements_from(must: str, nice: str, min_cgpa: str | float | None) -> Req
         cgpa = None
     if cgpa is not None and not 0 < cgpa <= 10:
         cgpa = None
-    return Requirements(must=musts, nice=[n for n in split(nice) if n not in musts], min_cgpa=cgpa)
+    nices = [n for n in split(nice) if n not in musts]
+    return Requirements(must=musts, nice=nices, min_cgpa=cgpa, left_out=list(dict.fromkeys(left_out))[:10])
 
 
 # ---- reading a CV ------------------------------------------------------------------------------

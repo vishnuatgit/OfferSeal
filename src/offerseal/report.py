@@ -60,6 +60,8 @@ class Document(BaseModel):
     pdf: PdfInfo | None = None
     email: EmailInfo | None = None
     notes: list[str] = Field(default_factory=list)
+    file: bytes | None = Field(default=None, exclude=True, repr=False)  # an uploaded PDF, for a sealed letter
+    links: list[str] = Field(default_factory=list, exclude=True, repr=False)  # verify links read from QR codes
 
 
 class Evidence(BaseModel):
@@ -143,15 +145,24 @@ class Report(BaseModel):
         return next((c for c in self.checks if c.id == check_id), None)
 
 
-def proof_line(signature: CheckResult | None, iss: str | None, claims: CheckResult | None = None) -> Line:
+def proof_line(
+    signature: CheckResult | None, iss: str | None, claims: CheckResult | None = None, withdrawn: bool = False
+) -> Line:
     """The headline about the proof. A valid signature on a letter whose details differ is a mismatch too:
     the letter was changed after signing, or the code was copied from someone else's letter."""
     if signature is None or signature.status == Status.NOT_APPLICABLE:
         return Line(kind="not_signed", text="Not signed")
-    if signature.status == Status.PASSED and claims is not None and claims.status == Status.WARNING:
+    if (
+        signature.status == Status.PASSED
+        and claims is not None
+        and claims.status == Status.WARNING
+        and claims.severity == Severity.SERIOUS  # a caution (a code that signs too little) is not a mismatch
+    ):
         return Line(kind="mismatch", text="The code is real, but this letter's details differ")
     if signature.status == Status.PASSED:
         return Line(kind="signed", text=f"Signed by {iss}")
+    if signature.status == Status.WARNING and withdrawn:
+        return Line(kind="mismatch", text=f"Withdrawn by {iss}")
     if signature.status == Status.WARNING:
         return Line(kind="mismatch", text="Signature does not match")
     return Line(kind="unverified", text="Could not verify")

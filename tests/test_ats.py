@@ -145,12 +145,12 @@ def test_pictures_in_a_pdf_are_counted():
 
 
 def test_read_cv_reads_text_and_flags_a_scan(monkeypatch):
-    text, images, ocr, kind = ats.read_cv(GOOD.encode(), "cv.txt")
+    text, images, ocr, kind, _ = ats.read_cv(GOOD.encode(), "cv.txt")
     assert "Meera" in text and images == 0 and not ocr and kind == "text"
     monkeypatch.setattr(ex, "_ocr", lambda img, seconds: GOOD)
     buf = io.BytesIO()
     Image.new("RGB", (600, 800), "white").save(buf, "PDF")
-    text, images, ocr, kind = ats.read_cv(buf.getvalue(), "scan.pdf")
+    text, images, ocr, kind, _ = ats.read_cv(buf.getvalue(), "scan.pdf")
     assert ocr and images == 1 and "Meera" in text and kind == "pdf"
 
 

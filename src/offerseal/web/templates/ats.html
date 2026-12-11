@@ -48,6 +48,7 @@
     <h2 id="score-title" class="sr">Your score</h2>
     <div class="ats-score-main">
       <p class="ats-big"><strong>{{ report.match ~ "%" if report.match is not none else "–" }}</strong><span>match with the job's skills and degree</span></p>
+      {% if report.points %}<p class="small muted ats-how">How it's worked out: each must-have the job asks for is worth 2 points, each nice-to-have{% if report.title %} and the job's title{% endif %} 1. Your CV has {{ report.points[0] }} of {{ report.points[1] }}. Each one is listed under <a href="#skills-title">The job's skills and degree</a>.</p>{% endif %}
       {% if report.outlook %}
       <p class="ats-outlook"><span class="ats-chip">{{ {"strong": "Strong", "fair": "Fair", "weak": "Weak"}[report.outlook] }}</span> chance of passing a typical keyword screen as it stands. An estimate from common screening rules, not a promise.</p>
       {% endif %}
@@ -196,7 +197,7 @@
       </div>
     </div>
     {% if ai %}
-    <label class="check"><input type="checkbox" name="ai" value="1"> <span>Also ask AI for rewrites and a two-line summary for this job. This sends up to 5 lines of your CV and its skill names, degree and project lines, with emails, phone numbers and links removed, to Groq's AI service, under <a href="https://console.groq.com/docs/your-data" rel="noopener">its own terms</a>. Never your name or your whole CV. Anything that adds what your CV doesn't say is thrown away.</span></label>
+    <label class="check"><input type="checkbox" name="ai" value="1"> <span>Also ask AI for rewrites and a two-line summary for this job. This sends Groq's AI service, under <a href="https://console.groq.com/docs/your-data" rel="noopener">its own terms</a>: up to 5 lines of your CV, up to 4 project lines, the names of your skills and degree, and the job's title, duties and skills. Your name, emails, phone numbers and links are taken out first; other names in those lines, such as a college or company, are sent as written. Never your whole CV. Anything that adds what your CV doesn't say is thrown away.</span></label>
     {% endif %}
     <div class="form-actions">
       <button class="btn btn-primary btn-wide" type="submit">Check my CV {{ icon("arrow") }}</button>

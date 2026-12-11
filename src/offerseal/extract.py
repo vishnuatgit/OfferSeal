@@ -1,6 +1,7 @@
 """Text and signed codes out of uploads, in memory only: PDFs (text or scanned), images, email files.
 
-Nothing here writes to disk or logs content. Every reader has a limit: upload size (in the web app),
+Nothing here writes to disk or logs content: OCR pipes the image to Tesseract and reads the text back.
+Every reader has a limit: upload size (in the web app),
 pages, pixels, images per file, and OCR time, so one file cannot stall or exhaust the server.
 """
 
@@ -12,6 +13,7 @@ import io
 import os
 import re
 import shutil
+import subprocess
 import time
 import warnings
 import zipfile
@@ -71,6 +73,8 @@ class Extracted:
     pdf: PdfInfo | None = None
     email: EmailInfo | None = None
     notes: list[str] = field(default_factory=list)
+    file: bytes | None = None  # the PDF itself, to compare with a sealed letter; in memory only
+    links: list[str] = field(default_factory=list)  # whole verify links read from QR codes
 
     @property
     def code(self) -> str | None:
@@ -211,8 +215,9 @@ def _open_image(data: bytes):
     return img
 
 
-def _qr_codes(img) -> list[str]:
-    """Signed codes in any QR code on the image (verify links or bare codes)."""
+def _qr_codes(img, out: Extracted | None = None) -> list[str]:
+    """Signed codes in any QR code on the image (verify links or bare codes). Whole verify links go to
+    `out.links`, so a sealed PDF's stamp can be checked."""
     import zxingcpp
 
     found = []
@@ -224,6 +229,8 @@ def _qr_codes(img) -> list[str]:
         code = find_code(r.text or "")
         if code and code not in found:
             found.append(code)
+        if code and out is not None and "/v#" in r.text and len(r.text) <= 4400 and r.text not in out.links:
+            out.links.append(r.text)
     return found
 
 
@@ -263,45 +270,77 @@ def garbled(text: str) -> bool:
     return len(good) < 6 or len(good) < 0.5 * max(1, len(tokens))
 
 
+_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)  # Windows: no console window flashes up
+
+
 @functools.cache
 def _languages() -> frozenset[str]:
-    import pytesseract
-
+    cmd = tesseract_cmd()
     try:
-        return frozenset(pytesseract.get_languages(config=""))
-    except Exception:  # noqa: BLE001 - an old or broken Tesseract: English only
+        # A fixed argument list and no shell; the program path comes from settings, not from a user.
+        done = subprocess.run([cmd, "--list-langs"], capture_output=True, timeout=10, creationflags=_NO_WINDOW)  # noqa: S603
+        names = done.stdout.decode("utf-8", "replace").splitlines()[1:]
+        return frozenset(n.strip() for n in names if n.strip()) or frozenset({"eng"})
+    except (OSError, subprocess.SubprocessError, TypeError):  # an old or broken Tesseract: English only
         return frozenset({"eng"})
+
+
+def _tesseract(cmd: str, png: bytes, lang: str, psm: int, seconds: float) -> str:
+    """One Tesseract run. The image goes in through a pipe and the text comes out through one, so the image is
+    never written to disk (pytesseract, used before, wrote it to a temporary file)."""
+    try:
+        done = subprocess.run(  # noqa: S603 - fixed arguments, no shell, the image only on stdin
+            [cmd, "stdin", "stdout", "-l", lang, "--oem", "1", "--psm", str(psm)],
+            input=png,
+            capture_output=True,
+            timeout=max(1.0, seconds),
+            creationflags=_NO_WINDOW,
+        )
+    except FileNotFoundError as exc:
+        raise OcrUnavailable(OCR_MISSING) from exc
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise OcrUnavailable("reading the image took too long or failed") from exc
+    if done.returncode != 0:
+        raise OcrUnavailable("reading the image took too long or failed")
+    return done.stdout.decode("utf-8", "replace")
 
 
 def _ocr(img, seconds: float) -> str:
     """English OCR through Tesseract. A first pass reads the page as blocks of text; when that finds little
     (chat screenshots with scattered bubbles), a second pass reads it as sparse text and the better one wins.
     Raises OcrUnavailable if Tesseract is missing or too slow."""
-    import pytesseract
-
     cmd = tesseract_cmd()
     if cmd is None:
         raise OcrUnavailable(OCR_MISSING)
-    pytesseract.pytesseract.tesseract_cmd = cmd
+    buf = io.BytesIO()
+    img.save(buf, "PNG")
+    png = buf.getvalue()
     started = time.monotonic()
-    try:
-        text = pytesseract.image_to_string(img, lang="eng", config="--oem 1 --psm 3", timeout=max(1.0, seconds))
-        left = seconds - (time.monotonic() - started)
-        if len(_WORD.findall(text)) < 12 and left > 3:
-            sparse = pytesseract.image_to_string(img, lang="eng", config="--oem 1 --psm 11", timeout=left)
-            if len(_WORD.findall(sparse)) > len(_WORD.findall(text)):
-                text = sparse
-        left = seconds - (time.monotonic() - started)
-        if garbled(text) and "hin" in _languages() and left > 3:
-            # Mostly noise in English: perhaps Hindi. Only then is the slower Hindi model run.
-            hindi = pytesseract.image_to_string(img, lang="hin+eng", config="--oem 1 --psm 3", timeout=left)
-            if not garbled(hindi):
-                text = hindi
-        return text
-    except pytesseract.TesseractNotFoundError as exc:
-        raise OcrUnavailable(OCR_MISSING) from exc
-    except (RuntimeError, pytesseract.TesseractError) as exc:
-        raise OcrUnavailable("reading the image took too long or failed") from exc
+    text = _tesseract(cmd, png, "eng", 3, seconds)
+    left = seconds - (time.monotonic() - started)
+    if len(_WORD.findall(text)) < 12 and left > 3:
+        sparse = _tesseract(cmd, png, "eng", 11, left)
+        if len(_WORD.findall(sparse)) > len(_WORD.findall(text)):
+            text = sparse
+    left = seconds - (time.monotonic() - started)
+    if garbled(text) and "hin" in _languages() and left > 3:
+        # Mostly noise in English: perhaps Hindi. Only then is the slower Hindi model run.
+        hindi = _tesseract(cmd, png, "hin+eng", 3, left)
+        if not garbled(hindi):
+            text = hindi
+    return ocr_tidy(text)
+
+
+# Tesseract's English model often reads the rupee sign as one of these. Only before an amount written the Indian
+# way (2,400 or 1,49,999), where nothing else makes sense, is it put back.
+_RUPEE_MISREAD = re.compile(r"(?<![\w₹])[H%=¥](?=\d{1,2}(?:,\d{2})*,\d{3}\b)")
+_WRAPPED = re.compile(r"(?<=[^\s.!?:;])\n(?=[a-z])")
+
+
+def ocr_tidy(text: str) -> str:
+    """OCR text as it was written: the rupee sign restored before amounts, and lines that a wrap broke mid-sentence
+    joined again, so a sentence reads as one."""
+    return _WRAPPED.sub(" ", _RUPEE_MISREAD.sub("₹", text))
 
 
 def _flatten(img):
@@ -400,6 +439,7 @@ def read_pdf(data: bytes, deadline: _Deadline) -> Extracted:
                 break
             texts.append(page_text(page))
         out.pdf = _pdf_info(reader)
+        out.file = data
         if len(reader.pages) > MAX_PAGES:
             _note(out, f"Only the first {MAX_PAGES} pages were read.")
         scanned = not "".join(texts).strip()
@@ -419,7 +459,7 @@ def read_pdf(data: bytes, deadline: _Deadline) -> Extracted:
                 if scanned:
                     scanned_texts.append(_read_img(img, out, deadline))
                 else:
-                    out.codes.extend(c for c in _qr_codes(img) if c not in out.codes)
+                    out.codes.extend(c for c in _qr_codes(img, out) if c not in out.codes)
     except ExtractError:
         raise
     except (PdfReadError, ValueError, KeyError, TypeError, AttributeError, RecursionError, OSError) as exc:
@@ -548,6 +588,8 @@ def read_email(data: bytes, deadline: _Deadline) -> Extracted:
             out.codes.extend(c for c in inner.codes if c not in out.codes)
             out.ocr = out.ocr or inner.ocr
             out.pdf = out.pdf or inner.pdf
+            out.file = out.file or inner.file
+            out.links.extend(x for x in inner.links if x not in out.links)
             for note in inner.notes:
                 _note(out, note)
     except (ValueError, TypeError, LookupError, AttributeError, IndexError, RecursionError) as exc:
@@ -576,6 +618,8 @@ def to_document(out: Extracted, company_domain: str | None = None) -> Document:
         pdf=out.pdf,
         email=out.email,
         notes=out.notes,
+        file=out.file,
+        links=out.links,
     )
 
 
