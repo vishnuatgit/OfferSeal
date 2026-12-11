@@ -74,8 +74,10 @@ FORM = {"name": "Cobalt Labs", "domain": "cobalt.example", "key": keys.public_x(
 
 
 def test_the_form_sets_roles_only_when_a_box_is_left_out():
-    both = builder.build({**FORM, "may_offer": "on", "may_interview": "on"})["keys"][0]
-    assert "docs" not in both
+    every = builder.build({**FORM, "may_offer": "on", "may_interview": "on", "may_certificate": "on"})["keys"][0]
+    assert "docs" not in every
+    two = builder.build({**FORM, "may_offer": "on", "may_certificate": "on"})["keys"][0]
+    assert two["docs"] == ["offer", "certificate"]
     one = builder.build({**FORM, "may_interview": "on", "holder": "Example Staffing"})["keys"][0]
     assert one["docs"] == ["interview"] and one["holder"] == "Example Staffing"
     with pytest.raises(builder.BuildError, match="at least one"):

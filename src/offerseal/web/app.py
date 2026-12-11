@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import hmac
 import json
 import logging
 import os
 from collections import Counter
 from datetime import date
 from pathlib import Path
+from typing import Literal
 
 from fastapi import FastAPI, File, Form, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
@@ -28,13 +30,18 @@ from offerseal.data import sample as find_sample
 from offerseal.data import samples as all_samples
 from offerseal.extract import ExtractError, NothingFound, email_from_paste, extract, to_document
 from offerseal.lookups import Lookups, OnlineLookups
-from offerseal.proof import builder, qr
-from offerseal.proof.company import OnlineCompanyFiles
+from offerseal.online import FetchError
+from offerseal.proof import builder, qr, review
+from offerseal.proof.company import CompanyFileError, OnlineCompanyFiles
 from offerseal.proof.domains import plain_domain
+from offerseal.proof.stamp import StampError
+from offerseal.proof.stamp import stamp as stamp_pdf
 from offerseal.report import Contact, Document, Report, Status
 from offerseal.text import EMAIL, PHONE, normalise
+from offerseal.web import hindi, telegram
 from offerseal.web.demo import Demo, make_demo
 from offerseal.web.security import BodyLimit, RateLimiter, SecurityHeaders, StaticCache, client_ip
+from offerseal.web.stats import Stats
 
 HERE = Path(__file__).parent
 MAX_UPLOAD = 5 * 1024 * 1024
@@ -164,6 +171,10 @@ def _demo_domain() -> str:
     return "demo.offerseal.test"
 
 
+class Feedback(BaseModel):
+    answer: Literal["yes", "no"]
+
+
 class QrRequest(BaseModel):
     link: str = Field(max_length=4400)
 
@@ -180,6 +191,8 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
     """The web app. With no arguments it is the live service: real company-file fetches and online checks.
     Tests pass their own `files` (and `lookups` when they want the online checks)."""
     demo = demo or make_demo(_demo_domain(), os.environ.get("OFFERSEAL_DEMO_KEY"))
+    stats = Stats(os.environ.get("OFFERSEAL_DATABASE_URL") or None)
+    stats.start()
     if files is None:
         files = OnlineCompanyFiles(local={demo.domain: demo.file})
         lookups = lookups or OnlineLookups(skip={demo.domain})
@@ -211,7 +224,7 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
 
     @app.middleware("http")
     async def rate_limit(request: Request, call_next):
-        if request.method == "POST":
+        if request.method == "POST" and not request.url.path.startswith("/telegram/"):  # limited per chat instead
             ip = client_ip(
                 request.client.host if request.client else None, request.headers.getlist("x-forwarded-for"), trusted
             )
@@ -253,6 +266,7 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
         return page(request, "message.html", exc.status_code, title=str(exc.status_code), message=message)
 
     def show(request: Request, report: Report, mode: str) -> HTMLResponse:
+        stats.record(report, mode)
         return page(request, "report.html", report=report, mode=mode)
 
     # ---- pages ----------------------------------------------------------------------------------
@@ -262,7 +276,9 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
 
     async def read_upload(file: UploadFile):
         """An upload's text and codes, read in a worker thread. Returns (extracted, problem)."""
-        data = await file.read(MAX_UPLOAD + 1)
+        return await read_data(await file.read(MAX_UPLOAD + 1), file.filename or "")
+
+    async def read_data(data: bytes, filename: str):
         if len(data) > MAX_UPLOAD:
             return None, ExtractError("The file is over 5 MB.")
         try:
@@ -270,7 +286,7 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
         except TimeoutError:
             return None, ExtractError("OfferSeal is busy reading other files. Try again in a minute.")
         try:
-            return await run_in_threadpool(extract, data, file.filename or ""), None
+            return await run_in_threadpool(extract, data, filename), None
         except ExtractError as exc:
             return None, exc
         finally:
@@ -281,10 +297,30 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
     def home(request: Request):
         return page(request, "home.html", nav="check")
 
+    @app.get("/hi", response_class=HTMLResponse)
+    def home_hindi(request: Request):
+        return page(request, "hi.html", nav="check", hi=True)
+
     @app.get("/check")
     def check_again():
         """Back or Forward onto a result: the result isn't kept (it held the offer), so start again."""
         return RedirectResponse("/", status_code=303)
+
+    @app.post("/share", response_class=HTMLResponse)
+    async def share_page(
+        request: Request,
+        title: str = Form(""),
+        text: str = Form(""),
+        url: str = Form(""),
+        file: UploadFile | None = File(None),
+    ):
+        """Android's share sheet, once OfferSeal is installed: a screenshot or text shared from WhatsApp, Gmail or
+        the gallery is checked straight away, with no saving and uploading."""
+        has_file = file is not None and bool(file.filename)
+        shared = "\n".join(part for part in (title, text, url) if part.strip())
+        mode = "pdf" if has_file else "text"
+        stats.add("checks.shared")
+        return await check_page(request, text=shared[: MAX_TEXT + 1], company="", sample="", mode=mode, file=file)
 
     @app.post("/check", response_class=HTMLResponse)
     async def check_page(
@@ -294,8 +330,10 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
         sample: str = Form(""),
         mode: str = Form(""),
         file: UploadFile | None = File(None),
+        lang: str = Form(""),
     ):
         error = None
+        hi = lang == "hi"
         # The form's switch shows either the text box or the upload area; use only the one that was showing.
         if mode == "text":
             file = None
@@ -317,18 +355,31 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
         if error:
             kept = text if mode != "pdf" and len(text) <= MAX_TEXT else ""  # don't make them paste it again
             return page(
-                request, "home.html", 400, nav="check", error=error, company=company[:253], mode=mode, text=kept
+                request,
+                "hi.html" if hi else "home.html",
+                400,
+                nav="check",
+                error=error,
+                company=company[:253],
+                mode=mode,
+                text=kept,
+                hi=hi,
             )
         company_domain = company or None
         doc = (
             to_document(extracted, company_domain) if extracted else Document(text=text, company_domain=company_domain)
         )
         report = await run_in_threadpool(engine.run, doc, files, None, lookups)
+        if not example:  # the built-in examples aren't real checks
+            stats.record(report, "check")
         return page(
             request,
             "report.html",
             report=report,
             mode="check",
+            hi=hi,
+            hi_titles=hindi.TITLES,
+            hi_headlines=hindi.HEADLINES,
             segments=highlight(normalise(doc.text), report),
             read_text=normalise(doc.text) if doc.ocr else None,
             sample_title=example["title"] if example else None,
@@ -489,6 +540,9 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
             result = await run_in_threadpool(screen.screen, cvs, req, blind=blind)
         finally:
             reading.release()
+        if not form.get("sample"):
+            stats.add("screen.batches")
+            stats.add("screen.cvs", len(cvs))
             del cvs
         log.info("screen cvs=%d must=%d nice=%d", len(result.results), len(req.must), len(req.nice))
         return page(
@@ -527,6 +581,8 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
             result = await run_in_threadpool(screen.screen, cvs, req, blind=bool(form.get("blind")))
         finally:
             reading.release()
+        stats.add("screen.batches")
+        stats.add("screen.cvs", len(cvs))
         return JSONResponse(result.model_dump())
 
     COMPANY_FIELDS = (
@@ -544,12 +600,14 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
         "roles",
         "may_offer",
         "may_interview",
+        "may_certificate",
     )
 
     @app.get("/companies", response_class=HTMLResponse)
     def companies(request: Request, key: str = "", kid: str = ""):
         """`key` and `kid` come from the sign page: the public key it just made, to put in hiring.json."""
-        form = {"never_charges": "on", "key": key[:64], "kid": kid[:64], "may_offer": "on", "may_interview": "on"}
+        form = {"never_charges": "on", "key": key[:64], "kid": kid[:64]}
+        form |= {"may_offer": "on", "may_interview": "on", "may_certificate": "on"}
         return page(request, "companies.html", nav="companies", demo_domain=demo.domain, form=form)
 
     @app.get("/sign", response_class=HTMLResponse)
@@ -563,7 +621,146 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
         scheme, _, rest = link.partition("://")
         if scheme not in ("http", "https") or "/v#eyJ" not in rest or any(c.isspace() for c in link):
             return JSONResponse({"error": "Send a OfferSeal verify link."}, status_code=422)
+        stats.add("sealed.letters")
         return Response(qr.png(link, scale=6), media_type="image/png")  # POST answers are no-store already
+
+    @app.post("/api/v1/stamp")
+    async def api_stamp(file: UploadFile = File(...), link: str = Form(...)):
+        """The letter PDF with its QR code drawn on, made in memory and sent straight back."""
+        link = link.strip()
+        scheme, _, rest = link.partition("://")
+        if scheme not in ("http", "https") or "/v#eyJ" not in rest or any(c.isspace() for c in link):
+            return JSONResponse({"error": "Seal the letter first, then choose its PDF."}, status_code=422)
+        data = await file.read(MAX_UPLOAD + 1)
+        if len(data) > MAX_UPLOAD:
+            return JSONResponse({"error": "The PDF must be 5 MB or smaller."}, status_code=413)
+        if not data.startswith(b"%PDF"):
+            return JSONResponse({"error": "Choose the letter as a PDF file."}, status_code=422)
+        try:
+            out = await run_in_threadpool(stamp_pdf, data, link)
+        except StampError as exc:
+            return JSONResponse({"error": str(exc)}, status_code=422)
+        return Response(out, media_type="application/pdf", headers={"Content-Disposition": "attachment"})
+
+    @app.post("/companies/check", response_class=HTMLResponse)
+    async def hiring_check(request: Request, domain: str = Form("")):
+        """Fetch a company's hiring.json (with the safe fetcher) and show what candidates' checks will see."""
+        site = plain_domain(domain.strip().lower().removeprefix("https://").removeprefix("http://").split("/")[0])
+        ctx = {"domain": domain[:253]}
+        if not site:
+            return page(
+                request, "hiring_check.html", nav="companies", error="Enter a website, such as example.com.", **ctx
+            )
+        try:
+            file = await run_in_threadpool(files.get, site)
+        except CompanyFileError as exc:
+            reason = (
+                f"There is no hiring.json at https://{site}/.well-known/hiring.json yet."
+                if exc.missing
+                else f"The hiring.json at {site} couldn't be read: {exc.reason}"
+            )
+            return page(request, "hiring_check.html", nav="companies", error=reason, site=site, **ctx)
+        return page(
+            request,
+            "hiring_check.html",
+            nav="companies",
+            site=site,
+            file=file,
+            keys=review.keys(file),
+            advice=review.advice(file),
+            **ctx,
+        )
+
+    @app.get("/companies/check", response_class=HTMLResponse)
+    def hiring_check_form(request: Request):
+        return page(request, "hiring_check.html", nav="companies", domain="")
+
+    tg_token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+    tg_secret = os.environ.get("TELEGRAM_WEBHOOK_SECRET", "").strip()
+    app.state.telegram_bot = telegram.Bot(tg_token) if tg_token and len(tg_secret) >= 16 else None
+    chats = RateLimiter(10, 60)
+
+    @app.post("/telegram/{secret}")
+    async def telegram_hook(secret: str, request: Request):
+        """Telegram's webhook. Unknown without the secret in both the address and the header."""
+        header = request.headers.get("x-telegram-bot-api-secret-token", "")
+        bot = app.state.telegram_bot
+        if not bot or not hmac.compare_digest(secret, tg_secret) or not hmac.compare_digest(header, tg_secret):
+            return Response(status_code=404)
+        try:
+            message = (await request.json()).get("message") or {}
+        except (ValueError, AttributeError):
+            return Response(status_code=200)
+        chat = (message.get("chat") or {}).get("id") if isinstance(message, dict) else None
+        if not isinstance(chat, int):
+            return Response(status_code=200)  # not a message (an edit, a join...): nothing to answer
+        msg_id = message.get("message_id") if isinstance(message.get("message_id"), int) else None
+
+        def say(text: str) -> JSONResponse:
+            return JSONResponse(telegram.answer(chat, text, msg_id))
+
+        if not chats.allow(f"telegram:{chat}"):
+            return say("That's a lot of messages at once. Try again in a minute.")
+        text = str(message.get("text") or message.get("caption") or "")
+        if text.strip().lower().split("@")[0] in ("/start", "/help"):
+            return say(telegram.HELP)
+        found = telegram.pick_file(message)
+        if isinstance(found, str):
+            return say(found)
+        if found:
+            try:
+                data = await run_in_threadpool(bot.download, found[0])
+            except FetchError:
+                return say("I couldn't get that file from Telegram. Try sending it again, or paste the text.")
+            extracted, problem = await read_data(data, found[1])
+            del data
+            if problem:
+                return say(str(problem))
+            doc = to_document(extracted)
+        elif text.strip():
+            if len(text) > MAX_TEXT:
+                return say("That is too long. Send the offer itself.")
+            doc = Document(text=text, source="telegram")
+        else:
+            return say(telegram.HELP)
+        report = await run_in_threadpool(engine.run, doc, files, None, lookups)
+        stats.record(report, "telegram")
+        host = _demo_domain()
+        site = f"https://{host}/" if host != "demo.offerseal.test" else None
+        return say(telegram.reply_text(report, CHECK_TITLES, site))
+
+    @app.post("/api/v1/feedback")
+    def api_feedback(body: Feedback):
+        """ "Was this result right?": a yes or a no, counted. Nothing about the offer is sent or kept."""
+        stats.add(f"feedback.{body.answer}")
+        return {"ok": True}
+
+    @app.get("/impact", response_class=HTMLResponse)
+    def impact(request: Request):
+        signs = sorted(stats.starting("signs.").items(), key=lambda kv: -kv[1])
+        offers = sum(stats.get(f"checks.{way}") for way in ("check", "api", "telegram"))
+        yes, no = stats.get("feedback.yes"), stats.get("feedback.no")
+        numbers = {
+            "offers": offers,
+            "serious": stats.get("result.serious"),
+            "verified": stats.get("checks.verify"),
+            "recruiters": stats.get("checks.recruiter"),
+            "shared": stats.get("checks.shared"),
+            "sealed": stats.get("sealed.letters"),
+            "cvs": stats.get("screen.cvs"),
+            "batches": stats.get("screen.batches"),
+            "right": round(100 * yes / (yes + no)) if yes + no else None,
+            "answers": yes + no,
+        }
+        return page(
+            request,
+            "impact.html",
+            nav="",
+            numbers=numbers,
+            signs=[(CHECK_TITLES.get(k, k), v) for k, v in signs],
+            since=stats.since,
+            saved=stats.saved,
+        )
 
     @app.post("/companies", response_class=HTMLResponse)
     async def companies_post(request: Request):
@@ -658,7 +855,9 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
         doc = Document(
             text=body.text, company_domain=body.company_domain, code=body.code, contacts=body.contacts, source="api"
         )
-        return engine.run(doc, files, lookups=lookups)
+        report = engine.run(doc, files, lookups=lookups)
+        stats.record(report, "api")
+        return report
 
     @app.post("/api/v1/verify")
     def api_verify(body: VerifyIn) -> Report:
@@ -666,7 +865,9 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
             return JSONResponse(
                 {"error": "Send the code: the whole verify link, or the part after #."}, status_code=422
             )
-        return engine.run(Document(text=body.letter_text, code=body.code, source="code"), files, lookups=lookups)
+        report = engine.run(Document(text=body.letter_text, code=body.code, source="code"), files, lookups=lookups)
+        stats.record(report, "api")
+        return report
 
     @app.get("/favicon.ico", include_in_schema=False)
     def favicon():

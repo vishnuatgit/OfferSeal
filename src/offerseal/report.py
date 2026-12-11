@@ -130,6 +130,9 @@ class Report(BaseModel):
     checks: list[CheckResult]
     next_steps: list[str] = Field(default_factory=list)
     notes: list[str] = Field(default_factory=list)
+    # Drafts for the person to send (see followup.py): made from the offer in memory, never kept.
+    confirm_note: str | None = None
+    complaint: str | None = None
     disclaimer: str = (
         "OfferSeal shows the signs it found in this text, with quotes. It doesn't judge any company. "
         "A valid signature proves who signed the letter, not that the employer is honest."

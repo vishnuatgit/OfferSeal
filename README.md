@@ -104,6 +104,10 @@ CI fails if a fixture fails or if these results get worse than the recorded base
 
 After that, every push to `main` that passes CI deploys. CI then waits until `/health` reports the new commit and runs `scripts/smoke.py` against the live site. Optional: set `OFFERSEAL_DEMO_KEY` in Render to a key from `offerseal keys new`, so printed demo QR codes keep working after restarts, and `OFFERSEAL_CONTACT` to a contact URL or email to also look companies up on Wikidata (its policy asks for one).
 
+Two more optional extras:
+- **Impact counts that survive restarts:** make a free Neon Postgres database and set its connection string as `OFFERSEAL_DATABASE_URL` in Render. Only counts are saved (see `/impact`).
+- **The Telegram bot:** make a bot with @BotFather, set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_WEBHOOK_SECRET` (16 or more letters and digits you choose) in Render, then on your computer set the same two in a terminal and run `python scripts/telegram_webhook.py https://<your-site>.onrender.com`.
+
 ## Documents
 
 - [Business requirements (BRD)](https://github.com/vishnuatgit/OfferSeal/blob/main/docs/brd.md): the problem, the solution, requirements and phase one acceptance.

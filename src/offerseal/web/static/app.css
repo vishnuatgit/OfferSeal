@@ -539,7 +539,7 @@ details[open] > :not(summary) { animation: expand-in .28s var(--ease-out); }
     -webkit-backdrop-filter: saturate(180%) blur(16px); backdrop-filter: saturate(180%) blur(16px); border-top: 1px solid var(--line);
     transition: transform .25s var(--ease-out); }
   .tabbar a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .2rem; min-height: 54px; border-radius: 14px;
-    color: var(--muted); text-decoration: none; font-size: .72rem; font-weight: 600; transition: transform .12s var(--ease-out); }
+    color: var(--muted); text-decoration: none; font-size: .75rem; font-weight: 600; transition: transform .12s var(--ease-out); }
   .tabbar a svg { width: 22px; height: 22px; }
   .tabbar a[aria-current="page"] { color: var(--link); background: var(--brand-soft); }
   .tabbar a:active { transform: scale(.94); }
@@ -717,7 +717,7 @@ summary:hover { color: var(--ink); }
 .cv-stats { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .35rem 1rem; font-size: .85rem; color: var(--muted); }
 .cv-stats strong { color: var(--ink); }
 .cv-stats .below strong { color: var(--caution); }
-.tag { font-size: .72rem; font-weight: 650; padding: .1rem .5rem; border-radius: 999px; background: var(--info-soft); color: var(--info); }
+.tag { font-size: .75rem; font-weight: 650; padding: .1rem .5rem; border-radius: 999px; background: var(--info-soft); color: var(--info); }
 .cv-detail { padding: 0 1.1rem 1rem 4.1rem; }
 .cv-missing { margin: 0 0 .75rem; font-size: .925rem; }
 .cv-error { opacity: .85; }
@@ -832,3 +832,39 @@ form.is-file-over { outline: 3px dashed color-mix(in srgb, var(--brand) 70%, tra
 /* Hick's law: one main next step; the others are smaller and grouped, so the choice is quick. */
 .actions-more { display: flex; flex-wrap: wrap; gap: .5rem; }
 .actions-more:not(:has(:not([hidden]))) { display: none; }
+/* Drafts to send: the confirm note and the complaint. */
+.draft > summary { color: var(--link); }
+.draft-text { white-space: pre-wrap; word-break: break-word; font-family: var(--sans); font-size: .9rem; line-height: 1.55; margin: .6rem 0 .75rem;
+  padding: .85rem 1rem; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius-sm); max-height: 22rem; overflow: auto; }
+/* Impact page */
+.stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: .9rem; margin: 0 0 1.5rem; }
+.stat { display: flex; flex-direction: column; gap: .25rem; padding: 1.25rem 1.35rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.stat strong { font-size: 2rem; font-weight: 800; letter-spacing: -.03em; line-height: 1.1; }
+.stat span { color: var(--ink-2); font-size: .9rem; }
+.stat-main { background: var(--grad); border-color: transparent; color: #fff; }
+.stat-main span { color: rgba(255, 255, 255, .88); }
+.sign-bars { list-style: none; padding: 0; margin: .5rem 0 0; display: grid; gap: .7rem; }
+.sign-bars li { display: grid; grid-template-columns: 1fr auto; gap: .2rem .75rem; align-items: center; }
+.sign-bars meter { grid-column: 1 / -1; width: 100%; height: .5rem; }
+.feedback { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: 1rem 0 .25rem; color: var(--ink-2); font-size: .9rem; }
+.stamp-box, .batch { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.stamp-box .btn { margin: .5rem .5rem 0 0; }
+.key-list { padding-left: 1.1rem; display: grid; gap: .35rem; font-size: .92rem; }
+.hi-summary { margin-bottom: 1rem; border-left: 4px solid var(--link); }
+.hi-summary.tone-serious { border-left-color: var(--serious); }
+.hi-summary.tone-caution { border-left-color: var(--caution); }
+.hi-summary ul { padding-left: 1.1rem; }
+/* Touch screens: every fold-out row and file picker is at least a comfortable 44px to tap */
+@media (pointer: coarse) {
+  details > summary { padding-block: .55rem; }
+  .more > summary { padding-block: .7rem; }
+}
+input[type=file]:not(.file-input) { width: 100%; min-height: 44px; padding: .55rem; border: 1px dashed var(--line); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink-2); font: inherit; font-size: .9rem; }
+/* Tablets (iPad, Android tabs): the top bar uses the tab bar's short labels so all five fit */
+.nav-short { display: none; }
+@media (min-width: 721px) and (max-width: 1080px) {
+  .nav-long { display: none; }
+  .nav-short { display: inline; }
+  .nav a { padding: .45rem .65rem; }
+}
+@media (pointer: coarse) { .check-row, label.check { min-height: 44px; } }

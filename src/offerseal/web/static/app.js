@@ -127,6 +127,21 @@ const sizeText = (bytes) => bytes < MB ? `${Math.max(1, Math.round(bytes / 1024)
   }
 
 
+  // "Was this result right?": one tap sends only "yes" or "no" to the counts on /impact; nothing about the offer.
+  for (const box of document.querySelectorAll("[data-feedback]")) {
+    box.hidden = false;
+    for (const button of box.querySelectorAll("[data-answer]")) {
+      button.addEventListener("click", async () => {
+        box.textContent = "Thanks. That helps make OfferSeal more accurate.";
+        try {
+          await fetch("/api/v1/feedback", {
+            method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ answer: button.dataset.answer }),
+          });
+        } catch (e) { /* offline: the thanks still stands */ }
+      });
+    }
+  }
+
   // An error from the server: bring it into view, so on a phone it isn't hidden above the fold.
   const serverError = document.querySelector(".notice-error:not([hidden])");
   if (serverError) {
@@ -709,7 +724,8 @@ document.addEventListener("touchstart", () => {}, { passive: true });
 
   for (const radio of document.querySelectorAll("[data-doc]")) {
     radio.addEventListener("change", () => {
-      $("[data-date-label]").textContent = radio.value === "interview" && radio.checked ? "Interview date" : "Start date";
+      if (!radio.checked) return;
+      $("[data-date-label]").textContent = { interview: "Interview date", certificate: "Completion date" }[radio.value] || "Start date";
     });
   }
     const step = (name) => {
@@ -762,49 +778,200 @@ document.addEventListener("touchstart", () => {}, { passive: true });
     event.target.value = "";
   });
 
-  $("[data-sign-form]").addEventListener("submit", async (event) => {
-    event.preventDefault();
-    say("");
-    if (!key) { say("Make a key or open your key file first (step 1)."); return; }
-    const form = new FormData(event.target);
-    const iss = String(form.get("iss")).trim().toLowerCase().replace(/^https?:\/\//, "").replace(/[/?#].*$/, "").replace(/^www\./, "").replace(/\.$/, "");
-    if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(iss)) { say("Enter your website as a plain domain, such as example.com."); return; }
+  // One sealed code: the claims, signed with the key in this browser, and its verify link.
+  const cleanDomain = (value) => String(value).trim().toLowerCase().replace(/^https?:\/\//, "").replace(/[/?#].*$/, "")
+    .replace(/^www\./, "").replace(/\.$/, "");
+  const seal = async (details, iss, kid, doc) => {
     const random = crypto.getRandomValues(new Uint8Array(8));
     const claims = {
       iss,
       jti: [...random].map((b) => b.toString(16).padStart(2, "0")).join(""),
       iat: Math.floor(Date.now() / 1000),
-      doc: form.get("doc") === "interview" ? "interview" : "offer",
-      name: String(form.get("name")).trim(),
-      role: String(form.get("role")).trim(),
-      start: String(form.get("start")).trim(),
-      pay: String(form.get("pay")).trim(),
+      doc,
+      name: String(details.name || "").trim(),
+      role: String(details.role || "").trim(),
+      start: String(details.start || "").trim(),
+      pay: String(details.pay || "").trim(),
     };
     for (const name of Object.keys(claims)) if (claims[name] === "") delete claims[name];
-    const header = { alg: "EdDSA", kid: String(form.get("kid")).trim(), typ: "hiring-doc+jws" };
+    const header = { alg: "EdDSA", kid, typ: "hiring-doc+jws" };
     const input = `${b64url(utf8(JSON.stringify(header)))}.${b64url(utf8(JSON.stringify(claims)))}`;
-    const signature = await subtle.sign(ED, key, utf8(input));
-    const code = `${input}.${b64url(signature)}`;
-    if (code.length > 4096) { say("The details are too long for a QR code. Shorten the role or pay text."); return; }
-    const link = `${location.origin}/v#${code}`;
+    const code = `${input}.${b64url(await subtle.sign(ED, key, utf8(input)))}`;
+    if (code.length > 4096) throw new Error("The details are too long for a QR code. Shorten the role or pay text.");
+    return { claims, link: `${location.origin}/v#${code}` };
+  };
+  const qrBlob = async (link) => {
     const response = await fetch("/api/v1/qr", {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ link }),
     });
-    if (!response.ok) { say("The QR code couldn't be drawn. Try again in a minute."); return; }
-    const image = await new Promise((resolve) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result);
-      response.blob().then((blob) => reader.readAsDataURL(blob));
-    });
-    $("[data-qr]").src = image;
-    $("[data-qr-download]").href = image;
-    $("[data-qr-download]").download = `offerseal-${claims.name ? claims.name.toLowerCase().replace(/[^a-z0-9]+/g, "-") : "letter"}.png`;
-    $("[data-link]").textContent = link;
-    $("#sealed-link").textContent = link;
-    $("[data-open-link]").href = link;
-    const result = $("[data-sign-result]");
-    result.hidden = false;
-    step("qr");
-    result.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (!response.ok) throw new Error("The QR code couldn't be drawn. Try again in a minute.");
+    return response.blob();
+  };
+  const slug = (text) => String(text || "letter").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "letter";
+  const save = (blob, name) => {
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = name;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(link.href), 4000);
+  };
+  const settings = () => {
+    const form = new FormData($("[data-sign-form]"));
+    const iss = cleanDomain(form.get("iss"));
+    if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(iss)) throw new Error("Enter your website as a plain domain, such as example.com.");
+    const kid = String(form.get("kid")).trim();
+    if (!kid) throw new Error("Enter the key name (kid).");
+    const doc = ["interview", "certificate"].includes(form.get("doc")) ? form.get("doc") : "offer";
+    return { form, iss, kid, doc };
+  };
+  let lastLink = null;
+  let lastName = "letter";
+
+  $("[data-sign-form]").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    say("");
+    if (!key) { say("Make a key or open your key file first (step 1)."); return; }
+    try {
+      const { form, iss, kid, doc } = settings();
+      const { claims, link } = await seal(Object.fromEntries(form), iss, kid, doc);
+      const image = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        qrBlob(link).then((blob) => reader.readAsDataURL(blob), reject);
+      });
+      lastLink = link;
+      lastName = slug(claims.name);
+      $("[data-qr]").src = image;
+      $("[data-qr-download]").href = image;
+      $("[data-qr-download]").download = `offerseal-${lastName}.png`;
+      $("[data-link]").textContent = link;
+      $("#sealed-link").textContent = link;
+      $("[data-open-link]").href = link;
+      $("[data-stamp-status]").textContent = "";
+      const result = $("[data-sign-result]");
+      result.hidden = false;
+      step("qr");
+      result.scrollIntoView({ behavior: "smooth", block: "start" });
+    } catch (e) {
+      say(e.message || "That didn't work. Try again.");
+    }
+  });
+
+  // Put the QR code onto the letter's PDF (the server does it in memory and keeps nothing).
+  $("[data-stamp-file]").addEventListener("change", async (event) => {
+    const file = event.target.files[0];
+    const status = $("[data-stamp-status]");
+    event.target.value = "";
+    if (!file || !lastLink) return;
+    status.textContent = "Putting the QR code on the letter…";
+    const body = new FormData();
+    body.append("file", file);
+    body.append("link", lastLink);
+    try {
+      const response = await fetch("/api/v1/stamp", { method: "POST", body });
+      if (!response.ok) {
+        const answer = await response.json().catch(() => ({}));
+        throw new Error(answer.error || "That PDF couldn't be stamped.");
+      }
+      save(await response.blob(), `${file.name.replace(/\.pdf$/i, "")}-sealed.pdf`);
+      status.textContent = "Done: the sealed letter was downloaded. Print it or send it as it is.";
+    } catch (e) {
+      status.textContent = e.message;
+    }
+  });
+
+  // Many letters at once: a CSV in, a ZIP of QR codes and a list of links out. Nothing leaves the browser but the
+  // finished public codes, to draw their QR images.
+  const parseCsv = (text) => {
+    const rows = [];
+    let row = [], cell = "", quoted = false;
+    for (let i = 0; i < text.length; i += 1) {
+      const ch = text[i];
+      if (quoted) {
+        if (ch === '"' && text[i + 1] === '"') { cell += '"'; i += 1; } else if (ch === '"') quoted = false; else cell += ch;
+      } else if (ch === '"') quoted = true;
+      else if (ch === ",") { row.push(cell); cell = ""; }
+      else if (ch === "\n" || ch === "\r") {
+        if (ch === "\r" && text[i + 1] === "\n") i += 1;
+        row.push(cell); rows.push(row); row = []; cell = "";
+      } else cell += ch;
+    }
+    if (cell || row.length) { row.push(cell); rows.push(row); }
+    return rows.filter((r) => r.some((c) => c.trim()));
+  };
+  const CRC = (() => {
+    const table = new Uint32Array(256);
+    for (let n = 0; n < 256; n += 1) {
+      let c = n;
+      for (let k = 0; k < 8; k += 1) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+      table[n] = c >>> 0;
+    }
+    return table;
+  })();
+  const crc32 = (bytes) => {
+    let c = 0xffffffff;
+    for (const b of bytes) c = CRC[(c ^ b) & 0xff] ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  };
+  const zip = (files) => { // stored (not compressed): PNGs are compressed already
+    const parts = [], central = [];
+    let offset = 0;
+    for (const f of files) {
+      const name = utf8(f.name), crc = crc32(f.data), size = f.data.length;
+      const head = new DataView(new ArrayBuffer(30));
+      head.setUint32(0, 0x04034b50, true); head.setUint16(4, 20, true); head.setUint16(6, 0x0800, true);
+      head.setUint16(12, 0x21, true); head.setUint32(14, crc, true); head.setUint32(18, size, true);
+      head.setUint32(22, size, true); head.setUint16(26, name.length, true);
+      parts.push(new Uint8Array(head.buffer), name, f.data);
+      const entry = new DataView(new ArrayBuffer(46));
+      entry.setUint32(0, 0x02014b50, true); entry.setUint16(4, 20, true); entry.setUint16(6, 20, true);
+      entry.setUint16(8, 0x0800, true); entry.setUint16(14, 0x21, true); entry.setUint32(16, crc, true);
+      entry.setUint32(20, size, true); entry.setUint32(24, size, true); entry.setUint16(28, name.length, true);
+      entry.setUint32(42, offset, true);
+      central.push(new Uint8Array(entry.buffer), name);
+      offset += 30 + name.length + size;
+    }
+    const length = central.reduce((n, p) => n + p.length, 0);
+    const end = new DataView(new ArrayBuffer(22));
+    end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true);
+    end.setUint32(12, length, true); end.setUint32(16, offset, true);
+    return new Blob([...parts, ...central, new Uint8Array(end.buffer)], { type: "application/zip" });
+  };
+  const csvCell = (value) => /^[=+\-@\t\r]/.test(value) ? `'${value}` : value; // never a formula in a spreadsheet
+  const csvLine = (cells) => cells.map((c) => `"${csvCell(String(c)).replace(/"/g, '""')}"`).join(",");
+
+  $("[data-batch-file]").addEventListener("change", async (event) => {
+    const file = event.target.files[0];
+    const status = $("[data-batch-status]");
+    event.target.value = "";
+    if (!file) return;
+    if (!key) { status.textContent = "Make a key or open your key file first (step 1)."; return; }
+    try {
+      const { iss, kid, doc } = settings();
+      const rows = parseCsv((await file.text()).replace(/^﻿/, ""));
+      const head = (rows.shift() || []).map((h) => h.trim().toLowerCase());
+      const at = (name) => head.indexOf(name);
+      if (at("name") < 0) throw new Error("The first row must name the columns: name, role, start, pay.");
+      if (!rows.length) throw new Error("There are no candidates in that file.");
+      if (rows.length > 200) throw new Error("Seal at most 200 letters at a time.");
+      const files = [], list = [["name", "role", "start", "pay", "link"]];
+      for (const [i, row] of rows.entries()) {
+        status.textContent = `Sealing ${i + 1} of ${rows.length}…`;
+        const details = Object.fromEntries(["name", "role", "start", "pay"].map((c) => [c, at(c) >= 0 ? (row[at(c)] || "").trim() : ""]));
+        if (!details.name) throw new Error(`Row ${i + 2} has no name.`);
+        const { link } = await seal(details, iss, kid, doc);
+        const png = new Uint8Array(await (await qrBlob(link)).arrayBuffer());
+        files.push({ name: `${String(i + 1).padStart(3, "0")}-${slug(details.name)}.png`, data: png });
+        list.push([details.name, details.role, details.start, details.pay, link]);
+      }
+      files.push({ name: "links.csv", data: utf8("﻿" + list.map(csvLine).join("\r\n") + "\r\n") });
+      save(zip(files), "offerseal-letters.zip");
+      status.textContent = `Sealed ${rows.length} letters. The ZIP has a QR code for each and links.csv with every link.`;
+    } catch (e) {
+      status.textContent = e.message || "That file couldn't be read as a CSV.";
+    }
   });
 })();

@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% from "_ui.html" import icon, error_box %}
+{% block title %}नौकरी का ऑफ़र जाँचें · OfferSeal{% endblock %}
+{% block main %}
+<section class="hero" lang="hi">
+  <div class="wrap hero-grid">
+    <div class="hero-copy hero-intro">
+      <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>छात्रों और फ्रेशर्स के लिए मुफ़्त</p>
+      <h1>जवाब देने से पहले <span class="soft">नौकरी का ऑफ़र जाँचें।</span></h1>
+      <p class="lede">किसी भी ऑफ़र या जॉब पोस्ट में धोखाधड़ी के संकेत देखें, ठीक उन्हीं शब्दों के साथ जिनसे वे मिले।</p>
+      <p class="small"><a href="/" lang="en" hreflang="en">Read in English</a></p>
+    </div>
+    <div class="hero-copy hero-extra">
+      <div class="trust">
+        <span>{{ icon("check") }}मुफ़्त</span><span>{{ icon("check") }}कुछ भी सेव नहीं होता</span><span>{{ icon("check") }}साइन-अप नहीं</span>
+      </div>
+      <p class="small muted">बीटा: यह हिंदी पेज नया है। नतीजे का सार हिंदी में दिखेगा; हर संकेत की पूरी जानकारी अभी अंग्रेज़ी में है।</p>
+    </div>
+    <form class="card card-lg vt-offer hero-form" method="post" action="/check" enctype="multipart/form-data" data-busy="जाँच हो रही है…" data-need-input>
+      <h2>ऑफ़र जाँचें</h2>
+      <input type="hidden" name="lang" value="hi">
+      {{ error_box(error) }}
+      <div class="notice notice-error" role="alert" tabindex="-1" data-empty-error hidden>{{ icon("alert") }}<p>ऑफ़र का टेक्स्ट पेस्ट करें, या फ़ाइल चुनें।</p></div>
+      <fieldset class="mode">
+        <legend class="sr">ऑफ़र कैसे देना चाहते हैं?</legend>
+        <input class="seg-input" type="radio" name="mode" id="mode-text" value="text"{% if mode != "pdf" %} checked{% endif %}>
+        <input class="seg-input" type="radio" name="mode" id="mode-pdf" value="pdf"{% if mode == "pdf" %} checked{% endif %}>
+        <div class="seg">
+          <label for="mode-text">{{ icon("doc") }}टेक्स्ट पेस्ट करें</label>
+          <label for="mode-pdf">{{ icon("upload") }}फ़ाइल अपलोड करें</label>
+          <span class="seg-thumb" aria-hidden="true"></span>
+        </div>
+        <div class="panel panel-text">
+          <div class="field">
+            <label class="sr" for="offer-text">ऑफ़र का टेक्स्ट</label>
+            <div class="textwrap">
+              <textarea id="offer-text" name="text" rows="9" maxlength="100000" placeholder="ऑफ़र लेटर, जॉब पोस्ट, ईमेल या WhatsApp मैसेज यहाँ पेस्ट करें" data-grow aria-keyshortcuts="Control+Enter">{{ text or "" }}</textarea>
+              <button class="btn btn-ghost btn-sm paste-btn" type="button" data-paste="offer-text" hidden>{{ icon("clipboard") }}पेस्ट</button>
+            </div>
+            <span class="hint">जाँच अंग्रेज़ी या हिंग्लिश टेक्स्ट पर सबसे अच्छी होती है। चाहें तो पहले अपना फ़ोन नंबर और पता हटा दें।</span>
+          </div>
+        </div>
+        <div class="panel panel-pdf">
+          <input class="file-input" id="pdf" type="file" name="file" data-max-mb="5" accept="application/pdf,.pdf,image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp,.eml,message/rfc822,.docx,.txt,text/plain" data-name-target="pdf-name" data-pasteable data-paste-mode="mode-pdf">
+          <label class="drop" for="pdf" data-drop>
+            <span class="drop-ic">{{ icon("upload", "i ic-up") }}{{ icon("doc", "i ic-file") }}</span>
+            <strong>फ़ाइल चुनें</strong>
+            <span class="small muted">या यहाँ खींचकर छोड़ें</span>
+            <span class="small muted">स्क्रीनशॉट, फ़ोटो, PDF, Word फ़ाइल या ईमेल (.eml), 5 MB तक। सेव नहीं होता।</span>
+            <span id="pdf-name" class="drop-name"></span>
+          </label>
+          <div class="paste-file" data-paste-file-row hidden>
+            <button class="btn btn-ghost btn-sm" type="button" data-paste-file="pdf">{{ icon("clipboard") }}स्क्रीनशॉट पेस्ट करें</button>
+            <span class="small muted kbd-hint">या इस पेज पर कहीं भी Ctrl+V दबाएँ</span>
+          </div>
+          <p class="small paste-file-msg" data-paste-file-msg="pdf" role="status" aria-live="polite"></p>
+        </div>
+      </fieldset>
+      <details class="more"{% if company %} open{% endif %}>
+        <summary>कंपनी की वेबसाइट जोड़ें <span class="muted">(ज़रूरी नहीं)</span></summary>
+      <label class="field"><span class="sr">कंपनी की वेबसाइट</span>
+        <input type="text" name="company" value="{{ company or '' }}" placeholder="example.com" autocomplete="off" spellcheck="false" inputmode="url">
+        <span class="hint">इससे OfferSeal ऑफ़र के ईमेल और लिंक की तुलना कंपनी के असली ईमेल और लिंक से कर पाता है।</span>
+      </label>
+      </details>
+      <button class="btn btn-primary btn-block" type="submit">यह ऑफ़र जाँचें {{ icon("arrow") }}</button>
+    </form>
+  </div>
+</section>
+{% endblock %}

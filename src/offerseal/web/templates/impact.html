@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Impact · OfferSeal{% endblock %}
+{% block main %}
+<div class="wrap">
+  <div class="page-head">
+    <div class="eyebrow"><span class="eyebrow-dot"></span>Live numbers</div>
+    <h1>OfferSeal in numbers</h1>
+    <p>Counted since {{ since.strftime("%d %b %Y") }}. These are counts only: no offer text, names, addresses or IP addresses are kept, so no number can be traced to anyone.{% if not saved %} On this server the counts start again when it restarts.{% endif %}</p>
+  </div>
+  <div class="stat-grid">
+    <div class="stat stat-main"><strong>{{ "{:,}".format(numbers.offers) }}</strong><span>offers and job posts checked</span></div>
+    <div class="stat"><strong>{{ "{:,}".format(numbers.serious) }}</strong><span>had serious warning signs</span></div>
+    <div class="stat"><strong>{{ "{:,}".format(numbers.verified) }}</strong><span>signed letters verified</span></div>
+    <div class="stat"><strong>{{ "{:,}".format(numbers.recruiters) }}</strong><span>recruiters checked</span></div>
+    <div class="stat"><strong>{{ "{:,}".format(numbers.sealed) }}</strong><span>letters sealed by companies</span></div>
+    <div class="stat"><strong>{{ "{:,}".format(numbers.cvs) }}</strong><span>CVs screened, in {{ "{:,}".format(numbers.batches) }} {{ numbers.batches == 1 and "batch" or "batches" }}</span></div>
+    <div class="stat"><strong>{% if numbers.right is not none %}{{ numbers.right }}%{% else %}–{% endif %}</strong><span>said the result was right{% if numbers.answers %} ({{ "{:,}".format(numbers.answers) }} answers){% endif %}</span></div>
+    <div class="stat"><strong>{{ "{:,}".format(numbers.shared) }}</strong><span>shared straight from a phone</span></div>
+  </div>
+  {% if signs %}
+  <section class="card">
+    <h2 class="h-sm">Warning signs found most often</h2>
+    <ol class="sign-bars">
+      {% set top = signs[0][1] %}
+      {% for title, n in signs[:10] %}
+      <li><span>{{ title }}</span><strong>{{ "{:,}".format(n) }}</strong><meter min="0" max="{{ top }}" value="{{ n }}"></meter></li>
+      {% endfor %}
+    </ol>
+  </section>
+  {% endif %}
+  <p class="center"><a class="btn btn-primary" href="/">Check an offer</a></p>
+</div>
+{% endblock %}

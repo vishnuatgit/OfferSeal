@@ -34,6 +34,7 @@ dependencies = [
     "jinja2==3.1.6",
     "pillow==13.0.0",
     "pydantic==2.14.4",
+    "pg8000==1.31.8",
     "pypdf==7.3.1",
     "pytesseract==0.3.13",
     "python-multipart==0.0.34",

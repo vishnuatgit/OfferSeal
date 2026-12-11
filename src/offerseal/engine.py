@@ -8,7 +8,7 @@ import re
 import time
 from concurrent.futures import ThreadPoolExecutor, wait
 
-from offerseal import employer
+from offerseal import employer, followup
 from offerseal.checks import REGISTRY, Check, Context
 from offerseal.checks.more import brands_named, offer_domains
 from offerseal.checks.network import age_domains, site_domain
@@ -285,6 +285,8 @@ def run(
     )
     report.next_steps = _next_steps(report, doc.source)
     report.notes = list(doc.notes)
+    if doc.source != "recruiter":
+        followup.attach(report, text)
     if _mostly_other_script(text):
         report.notes.append(
             "OfferSeal reads English and Hinglish best. Parts written in another script may be missed, so read "

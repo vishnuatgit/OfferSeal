@@ -25,3 +25,5 @@ services:
         value: "1"
       # Optional: set OFFERSEAL_DEMO_KEY (an Ed25519 PEM from `offerseal keys new`) in the dashboard
       # so printed demo QR codes keep working after a restart. Without it a new demo key is made at start.
+      # Optional: OFFERSEAL_DATABASE_URL (a free Neon Postgres URL) keeps the /impact counts across restarts;
+      # TELEGRAM_BOT_TOKEN and TELEGRAM_WEBHOOK_SECRET turn on the Telegram bot (README, Deploy).

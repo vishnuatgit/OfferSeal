@@ -1,6 +1,6 @@
 {%- from "_ui.html" import icon, logo -%}
 <!doctype html>
-<html lang="en-IN">
+<html lang="{{ hi and 'hi' or 'en-IN' }}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -32,8 +32,8 @@
   <div class="wrap">
     <a class="brand" href="/" aria-label="OfferSeal home">{{ logo() }}OfferSeal</a>
     <nav class="nav" aria-label="Main">
-      {%- for key, href, label in [("check", "/", "Check an offer"), ("verify", "/v", "Verify a letter"), ("recruiter", "/recruiter", "Check a recruiter"), ("screen", "/screen", "Screen CVs"), ("companies", "/companies", "For companies")] %}
-      <a href="{{ href }}"{% if nav == key %} aria-current="page"{% endif %}>{{ label }}</a>
+      {%- for key, href, label, short in [("check", "/", "Check an offer", "Check offer"), ("verify", "/v", "Verify a letter", "Verify"), ("recruiter", "/recruiter", "Check a recruiter", "Recruiter"), ("screen", "/screen", "Screen CVs", "Screen CVs"), ("companies", "/companies", "For companies", "Companies")] %}
+      <a href="{{ href }}"{% if nav == key %} aria-current="page"{% endif %}><span class="nav-long">{{ label }}</span><span class="nav-short">{{ short }}</span></a>
       {%- endfor %}
     </nav>
     <button class="theme-toggle" type="button" data-theme-toggle data-mode="system" aria-label="Theme: match device">{{ icon("monitor", "i ic-system") }}{{ icon("sun", "i ic-light") }}{{ icon("moon", "i ic-dark") }}</button>
@@ -54,7 +54,7 @@
       Lost money to a job scam? Report it at <a href="https://cybercrime.gov.in" rel="noopener">cybercrime.gov.in</a> or call 1930.
     </div>
     <nav aria-label="Footer">
-      <a href="/examples">Examples</a><a href="/demo">Demo</a><a href="/about#privacy">Privacy</a><a href="/companies">hiring.json</a><a href="/about">About</a>
+      <a href="/examples">Examples</a><a href="/demo">Demo</a><a href="/impact">Impact</a><a href="/about#privacy">Privacy</a><a href="/companies">hiring.json</a><a href="/about">About</a>
     </nav>
   </div>
 </footer>

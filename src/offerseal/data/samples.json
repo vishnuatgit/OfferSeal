@@ -104,6 +104,18 @@
         "free_mail_sender"
       ],
       "text": "Hi Priya,\nIt was great speaking with you in yesterday's interview. We're a small three-person startup and don't have company email yet, so I'm writing from my own account.\nWe'd like to offer you a paid summer internship as a Product Design Intern at a stipend of INR 12,000 per month, starting 1 May 2027.\nReply to founders.tinkerlab@gmail.com to accept, and we'll send a formal letter with our registration details.\nNo fees of any kind are involved."
+    },
+    {
+      "id": "task-post",
+      "kind": "scam",
+      "title": "Part-time job post: paid tasks",
+      "blurb": "A job post from a channel: daily earnings for liking videos, a Telegram group and a 'refundable' joining fee.",
+      "expected": [
+        "fee_request",
+        "easy_money",
+        "chat_only_process"
+      ],
+      "text": "Part-time job, work from home\nEarn Rs 3,000 to 8,000 daily by liking YouTube videos and rating hotels. No experience needed, students welcome.\nLimited seats! Join our Telegram group today: t.me/dailyearn_tasks\nPay a refundable joining fee of Rs 499 to unlock premium tasks."
     }
   ]
 }

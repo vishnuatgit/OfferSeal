@@ -9,6 +9,7 @@
   <div class="page-head tight">
     <div class="eyebrow">{{ {"verify": "Signed letter", "recruiter": "Recruiter check", "check": "Offer check"}[mode] }}{% if sample_title %}: {{ sample_title }} (an example){% endif %}</div>
   </div>
+  {% if hi %}{% include "_hi_summary.html" %}{% endif %}
 
   <section class="card summary vt-offer" aria-label="Summary">
     {% if mode == "recruiter" %}
@@ -60,7 +61,7 @@
         <dl class="signed-list">
           {% if report.signed.organisation %}<dt>Company</dt><dd>{{ report.signed.organisation }}</dd>{% endif %}
           {% if report.signed.doc and report.signed.doc != "offer" %}<dt>Document</dt><dd>{{ {"interview": "Interview invitation", "certificate": "Certificate"}.get(report.signed.doc, report.signed.doc) }}</dd>{% endif %}
-          {% for label, value in [("Name", report.signed.name), ("Role", report.signed.role), (report.signed.doc == "interview" and "Interview date" or "Start date", report.signed.start | nice_date), ("Pay", report.signed.pay)] %}
+          {% for label, value in [("Name", report.signed.name), ("Role", report.signed.role), ({"interview": "Interview date", "certificate": "Completed on"}.get(report.signed.doc, "Start date"), report.signed.start | nice_date), ("Pay", report.signed.pay if report.signed.doc != "certificate" else None)] %}
             {% if value %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endif %}
           {% endfor %}
         </dl>
@@ -111,6 +112,14 @@
           <p>Search for "{{ co.named }}" yourself and use contact details from its own website, not from this offer.</p>
         {% endif %}
         <a class="btn btn-ghost btn-sm" href="{{ co.search_url }}" target="_blank" rel="noopener noreferrer" data-no-prefetch>{{ icon("eye") }} Search the web for {{ co_name | truncate(40) }}</a>
+        {% if report.confirm_note %}
+        <details class="more draft">
+          <summary>Ask {{ co_name | truncate(40) }} to confirm this offer</summary>
+          <p class="small muted">Send this through an email address or contact form on {% if co.website %}<a href="{{ co.website }}" target="_blank" rel="noopener noreferrer" data-no-prefetch>{{ co.domain }}</a>{% else %}the company's own website{% endif %}, never by replying to the offer.</p>
+          <pre class="draft-text" id="confirm-note">{{ report.confirm_note }}</pre>
+          <button class="btn btn-ghost btn-sm" type="button" data-copy="confirm-note" hidden>{{ icon("clipboard") }}<span>Copy the note</span></button>
+        </details>
+        {% endif %}
       </section>
       {% endif %}
 
@@ -125,6 +134,17 @@
         {% for ev in c.evidence %}{{ quote(ev) }}{% endfor %}
       </section>
       {% endfor %}
+
+      {% if report.complaint %}
+      <section class="card">
+        <details class="more draft"{% if report.warnings.kind == "serious" %} open{% endif %}>
+          <summary>Already paid or shared details? Get a complaint ready</summary>
+          <p class="small">Report it at <a href="https://cybercrime.gov.in" target="_blank" rel="noopener noreferrer" data-no-prefetch>cybercrime.gov.in</a> or call <strong>1930</strong> as soon as you can: money is easier to stop early. Paste this into the description, fill in the [brackets], and remove your own phone number or email if they appear.</p>
+          <pre class="draft-text" id="complaint">{{ report.complaint }}</pre>
+          <button class="btn btn-ghost btn-sm" type="button" data-copy="complaint" hidden>{{ icon("clipboard") }}<span>Copy the complaint</span></button>
+        </details>
+      </section>
+      {% endif %}
 
       {% if report.notes %}
       <div class="notice notice-info">{{ icon("eye") }}<div>{% for note in report.notes %}<p>{{ note }}</p>{% endfor %}</div></div>
@@ -172,7 +192,7 @@
     <aside class="report-side stack">
       <div class="only-wide">{{ next_card }}</div>
       <div class="actions no-print">
-        <a class="btn btn-primary" href="/">Check another offer</a>
+        <a class="btn btn-primary" href="{{ hi and '/hi' or '/' }}">{{ hi and "दूसरा ऑफ़र जाँचें" or "Check another offer" }}</a>
         <div class="actions-more">
           <button class="btn btn-ghost btn-sm" type="button" data-copy="share-summary" hidden>Copy summary</button>
           <button class="btn btn-ghost btn-sm" type="button" data-print hidden>Print or save as PDF</button>
@@ -183,6 +203,11 @@
 {% for c in warnings %}- {{ titles.get(c.id, c.title) }}: {{ c.status == "warning" and (c.severity == "serious" and "serious" or "caution") }}
 {% endfor %}{% if report.next_steps %}What to do: {{ report.next_steps[0] }}
 {% endif %}Not a verdict: check it yourself on the company's own website.</pre>
+      <div class="feedback no-print" data-feedback hidden>
+        <span>Was this result right?</span>
+        <button class="btn btn-ghost btn-sm" type="button" data-answer="yes">Yes</button>
+        <button class="btn btn-ghost btn-sm" type="button" data-answer="no">No</button>
+      </div>
       <p class="disclaimer">{{ report.disclaimer }} Nothing you sent was stored.</p>
     </aside>
   </div>
