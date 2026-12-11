@@ -43,12 +43,12 @@ offerseal sign --key hiring-key.pem --kid 2026-12 --iss example.com \
     </details>
 
     <h2 id="build">Or fill in a form to make hiring.json</h2>
-    <p>Make your key on the <a href="/sign">sign page</a> (or with <code>offerseal keys new</code>) and paste only its public part here. Nothing you type is stored.</p>
+    <p>Make your key on the <a href="/sign">sign page</a> (or with <code>offerseal keys new</code>) and paste only its public part here. Nothing you type is stored. Already published one? <a href="/companies/check">Check your hiring.json</a>.</p>
   </div>
   {% if built %}
   <section class="card card-lg built" aria-labelledby="built-title">
     <h3 id="built-title" class="h-md">Your hiring.json is ready</h3>
-    <p>Publish it at <code>{{ publish_url }}</code>, then sign a letter and check it here.</p>
+    <p>Publish it at <code>{{ publish_url }}</code>, then <a href="/companies/check">check it</a> and sign a letter.</p>
     <div class="code-block">
 <pre><code id="built-json">{{ built }}</code></pre>
       <button class="btn btn-ghost btn-sm copy" type="button" data-copy="built-json" hidden>Copy</button>
@@ -108,6 +108,7 @@ offerseal sign --key hiring-key.pem --kid 2026-12 --iss example.com \
         <input type="hidden" name="roles" value="1">
         <label class="check-row"><input type="checkbox" name="may_offer" value="on"{% if form.may_offer %} checked{% endif %}><span>Offer letters</span></label>
         <label class="check-row"><input type="checkbox" name="may_interview" value="on"{% if form.may_interview %} checked{% endif %}><span>Interview invitations</span></label>
+        <label class="check-row"><input type="checkbox" name="may_certificate" value="on"{% if form.may_certificate %} checked{% endif %}><span>Internship certificates</span></label>
         <span class="hint">Give a recruiter or an agency a key of its own that may sign only interview invitations: if it leaks, it still can't sign an offer. Add each key's file entry to the same hiring.json.</span>
       </fieldset>
     </details>

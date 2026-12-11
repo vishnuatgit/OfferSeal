@@ -149,10 +149,10 @@ def _with_role(entry: dict, form: dict[str, str]) -> dict:
     if holder:
         entry["holder"] = holder
     if form.get("roles"):  # the form's role boxes were shown
-        docs = [d for d in ("offer", "interview") if form.get(f"may_{d}")]
+        docs = [d for d in ("offer", "interview", "certificate") if form.get(f"may_{d}")]
         if not docs:
             raise BuildError("Tick at least one kind of letter this key may sign.")
-        if len(docs) == 1:
+        if len(docs) < 3:
             entry["docs"] = docs
     return entry
 

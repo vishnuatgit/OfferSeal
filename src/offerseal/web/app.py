@@ -29,9 +29,11 @@ from offerseal.data import sample as find_sample
 from offerseal.data import samples as all_samples
 from offerseal.extract import ExtractError, NothingFound, email_from_paste, extract, to_document
 from offerseal.lookups import Lookups, OnlineLookups
-from offerseal.proof import builder, qr
-from offerseal.proof.company import OnlineCompanyFiles
+from offerseal.proof import builder, qr, review
+from offerseal.proof.company import CompanyFileError, OnlineCompanyFiles
 from offerseal.proof.domains import plain_domain
+from offerseal.proof.stamp import StampError
+from offerseal.proof.stamp import stamp as stamp_pdf
 from offerseal.report import Contact, Document, Report, Status
 from offerseal.text import EMAIL, PHONE, normalise
 from offerseal.web.demo import Demo, make_demo
@@ -576,12 +578,14 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
         "roles",
         "may_offer",
         "may_interview",
+        "may_certificate",
     )
 
     @app.get("/companies", response_class=HTMLResponse)
     def companies(request: Request, key: str = "", kid: str = ""):
         """`key` and `kid` come from the sign page: the public key it just made, to put in hiring.json."""
-        form = {"never_charges": "on", "key": key[:64], "kid": kid[:64], "may_offer": "on", "may_interview": "on"}
+        form = {"never_charges": "on", "key": key[:64], "kid": kid[:64]}
+        form |= {"may_offer": "on", "may_interview": "on", "may_certificate": "on"}
         return page(request, "companies.html", nav="companies", demo_domain=demo.domain, form=form)
 
     @app.get("/sign", response_class=HTMLResponse)
@@ -597,6 +601,57 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
             return JSONResponse({"error": "Send a OfferSeal verify link."}, status_code=422)
         stats.add("sealed.letters")
         return Response(qr.png(link, scale=6), media_type="image/png")  # POST answers are no-store already
+
+    @app.post("/api/v1/stamp")
+    async def api_stamp(file: UploadFile = File(...), link: str = Form(...)):
+        """The letter PDF with its QR code drawn on, made in memory and sent straight back."""
+        link = link.strip()
+        scheme, _, rest = link.partition("://")
+        if scheme not in ("http", "https") or "/v#eyJ" not in rest or any(c.isspace() for c in link):
+            return JSONResponse({"error": "Seal the letter first, then choose its PDF."}, status_code=422)
+        data = await file.read(MAX_UPLOAD + 1)
+        if len(data) > MAX_UPLOAD:
+            return JSONResponse({"error": "The PDF must be 5 MB or smaller."}, status_code=413)
+        if not data.startswith(b"%PDF"):
+            return JSONResponse({"error": "Choose the letter as a PDF file."}, status_code=422)
+        try:
+            out = await run_in_threadpool(stamp_pdf, data, link)
+        except StampError as exc:
+            return JSONResponse({"error": str(exc)}, status_code=422)
+        return Response(out, media_type="application/pdf", headers={"Content-Disposition": "attachment"})
+
+    @app.post("/companies/check", response_class=HTMLResponse)
+    async def hiring_check(request: Request, domain: str = Form("")):
+        """Fetch a company's hiring.json (with the safe fetcher) and show what candidates' checks will see."""
+        site = plain_domain(domain.strip().lower().removeprefix("https://").removeprefix("http://").split("/")[0])
+        ctx = {"domain": domain[:253]}
+        if not site:
+            return page(
+                request, "hiring_check.html", nav="companies", error="Enter a website, such as example.com.", **ctx
+            )
+        try:
+            file = await run_in_threadpool(files.get, site)
+        except CompanyFileError as exc:
+            reason = (
+                f"There is no hiring.json at https://{site}/.well-known/hiring.json yet."
+                if exc.missing
+                else f"The hiring.json at {site} couldn't be read: {exc.reason}"
+            )
+            return page(request, "hiring_check.html", nav="companies", error=reason, site=site, **ctx)
+        return page(
+            request,
+            "hiring_check.html",
+            nav="companies",
+            site=site,
+            file=file,
+            keys=review.keys(file),
+            advice=review.advice(file),
+            **ctx,
+        )
+
+    @app.get("/companies/check", response_class=HTMLResponse)
+    def hiring_check_form(request: Request):
+        return page(request, "hiring_check.html", nav="companies", domain="")
 
     @app.post("/api/v1/feedback")
     def api_feedback(body: Feedback):

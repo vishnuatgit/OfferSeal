@@ -38,6 +38,7 @@
         <div class="seg-lite">
           <label class="check-row"><input type="radio" name="doc" value="offer" checked data-doc><span>An offer letter</span></label>
           <label class="check-row"><input type="radio" name="doc" value="interview" data-doc><span>An interview invitation</span></label>
+          <label class="check-row"><input type="radio" name="doc" value="certificate" data-doc><span>An internship certificate</span></label>
         </div>
       </fieldset>
       <div class="grid-2">
@@ -57,6 +58,14 @@
       <p class="notice notice-error" data-sign-error role="alert" hidden></p>
       <button class="btn btn-primary btn-block" type="submit">Seal this letter {{ icon("arrow") }}</button>
     </form>
+
+    <details class="more batch">
+      <summary>Seal many letters from a spreadsheet</summary>
+      <p class="small muted">A CSV file with the columns <code>name</code>, <code>role</code>, <code>start</code> (YYYY-MM-DD) and <code>pay</code>, one row per candidate, up to 200. It uses the website, key and kind of letter above. You get a ZIP with a QR code for each candidate and a list of their links.</p>
+      <label class="btn btn-ghost btn-sm" for="batch-file">{{ icon("upload") }}Choose the CSV file</label>
+      <input class="file-input" id="batch-file" type="file" accept=".csv,text/csv" data-batch-file>
+      <p class="small" data-batch-status role="status" aria-live="polite"></p>
+    </details>
   </section>
 
   <section class="card card-lg" data-sign-result hidden aria-live="polite">
@@ -73,6 +82,12 @@
           <a class="btn btn-ghost btn-sm" data-open-link target="_blank" rel="noopener" href="#">Check it</a>
         </div>
       </div>
+    </div>
+    <div class="stamp-box">
+      <p class="small"><strong>Or put the QR code straight onto your letter.</strong> Choose the letter's PDF: the code goes in the bottom-right corner of its last page. The PDF is changed in memory and sent back; nothing is kept.</p>
+      <label class="btn btn-ghost btn-sm" for="stamp-file">{{ icon("upload") }}Choose the letter PDF</label>
+      <input class="file-input" id="stamp-file" type="file" accept="application/pdf,.pdf" data-stamp-file>
+      <span class="small muted" data-stamp-status role="status" aria-live="polite"></span>
     </div>
     <pre id="sealed-link" hidden></pre>
     <p class="small muted">"Check it" works once your hiring.json with this public key is live on your website.</p>

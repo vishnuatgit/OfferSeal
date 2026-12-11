@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% from "_ui.html" import icon %}
+{% block title %}Check a hiring.json · OfferSeal{% endblock %}
+{% block main %}
+<div class="wrap narrow">
+  <div class="page-head">
+    <div class="eyebrow">For people hiring</div>
+    <h1>Check a hiring.json</h1>
+    <p>See what candidates' checks will find in a company's file, and what could be better. Changes can take 10 minutes to show.</p>
+  </div>
+  <form class="card" method="post" action="/companies/check">
+    <label class="field"><span>Website</span>
+      <input name="domain" required value="{{ domain }}" placeholder="example.com" autocomplete="off" spellcheck="false" inputmode="url"></label>
+    <button class="btn btn-primary" type="submit">Check it {{ icon("arrow") }}</button>
+  </form>
+  {% if error %}
+  <div class="notice notice-caution" role="alert">{{ icon("alert") }}<div><p>{{ error }}</p>{% if site %}<p><a href="/companies#build">Make one on the companies page</a></p>{% endif %}</div></div>
+  {% endif %}
+  {% if file %}
+  <section class="card card-lg">
+    <h2 class="h-sm">{{ file.organisation.name }} <span class="muted small">({{ site }})</span></h2>
+    {% if advice %}
+    <div class="notice notice-caution">{{ icon("alert") }}<div><p><strong>What could be better</strong></p><ul>{% for a in advice %}<li>{{ a }}</li>{% endfor %}</ul></div></div>
+    {% else %}
+    <div class="notice notice-info">{{ icon("check") }}<div><p>This file has everything a candidate's check looks for.</p></div></div>
+    {% endif %}
+    <dl class="signed-list">
+      {% if file.organisation.careers_page %}<dt>Careers page</dt><dd class="break">{{ file.organisation.careers_page }}</dd>{% endif %}
+      <dt>Never charges candidates</dt><dd>{{ "Yes" if file.never_charges_candidates else "Not said" }}</dd>
+      <dt>Email domains</dt><dd>{{ file.email_domains | join(", ") or "None" }}</dd>
+      {% if file.phone_numbers %}<dt>Phone numbers</dt><dd>{% for p in file.phone_numbers %}{{ p.number }} ({{ p.channels | join(", ") }}){% if not loop.last %}<br>{% endif %}{% endfor %}</dd>{% endif %}
+      {% if file.agencies %}<dt>Agencies</dt><dd>{% for a in file.agencies %}{{ a.name }}{% if a.domain %} ({{ a.domain }}){% endif %}{% if not loop.last %}<br>{% endif %}{% endfor %}</dd>{% endif %}
+      {% if file.job_portals %}<dt>Job portals</dt><dd>{{ file.job_portals | join(", ") }}</dd>{% endif %}
+      {% if file.updated %}<dt>Updated</dt><dd>{{ file.updated }}</dd>{% endif %}
+    </dl>
+    <h3 class="h-sm">Signing keys</h3>
+    {% if keys %}
+    <ul class="key-list">
+      {% for k in keys %}
+      <li><code>{{ k.kid }}</code> · {{ k.status }}{% if k.holder %} · held by {{ k.holder }}{% endif %} · signs {{ k.signs }}{% if k.dates %} · {{ k.dates }}{% endif %}{% if not k.ok %} · <strong>not a valid key</strong>{% endif %}</li>
+      {% endfor %}
+    </ul>
+    {% else %}<p class="muted">None.</p>{% endif %}
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

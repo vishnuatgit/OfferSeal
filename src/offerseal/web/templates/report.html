@@ -60,7 +60,7 @@
         <dl class="signed-list">
           {% if report.signed.organisation %}<dt>Company</dt><dd>{{ report.signed.organisation }}</dd>{% endif %}
           {% if report.signed.doc and report.signed.doc != "offer" %}<dt>Document</dt><dd>{{ {"interview": "Interview invitation", "certificate": "Certificate"}.get(report.signed.doc, report.signed.doc) }}</dd>{% endif %}
-          {% for label, value in [("Name", report.signed.name), ("Role", report.signed.role), (report.signed.doc == "interview" and "Interview date" or "Start date", report.signed.start | nice_date), ("Pay", report.signed.pay)] %}
+          {% for label, value in [("Name", report.signed.name), ("Role", report.signed.role), ({"interview": "Interview date", "certificate": "Completed on"}.get(report.signed.doc, "Start date"), report.signed.start | nice_date), ("Pay", report.signed.pay if report.signed.doc != "certificate" else None)] %}
             {% if value %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endif %}
           {% endfor %}
         </dl>

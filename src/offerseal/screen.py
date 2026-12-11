@@ -19,6 +19,7 @@ from pydantic import BaseModel, Field, computed_field
 from pypdf import PdfReader
 from pypdf.errors import PdfReadError
 
+from offerseal import followup
 from offerseal.extract import ExtractError, OcrUnavailable, extract, page_text, read_docx, read_text, sniff
 from offerseal.text import normalise
 
@@ -280,6 +281,9 @@ class Screened(BaseModel):
     cgpa_ok: bool | None = None
     ocr: bool = False  # read from a photo or scan, so small mistakes are possible
     error: str | None = None
+    email: str | None = None  # contact details, only when names are shown (not in blind review)
+    phone: str | None = None
+    same_as: str | None = None  # the label of an earlier CV with the same text: sent twice
 
     @computed_field
     @property
@@ -359,12 +363,22 @@ def screen(cvs: list[tuple[str, bytes]], req: Requirements, *, blind: bool = Fal
     """Screen CVs given as (file name, bytes). With blind, file names are replaced by "CV 1", "CV 2"..."""
     results = []
     scans = 0
+    seen: dict[str, str] = {}
     for i, (name, data) in enumerate(cvs[:MAX_CVS], start=1):
         label = f"CV {i}" if blind else (name or f"CV {i}")
         try:
             read = cv_text(data, name, ocr=scans < MAX_OCR_CVS)
             scans += read.ocr
-            results.append(screen_text(read.text, req, label, None if blind else name, ocr=read.ocr))
+            result = screen_text(read.text, req, label, None if blind else name, ocr=read.ocr)
+            key = " ".join(read.text.lower().split())
+            if key and key in seen:
+                result.same_as = seen[key]
+            seen.setdefault(key, label)
+            if not blind:
+                found = followup.contacts(read.text)
+                result.email = next(iter(found["Email"]), None)
+                result.phone = next(iter(found["Phone"]), None)
+            results.append(result)
         except ExtractError as exc:
             results.append(Screened(label=label, file=None if blind else name, error=str(exc)))
     return Screening(requirements=req, results=rank(results))
@@ -373,7 +387,7 @@ def screen(cvs: list[tuple[str, bytes]], req: Requirements, *, blind: bool = Fal
 def csv_rows(screening: Screening) -> list[list[str]]:
     """The shortlist as rows for a spreadsheet, first row the headings."""
     req = screening.requirements
-    rows = [["Rank", "CV", "Must-haves", "Nice-to-haves", "CGPA", "Missing must-haves", "Note"]]
+    rows = [["Rank", "CV", "Must-haves", "Nice-to-haves", "CGPA", "Missing must-haves", "Email", "Phone", "Note"]]
     for i, r in enumerate(screening.results, start=1):
         rows.append(
             [
@@ -383,7 +397,11 @@ def csv_rows(screening: Screening) -> list[list[str]]:
                 f"{r.nice_found}/{len(req.nice)}" if not r.error else "",
                 "" if r.cgpa is None else f"{r.cgpa:g}",
                 "; ".join(r.missing),
-                r.error or ("Read from a photo or scan" if r.ocr else ""),
+                r.email or "",
+                r.phone or "",
+                r.error
+                or (f"Same text as {r.same_as}" if r.same_as else "")
+                or ("Read from a photo or scan" if r.ocr else ""),
             ]
         )
     return rows
