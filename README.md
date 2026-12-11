@@ -126,7 +126,8 @@ Three more optional extras:
 - [Business requirements (BRD)](https://github.com/vishnuatgit/OfferSeal/blob/main/docs/brd.md): the problem, the solution, requirements and phase one acceptance.
 - [Scope](https://github.com/vishnuatgit/OfferSeal/blob/main/docs/scope.md): the full design, the 22 checks built and 3 planned, privacy, measurement and the dated market check.
 - [hiring.json spec, draft 0.1](https://github.com/vishnuatgit/OfferSeal/blob/main/docs/hiring-json.md), with a [JSON Schema](https://github.com/vishnuatgit/OfferSeal/blob/main/docs/hiring.schema.json) and an [example](https://github.com/vishnuatgit/OfferSeal/blob/main/docs/examples/hiring.json).
-- [Architecture](https://github.com/vishnuatgit/OfferSeal/blob/main/docs/architecture.md): the code layout and how a check runs.
+- [For companies](https://github.com/vishnuatgit/OfferSeal/blob/main/docs/companies.md): sealing letters one at a time or from an HR system's CSV export, keys, and DigiLocker.
+- [Architecture](https://github.com/vishnuatgit/OfferSeal/blob/main/docs/architecture.md): the code layout, how a check runs, and every setting.
 - [Phase one plan](https://github.com/vishnuatgit/OfferSeal/blob/main/docs/phase-1-plan.md) and [build plan](https://github.com/vishnuatgit/OfferSeal/blob/main/docs/build-plan.md): what is done and what comes next.
 - [Data plan](https://github.com/vishnuatgit/OfferSeal/blob/main/docs/data-plan.md): how samples and fixtures are made, labelled and kept private.
 - [placements.json spec, draft 0.1](https://github.com/vishnuatgit/OfferSeal/blob/main/docs/placements-json.md): a college's recruiter list.

@@ -437,6 +437,48 @@ const sizeText = (bytes) => bytes < MB ? `${Math.max(1, Math.round(bytes / 1024)
     });
   }
 
+  // History, opt in: a short list of past results in this browser only (localStorage). Only the headline,
+  // warning names and company are kept, never the offer's text, and nothing is sent anywhere.
+  const HISTORY = "offerseal-history", HISTORY_ON = "offerseal-history-on";
+  const pastResults = () => { try { return JSON.parse(localStorage.getItem(HISTORY) || "[]"); } catch { return []; } };
+  const historyOpt = document.querySelector("[data-history]");
+  if (historyOpt) {
+    historyOpt.hidden = false;
+    const box = historyOpt.querySelector("[data-history-on]");
+    const entry = { ...JSON.parse(historyOpt.dataset.history), at: new Date().toISOString() };
+    const keep = () => localStorage.setItem(HISTORY, JSON.stringify([entry, ...pastResults()].slice(0, 30)));
+    box.checked = localStorage.getItem(HISTORY_ON) === "1";
+    if (box.checked) keep();
+    box.addEventListener("change", () => {
+      if (box.checked) { localStorage.setItem(HISTORY_ON, "1"); keep(); } else localStorage.removeItem(HISTORY_ON);
+    });
+  }
+  const historyList = document.querySelector("[data-history-list]");
+  if (historyList) {
+    const items = pastResults();
+    const ol = historyList.querySelector("[data-history-items]");
+    for (const item of items) {
+      const li = document.createElement("li");
+      const when = document.createElement("span");
+      when.className = "small muted";
+      when.textContent = new Date(item.at).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+      const what = document.createElement("strong");
+      const who = String(item.company || "").replace(/\.$/, "") || (item.kind === "recruiter" ? "A recruiter" : "An offer");
+      what.textContent = [who, item.headline === "Not signed" ? "" : item.headline].filter(Boolean).join(": ");
+      const signs = document.createElement("span");
+      signs.textContent = item.signs && item.signs.length ? `${item.warnings}: ${item.signs.join(", ")}` : item.warnings;
+      li.append(when, what, signs);
+      ol.append(li);
+    }
+    historyList.hidden = !items.length;
+    historyList.querySelector("[data-history-clear]").addEventListener("click", () => {
+      localStorage.removeItem(HISTORY); historyList.hidden = true;
+    });
+    historyList.querySelector("[data-history-off]").addEventListener("click", () => {
+      localStorage.removeItem(HISTORY); localStorage.removeItem(HISTORY_ON); historyList.hidden = true;
+    });
+  }
+
   // The screener's decision and notes for each CV: kept in this page and written into the spreadsheet you
   // download or copy. Nothing is sent. Cells are quoted as Python's csv module does, and never start a formula.
   const sheet = document.getElementById("screen-csv");
@@ -612,13 +654,14 @@ const sizeText = (bytes) => bytes < MB ? `${Math.max(1, Math.round(bytes / 1024)
   toggle.addEventListener("click", () => {
     const next = order[(order.indexOf(current()) + 1) % order.length];
     try {
-      if (next === "system") localStorage.removeItem("hp-theme");
-      else localStorage.setItem("hp-theme", next);
+      if (next === "system") localStorage.removeItem("offerseal-theme");
+      else localStorage.setItem("offerseal-theme", next);
     } catch (e) { /* storage blocked: the choice lasts for this page only */ }
     const apply = () => {
       if (next === "system") delete root.dataset.theme;
       else root.dataset.theme = next;
       render();
+      if (globalThis.offersealThemeBar) globalThis.offersealThemeBar();
     };
     // A soft cross-fade between themes where the browser can, instead of a flash.
     if (document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -660,13 +703,13 @@ const sizeText = (bytes) => bytes < MB ? `${Math.max(1, Math.round(bytes / 1024)
   // Frequency of use: open on whichever way this browser used last (kept only in this browser).
   if (!document.querySelector(".notice-error")) {
     try {
-      const last = localStorage.getItem("hp-mode");
+      const last = localStorage.getItem("offerseal-mode");
       if (last === "pdf") radios[1].checked = true;
     } catch (e) { /* storage blocked: start on Paste text */ }
   }
   for (const radio of radios) {
     radio.addEventListener("change", () => {
-      try { localStorage.setItem("hp-mode", radio.value); } catch (e) { /* storage blocked */ }
+      try { localStorage.setItem("offerseal-mode", radio.value); } catch (e) { /* storage blocked */ }
     });
   }
 
@@ -872,13 +915,8 @@ document.addEventListener("touchstart", () => {}, { passive: true });
     if (code.length > 4096) throw new Error("The details are too long for a QR code. Shorten the role or pay text.");
     return { claims, link: `${location.origin}/v#${code}` };
   };
-  const qrBlob = async (link) => {
-    const response = await fetch("/api/v1/qr", {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ link }),
-    });
-    if (!response.ok) throw new Error("The QR code couldn't be drawn. Try again in a minute.");
-    return response.blob();
-  };
+  // Drawn here (static/qr.js), so the signed link is never sent anywhere to make its picture.
+  const qrBlob = (link) => window.OfferSealQR.png(link);
   const slug = (text) => String(text || "letter").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "letter";
   const save = (blob, name) => {
     const link = document.createElement("a");
@@ -1054,16 +1092,14 @@ document.addEventListener("touchstart", () => {}, { passive: true });
         sealed.push({ details, link });
         list.push([details.name, details.role, details.start, details.pay, claims.jti, link]);
       }
-      status.textContent = "Drawing the QR codes…";
-      const response = await fetch("/api/v1/qr/batch", {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ links: sealed.map((s) => s.link) }),
-      });
-      if (!response.ok) throw new Error(response.status === 429 ? "Too many requests just now. Try again in a minute." : "The QR codes couldn't be drawn. Try again in a minute.");
-      const { images } = await response.json();
-      const files = sealed.map((s, i) => ({
-        name: `${String(i + 1).padStart(3, "0")}-${slug(s.details.name)}.png`,
-        data: Uint8Array.from(atob(images[i]), (c) => c.charCodeAt(0)),
-      }));
+      const files = [];
+      for (const [i, s] of sealed.entries()) {
+        status.textContent = `Drawing QR code ${i + 1} of ${sealed.length}…`;
+        files.push({
+          name: `${String(i + 1).padStart(3, "0")}-${slug(s.details.name)}.png`,
+          data: new Uint8Array(await (await qrBlob(s.link)).arrayBuffer()),
+        });
+      }
       files.push({ name: "links.csv", data: utf8("﻿" + list.map(csvLine).join("\r\n") + "\r\n") });
       save(zip(files), "offerseal-letters.zip");
       status.textContent = `Sealed ${rows.length} letters. The ZIP has a QR code for each and links.csv with every link.`;

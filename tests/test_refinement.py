@@ -55,7 +55,7 @@ def test_telegram_never_crashes_on_odd_secrets_or_messages(bot):
     good = {"X-Telegram-Bot-Api-Secret-Token": "s3cret-for-tests-only"}
     assert bot.post("/telegram/é", json={}, headers=good).status_code == 404
     odd_header = {"X-Telegram-Bot-Api-Secret-Token": "é".encode()}
-    assert bot.post("/telegram/s3cret-for-tests-only", json={}, headers=odd_header).status_code == 404
+    assert bot.post("/telegram", json={}, headers=odd_header).status_code == 404
     for message in (
         {"photo": ["x", 5, None]},
         {"photo": [{"file_id": 7}]},
@@ -64,7 +64,7 @@ def test_telegram_never_crashes_on_odd_secrets_or_messages(bot):
         {"text": ["a"]},
     ):
         body = {"message": {"message_id": 1, "chat": {"id": 3}, **message}}
-        assert bot.post("/telegram/s3cret-for-tests-only", json=body, headers=good).status_code < 500
+        assert bot.post("/telegram", json=body, headers=good).status_code < 500
 
 
 def test_stamp_checks_the_link_first(client):

@@ -32,18 +32,22 @@ def bot(demo, monkeypatch):
     return TestClient(create_app(files=StaticCompanyFiles({demo.domain: demo.file}), demo=demo))
 
 
-def send(client, message, secret=SECRET, header=SECRET):
+def send(client, message, header=SECRET):
     return client.post(
-        f"/telegram/{secret}",
+        "/telegram",
         json={"update_id": 1, "message": message},
         headers={"X-Telegram-Bot-Api-Secret-Token": header},
     )
 
 
-def test_unknown_without_both_secrets(bot, demo, monkeypatch):
+def test_unknown_without_the_header_secret(bot, demo, monkeypatch):
     msg = {"message_id": 1, "chat": {"id": 7}, "text": "hi"}
     assert send(bot, msg, header="wrong").status_code == 404
-    assert send(bot, msg, secret="wrong-but-long-enough").status_code == 404
+    assert send(bot, msg, header="").status_code == 404
+    # The secret is never in the address any more: the old path form is simply not found.
+    assert (
+        bot.post(f"/telegram/{SECRET}", json={}, headers={"X-Telegram-Bot-Api-Secret-Token": SECRET}).status_code == 404
+    )
     monkeypatch.delenv("TELEGRAM_BOT_TOKEN")
     no_bot = TestClient(create_app(files=StaticCompanyFiles({demo.domain: demo.file}), demo=demo))
     assert send(no_bot, msg).status_code == 404
@@ -88,7 +92,7 @@ def test_help_and_things_it_ignores(bot):
     assert "I can read PDFs" in send(bot, odd).json()["text"]
     assert (
         bot.post(
-            f"/telegram/{SECRET}", json={"edited_message": {}}, headers={"X-Telegram-Bot-Api-Secret-Token": SECRET}
+            "/telegram", json={"edited_message": {}}, headers={"X-Telegram-Bot-Api-Secret-Token": SECRET}
         ).status_code
         == 200
     )

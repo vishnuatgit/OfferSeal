@@ -28,6 +28,10 @@ The first release: proof first, warning signs second.
 - Internship certificates can be sealed: they show the completion date and no pay. Keys can be limited to certificates.
 - Check a published hiring.json at `/companies/check`: what candidates' checks will see, and what could be better.
 - The CV screener flags a CV sent twice, and shows each CV's email and phone when names are shown.
+- QR codes are drawn in the browser on `/sign`, for one letter or a whole CSV, so sealing sends nothing to the server (`static/qr.js`, checked module for module against segno). Only stamping a PDF still uses the server.
+- A notice when the key that signed a letter is new (added in the last two weeks), asking the student to confirm with the company: a hijacked website would serve a new key.
+- The CV screener also marks a CV that is nearly the same as an earlier one (the same CV saved again, or lightly edited).
+- `docs/companies.md`: sealing one letter, a batch from an HR system's CSV export, rotating keys, and how OfferSeal and DigiLocker fit together.
 
 **For placement cells**
 - `placements.json`: a college's list of campus recruiters and the domains each wrote from, at `/.well-known/placements.json` on the college's own website (spec draft 0.1). No student data.
@@ -80,7 +84,11 @@ The first release: proof first, warning signs second.
 - The About page lists exactly what is kept (counts only, IP addresses in memory for a minute) and says OfferSeal is not linked to any company it names; `docs/legal.md` covers licences, company names, synthetic data and personal data.
 - Fixes from the backend audit: a letter sealed today is kept in the tests, so a library update that would stop sealed letters verifying fails CI; the About page names every outside service (DuckDuckGo, Wikidata, domain registries, company websites, Groq, Telegram) and a test keeps it complete; "Was this right?" keeps working after a restart (`OFFERSEAL_SECRET`); AI use is counted only when a model answers, and a model that is down passes the request to the next; an unexpected error shows a plain page and logs only its type; a batch of QR codes counts one request per 20 links.
 - Students and companies each get their own menu (students: check an offer, verify a letter, check a recruiter, check your CV; companies: overview, check your hiring.json, seal letters, screen CVs), with one switch between them, on phones too. The offer form shows the company website field instead of folding it away, and says beside the button that nothing is saved. Every result says how much was checked: how many checks applied, how many found warning signs, how many couldn't be verified.
-- Named HireProof until 10 Dec 2026; renamed because other projects use that name.
+- Renamed to OfferSeal on 10 Dec 2026, because other projects used the earlier working name.
+- An opt-in list of past results on the home page, kept in the browser only (the headline and warning names, never the offer).
+- The CV check counts pictures in Word files too, and the API takes the CV as a file (`/api/v1/ats/file`).
+- The Telegram webhook takes its secret only in Telegram's header, never in the address, so it can't appear in proxy logs.
+- Customers of shared hosts (`alice.github.io`, `bob.onrender.com`) count as different sites in the domain checks.
 - 55 synthetic samples, 10 of them in Hinglish or Hindi and 5 screenshots, and an accuracy gate in CI with fixed floors (at least 90% of scams warned about, at most 5% of genuine offers flagged). Results are shown for each language and form.
 - Photos and scans are passed to Tesseract through a pipe, so nothing is written to disk. OCR text gets its rupee sign back (Tesseract often reads ₹ as H) and wrapped sentences joined.
 - Names and roles in a signed letter match only as whole words ("Ravi" no longer matches "Ravindra"), and a letter that signs too little to tie it to one person gets a caution.

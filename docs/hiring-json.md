@@ -134,6 +134,7 @@ A verifier MUST do these steps in order and stop at the first failure:
 - **The trust anchor is the domain.** A valid signature from `examp1e-careers.in` is still valid. Verifiers SHOULD show the domain in large type and run look-alike and domain-age checks on it.
 - **Copied codes.** A genuine code can be pasted onto another letter. Verifiers SHOULD show the signed name and ask "Is this your name?", and compare with the letter's text when they can.
 - **Private keys** stay on the company's own computer. Revoke a leaked key in the file and make a new one.
+- **The file itself is not signed.** Someone who takes over the company's web host or DNS can add their own key. Verifiers SHOULD say when the signing key is new (its `from` date, or when the verifier first saw it in a file it already knew, is within the last 14 days) and ask the reader to confirm with the company. Companies SHOULD add a new key a little before they need it.
 
 ## 5. Test vectors
 

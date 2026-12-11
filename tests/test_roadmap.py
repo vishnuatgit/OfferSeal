@@ -2,6 +2,7 @@
 
 import re
 import time
+from pathlib import Path
 
 import pytest
 
@@ -361,3 +362,201 @@ def test_the_check_says_so_without_the_model(monkeypatch, capsys):
     monkeypatch.setattr(meaning_check.meaning, "encoder", lambda: None)
     assert meaning_check.main([]) == 0 and meaning_check.main(["--gate"]) == 1
     assert "not installed" in capsys.readouterr().out
+
+
+# ---- P3 polish: shared hosts, Word pictures, Telegram secret ------------------------------------------------------
+
+
+def test_customers_of_a_shared_host_are_different_sites():
+    from offerseal.employer import compare
+    from offerseal.proof.domains import registrable, site
+    from offerseal.report import CompanyMatch
+
+    assert site("alice.github.io") != site("bob.github.io") and site("careers.example.co.in") == "example.co.in"
+    assert registrable("alice.github.io") == "github.io"  # domain age still asks the registry about github.io
+    m = CompanyMatch(named="Acme", search_url="", domain="acme.github.io", domains=["acme.github.io"])
+    assert compare(m, ["scam.github.io"]).agrees == "differs"
+    assert compare(m, ["jobs.acme.github.io"]).agrees == "same"
+
+
+def test_word_cv_pictures_are_counted():
+    import io
+    import zipfile
+
+    from offerseal.ats import docx_pictures
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("word/document.xml", "<w:document/>")
+        z.writestr("word/media/image1.png", b"x")
+        z.writestr("word/media/image2.jpeg", b"x")
+        z.writestr("word/media/notes.txt", b"x")
+    assert docx_pictures(buf.getvalue()) == 2 and docx_pictures(b"not a zip") == 0
+
+
+def test_the_cv_api_takes_a_file(client):
+    cv = b"Asha Rao\nasha@example.in\n\nSkills\nPython, SQL\n\nProjects\n"
+    cv += b"Sales dashboard: SQL queries and Python charts.\n"
+    r = client.post(
+        "/api/v1/ats/file",
+        files={"cv": ("cv.txt", cv, "text/plain")},
+        data={"job_description": "Must have: Python, SQL"},
+    )
+    assert r.status_code == 200 and r.json()["match"] is not None
+    assert (
+        client.post(
+            "/api/v1/ats/file", files={"cv": ("cv.txt", cv, "text/plain")}, data={"job_description": " "}
+        ).status_code
+        == 422
+    )
+    assert (
+        client.post(
+            "/api/v1/ats/file",
+            files={"cv": ("a.pdf", b"%PDF-1.4 broken", "application/pdf")},
+            data={"job_description": "Python"},
+        ).status_code
+        == 422
+    )
+    # The JSON form is unchanged.
+    assert client.post("/api/v1/ats", json={"cv_text": cv.decode(), "job_description": "Python"}).status_code == 200
+
+
+def test_a_resaved_or_lightly_edited_cv_is_marked_nearly_the_same():
+    from offerseal import screen
+
+    base = (
+        "Asha Rao, Bengaluru. B.Tech Computer Science 2027, CGPA 8.4. Skills: Python, SQL, Power BI, Excel, Git. "
+        "Projects: built a sales dashboard for a local store that tracked weekly revenue and stock levels; wrote "
+        "SQL queries to clean three years of orders; made a library app for 400 students with search and "
+        "reminders. Internship: data analyst intern at a retail startup for two months, preparing weekly reports "
+        "for the founders and automating them with Python scripts. Activities: coding club lead, hackathon finalist."
+    )
+    edited = base.replace("two months", "three months")
+    other = (
+        "Ravi Kumar, Pune. Diploma in Mechanical Engineering 2026. Skills: AutoCAD, SolidWorks, quality checks, "
+        "lathe operation, team work. Projects: designed a gear box for a college go-kart; measured parts on a "
+        "coordinate measuring machine during training at a component factory for six weeks; prepared inspection "
+        "reports for the supervisor. Activities: NSS volunteer, college football team, blood donation camps."
+    )
+    req = screen.requirements_from("Python\nSQL", "", None)
+    cvs = [("asha.txt", base.encode()), ("asha-copy.txt", edited.encode()), ("ravi.txt", other.encode())]
+    by = {r.label: r for r in screen.screen(cvs, req).results}
+    assert by["asha-copy.txt"].similar_to == "asha.txt" and by["asha-copy.txt"].same_as is None
+    assert by["ravi.txt"].similar_to is None and by["asha.txt"].similar_to is None
+    assert "Nearly the same text as asha.txt" in screen.csv_text(screen.screen(cvs, req))
+
+
+def test_the_history_entry_keeps_the_headline_never_the_offer(client):
+    import json
+    from html import unescape
+
+    secret = "Pay the registration fee of Rs 1,500 to Mr Unique Zyxwv on UPI"
+    html = client.post("/check", data={"text": secret}).text
+    entry = json.loads(unescape(re.search(r"data-history='([^']*)'", html).group(1)))
+    assert entry["warnings"] == "Serious warning signs" and entry["signs"]
+    assert "Zyxwv" not in json.dumps(entry) and "1,500" not in json.dumps(entry)
+    assert "data-history-list" in client.get("/").text
+
+
+QR_JS = Path(__file__).resolve().parents[1] / "src" / "offerseal" / "web" / "static" / "qr.js"
+
+
+def _js_matrices(texts, mask=None):
+    import json
+    import shutil
+    import subprocess
+
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("Node.js is not installed")
+    script = (
+        "const fs = require('fs'), vm = require('vm');"
+        "vm.runInThisContext(fs.readFileSync(process.argv[1], 'utf8'));"
+        "const texts = JSON.parse(fs.readFileSync(0, 'utf8'));"
+        f"const mask = {json.dumps(mask)};"
+        "process.stdout.write(JSON.stringify(texts.map((t) => {"
+        "  const q = OfferSealQR.matrix(t, mask === null ? undefined : mask);"
+        "  return { version: q.version, rows: q.modules.map((r) => r.map(Number).join('')) }; })));"
+    )
+    done = subprocess.run(  # noqa: S603 - a fixed script and the repo's own file
+        [node, "-e", script, str(QR_JS)], input=json.dumps(texts), capture_output=True, text=True, encoding="utf-8"
+    )
+    assert done.returncode == 0, done.stderr[-500:]
+    return json.loads(done.stdout)
+
+
+def test_the_browser_qr_matches_segno_module_for_module():
+    """At full capacity (no pad bytes) the page's QR code is exactly the server's, for every version and mask.
+    Below it, segno adds an extra zero byte that the standard doesn't (decoders skip both), so those are read."""
+    import segno
+    from segno import consts
+
+    texts = []
+    for v in range(1, 41):
+        bits = consts.SYMBOL_CAPACITY[v][consts.ERROR_LEVEL_M]
+        texts.append(
+            ("https://offerseal.example/v#" + "eyJhbGciOiJFZERTQSJ9-_" * 120)[: (bits - 4 - (8 if v <= 9 else 16)) // 8]
+        )
+    for mask in (0, 3, 5, 7):
+        for t, got in zip(texts, _js_matrices(texts, mask), strict=True):
+            want = segno.make(t, error="m", boost_error=False, micro=False, mask=mask, mode="byte")
+            assert got["version"] == want.version
+            assert got["rows"] == ["".join(map(str, row)) for row in want.matrix], (want.version, mask)
+
+
+def test_the_browser_qr_reads_back_at_any_length():
+    import zxingcpp
+    from PIL import Image
+
+    texts = ["a", "Asha Rao — ₹25,000 é", "https://offerseal.example/v#eyJhbGciOiJFZERTQSJ9.e30.sig"]
+    texts += [("https://offerseal.example/v#" + "eyJhbGciOiJFZERTQSJ9-_" * 120)[:n] for n in (90, 300, 640, 1200, 2000)]
+    for t, got in zip(texts, _js_matrices(texts), strict=True):
+        n, scale = len(got["rows"]), 4
+        img = Image.new("L", ((n + 8) * scale, (n + 8) * scale), 255)
+        for y, row in enumerate(got["rows"]):
+            for x, c in enumerate(row):
+                if c == "1":
+                    img.paste(0, ((x + 4) * scale, (y + 4) * scale, (x + 5) * scale, (y + 5) * scale))
+        found = zxingcpp.read_barcodes(img)
+        assert found and found[0].text == t, (len(t), got["version"])
+
+
+# ---- CR-5: a notice when the signing key is new -----------------------------------------------------------------
+
+
+def _with_key_from(demo, day):
+    data = demo.file.model_dump(by_alias=True)
+    for key in data["keys"]:
+        key["from"] = day
+    return HiringFile.model_validate(data)
+
+
+def test_a_key_added_in_the_last_two_weeks_gets_a_notice_not_a_warning(demo):
+    from datetime import date, timedelta
+
+    recent = (date.today() - timedelta(days=3)).isoformat()
+    report, checks = run(demo, file=_with_key_from(demo, recent), iat=int(time.time()))
+    sig = checks["signature"]
+    assert sig.status == Status.PASSED and report.proof.kind == "signed"
+    assert any(f"The key is new: it was added on {recent}" in n for n in sig.notes)
+    assert any("added recently" in s for s in report.next_steps)
+    old = (date.today() - timedelta(days=60)).isoformat()
+    report, checks = run(demo, file=_with_key_from(demo, old), iat=int(time.time()))
+    assert not checks["signature"].notes and not any("added recently" in s for s in report.next_steps)
+
+
+def test_a_key_that_appears_in_a_file_this_server_already_knew_is_new(demo, monkeypatch):
+    from offerseal.proof import company
+
+    files = company.OnlineCompanyFiles(ttl=0, url_for=lambda d: d, parse=lambda raw: raw)
+    first = _with_key_from(demo, "2020-01-01")
+    data = first.model_dump(by_alias=True)
+    data["keys"] = [dict(data["keys"][0], kid="older-key")]
+    answers = iter([HiringFile.model_validate(data), first])
+    monkeypatch.setattr(files.fetcher, "get", lambda url: next(answers))
+    clock = iter([1_000_000.0, 1_000_000.0 + 2 * 86_400])
+    monkeypatch.setattr(company.time, "time", lambda: next(clock))
+    files.get(demo.domain)  # day 0: only "older-key"
+    files.get(demo.domain)  # two days later: the signing key has appeared
+    assert files.key_added(demo.domain, KID) == 1_000_000.0 + 2 * 86_400
+    assert files.key_added(demo.domain, "older-key") is None

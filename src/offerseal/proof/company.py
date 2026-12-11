@@ -132,6 +132,9 @@ class OnlineCompanyFiles:
         self.fetches = 0
         self._cache: dict[str, tuple[float, HiringFile]] = {}
         self._lock = threading.Lock()
+        # When this server first saw each domain's file, and each key in it (wall-clock seconds). Kept in memory
+        # only, so it starts again after a restart; it holds public keys' IDs, never anything a student sent.
+        self._seen: dict[str, tuple[float, dict[str, float]]] = {}
 
     def get(self, domain: str) -> HiringFile:
         if domain in self.local:
@@ -151,4 +154,20 @@ class OnlineCompanyFiles:
             if len(self._cache) > 256:
                 self._cache.clear()
             self._cache[domain] = (now, file)
+            if len(self._seen) > 2000:
+                self._seen.clear()
+            clock = time.time()
+            first, kids = self._seen.setdefault(domain, (clock, {}))
+            for key in getattr(file, "keys", []):
+                kids.setdefault(key.kid, clock)
         return file
+
+    def key_added(self, domain: str, kid: str) -> float | None:
+        """When a key appeared in a domain's file, if this server had already seen that file a day or more
+        without it: a key added since is what someone who took over the company's site would add."""
+        with self._lock:
+            first, kids = self._seen.get(domain, (None, {}))
+        added = kids.get(kid)
+        if first is None or added is None or added - first < 86_400:
+            return None
+        return added

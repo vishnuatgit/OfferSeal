@@ -55,7 +55,7 @@
             {% if req.nice %}<span><strong>{{ r.nice_found }}/{{ req.nice | length }}</strong> nice</span>{% endif %}
             {% if req.min_cgpa is not none %}<span class="{{ r.cgpa_ok == false and 'below' or '' }}">{% if r.cgpa is not none %}CGPA <strong>{{ '%g' % r.cgpa }}</strong>{% else %}CGPA not found{% endif %}</span>{% endif %}
             {% if r.ocr %}<span class="tag" title="Read from a photo or scan, so small mistakes are possible">from image</span>{% endif %}
-            {% if r.same_as %}<span class="tag tag-warn">same as {{ r.same_as }}</span>{% endif %}
+            {% if r.same_as %}<span class="tag tag-warn">same as {{ r.same_as }}</span>{% elif r.similar_to %}<span class="tag tag-warn">nearly the same as {{ r.similar_to }}</span>{% endif %}
           </span>
           {% endif %}
         </summary>
@@ -84,7 +84,7 @@
           {% endif %}
           {% if r.ocr %}<p class="small muted">Read from a photo or scan, so a word may be misread. Open the file if something looks off.</p>{% endif %}
           {% if r.email or r.phone %}<p class="small">Contact: {% if r.email %}<a href="mailto:{{ r.email }}">{{ r.email }}</a>{% endif %}{% if r.email and r.phone %} · {% endif %}{% if r.phone %}<a href="tel:{{ r.phone | replace(' ', '') }}">{{ r.phone }}</a>{% endif %}</p>{% endif %}
-          {% if r.same_as %}<p class="small muted">This CV has the same text as {{ r.same_as }}: it was probably sent twice.</p>{% endif %}
+          {% if r.same_as %}<p class="small muted">This CV has the same text as {{ r.same_as }}: it was probably sent twice.</p>{% elif r.similar_to %}<p class="small muted">This CV has nearly the same words as {{ r.similar_to }}: probably the same CV saved again or slightly edited. Compare the two before you count them as two people.</p>{% endif %}
           {% if r.words < 80 %}<p class="small muted">This CV is short ({{ r.words }} words), so it may say less than the person knows.</p>{% endif %}
         </div>
         {% endif %}

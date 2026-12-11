@@ -8,7 +8,7 @@ from datetime import date
 from offerseal.checks import Context, quote, register, result
 from offerseal.checks.signs import contact_emails, contact_phones, fee_evidence
 from offerseal.data import load
-from offerseal.proof.domains import registrable, within
+from offerseal.proof.domains import site, within
 from offerseal.proof.jws import CODE_IN_TEXT
 from offerseal.report import CheckResult, Evidence, Severity, Status
 from offerseal.text import digits, fold, has_words, host_of, links, phone_key, sentence_at
@@ -46,6 +46,13 @@ def signature(ctx: Context) -> CheckResult:
                 "changed after it was made."
             )
         return result("signature", title, Status.WARNING, severity=Severity.SERIOUS, reason=p.reason, why=why)
+    if p.status == Status.PASSED and p.new_key:
+        note = (
+            f"{p.reason} The key is new: it was added on {p.new_key}. Companies add keys from time to time, but a "
+            "key added in the last two weeks is also what someone who took over the company's website would add, "
+            "so confirm this offer through contact details on the company's own website."
+        )
+        return result("signature", title, p.status, reason=p.reason, notes=[note])
     return result("signature", title, p.status, reason=p.reason)
 
 
@@ -270,7 +277,7 @@ def official_channels(ctx: Context) -> CheckResult:
         host = host_of(m.group(0))
         if CODE_IN_TEXT.search(m.group(0)):
             continue  # a verify link: any verifier may carry the code
-        if host and not within(host, site_domains) and registrable(host) not in site_domains:
+        if host and not within(host, site_domains) and site(host) not in site_domains:
             caution.append(quote(text, m.start(), m.end(), f"{host} is not a site listed in the company's hiring file"))
     for c in ctx.doc.contacts:
         value = c.value.strip()

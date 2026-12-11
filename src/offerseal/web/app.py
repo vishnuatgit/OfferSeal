@@ -281,7 +281,7 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
     async def rate_limit(request: Request, call_next):
         path = request.url.path
         # POSTs, and college pages, which may fetch a college's list from its website.
-        if (request.method == "POST" and not path.startswith("/telegram/")) or path.startswith("/college/"):
+        if (request.method == "POST" and path != "/telegram") or path.startswith("/college/"):
             ip = client_ip(
                 request.client.host if request.client else None, request.headers.getlist("x-forwarded-for"), trusted
             )
@@ -306,7 +306,7 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
         """A bug's answer: a plain page, or JSON for the API. The log gets the error's type only, because an
         error's message or traceback could quote what a visitor sent."""
         request = Request(scope)
-        path = "/telegram/…" if request.url.path.startswith("/telegram/") else request.url.path[:100]
+        path = request.url.path[:100]
         log.error("unexpected error %s on %s %s", type(exc).__name__, request.method, path)
         if request.url.path.startswith("/api/"):
             return JSONResponse({"error": "Something went wrong on our side. Try again."}, status_code=500)
@@ -780,6 +780,40 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
         stats.add("ats.api")
         return report
 
+    @app.post("/api/v1/ats/file")
+    async def api_ats_file(cv: UploadFile = File(...), job_description: str = Form(...), region: str = Form("auto")):
+        """The same check with the CV as a file (PDF, Word, text or an image), read in memory like the page's."""
+        if not job_description.strip() or len(job_description) > MAX_JD:
+            return JSONResponse({"error": f"Send job_description, up to {MAX_JD:,} characters."}, status_code=422)
+        data = await cv.read(screen.MAX_CV_BYTES + 1)
+        if not data:
+            return JSONResponse({"error": "Send the CV as a file in the 'cv' field."}, status_code=422)
+        try:
+            await asyncio.wait_for(reading.acquire(), timeout=READ_QUEUE_SECONDS)
+        except TimeoutError:
+            return JSONResponse({"error": "Busy reading other files. Try again in a minute."}, status_code=503)
+        try:
+            text, images, ocr, kind, lay = await run_in_threadpool(ats.read_cv, data, cv.filename or "")
+        except ExtractError as exc:
+            return JSONResponse({"error": str(exc)}, status_code=422)
+        finally:
+            reading.release()
+            del data
+        encode = await run_in_threadpool(meaning.encoder)
+        report = await run_in_threadpool(
+            ats.scan,
+            text,
+            job_description,
+            images=images,
+            ocr=ocr,
+            encode=encode,
+            region=region if region in ("india", "abroad") else "auto",
+            file_kind=kind,
+            file_layout=lay,
+        )
+        stats.add("ats.api")
+        return report
+
     @app.get("/companies", response_class=HTMLResponse)
     def companies(request: Request, key: str = "", kid: str = ""):
         """`key` and `kid` come from the sign page: the public key it just made, to put in hiring.json."""
@@ -874,17 +908,13 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
     app.state.telegram_bot = telegram.Bot(tg_token) if tg_token and len(tg_secret) >= 16 else None
     chats = RateLimiter(10, 60)
 
-    @app.post("/telegram/{secret}")
-    async def telegram_hook(secret: str, request: Request):
-        """Telegram's webhook. Unknown without the secret in both the address and the header."""
+    @app.post("/telegram")
+    async def telegram_hook(request: Request):
+        """Telegram's webhook. Unknown without the secret in Telegram's own header: never in the address, which
+        proxies and access logs can record."""
         header = request.headers.get("x-telegram-bot-api-secret-token", "")
         bot = app.state.telegram_bot
-        expected = tg_secret.encode()
-        if (
-            not bot
-            or not hmac.compare_digest(secret.encode(), expected)
-            or not hmac.compare_digest(header.encode(), expected)
-        ):
+        if not bot or not hmac.compare_digest(header.encode(), tg_secret.encode()):
             return Response(status_code=404)
         try:
             message = (await request.json()).get("message") or {}

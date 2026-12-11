@@ -229,6 +229,11 @@
         <button class="btn btn-ghost btn-sm" type="button" data-answer="yes">Yes</button>
         <button class="btn btn-ghost btn-sm" type="button" data-answer="no">No</button>
       </div>
+      {% set signs = [] %}{% for c in warnings if c.status == "warning" %}{% set _ = signs.append(titles.get(c.id, c.title)) %}{% endfor %}
+      {% set entry = {"kind": mode or "offer", "headline": mode == "recruiter" and "Recruiter check" or report.proof.text, "warnings": wk == "none" and "No warning signs found" or report.warnings.text, "signs": signs[:4], "company": (report.company and (report.company.label or report.company.named)) or (report.signed and report.signed.iss) or ""} %}
+      <label class="history-opt small no-print" data-history='{{ entry | tojson }}' hidden>
+        <input type="checkbox" data-history-on> Keep a list of my results on this device only. Only the headline is kept, never the offer, and it's never sent.
+      </label>
       <p class="disclaimer">{{ report.disclaimer }} Nothing you sent was stored.</p>
     </aside>
   </div>

@@ -25,7 +25,7 @@ def main(argv: list[str]) -> int:
         return 2
     body = json.dumps(
         {
-            "url": f"{argv[1].rstrip('/')}/telegram/{secret}",
+            "url": f"{argv[1].rstrip('/')}/telegram",
             "secret_token": secret,
             "allowed_updates": ["message"],
             "drop_pending_updates": True,
