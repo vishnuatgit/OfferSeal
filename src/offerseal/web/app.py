@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import hmac
 import json
 import logging
 import os
@@ -29,6 +30,7 @@ from offerseal.data import sample as find_sample
 from offerseal.data import samples as all_samples
 from offerseal.extract import ExtractError, NothingFound, email_from_paste, extract, to_document
 from offerseal.lookups import Lookups, OnlineLookups
+from offerseal.online import FetchError
 from offerseal.proof import builder, qr, review
 from offerseal.proof.company import CompanyFileError, OnlineCompanyFiles
 from offerseal.proof.domains import plain_domain
@@ -36,6 +38,7 @@ from offerseal.proof.stamp import StampError
 from offerseal.proof.stamp import stamp as stamp_pdf
 from offerseal.report import Contact, Document, Report, Status
 from offerseal.text import EMAIL, PHONE, normalise
+from offerseal.web import hindi, telegram
 from offerseal.web.demo import Demo, make_demo
 from offerseal.web.security import BodyLimit, RateLimiter, SecurityHeaders, StaticCache, client_ip
 from offerseal.web.stats import Stats
@@ -221,7 +224,7 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
 
     @app.middleware("http")
     async def rate_limit(request: Request, call_next):
-        if request.method == "POST":
+        if request.method == "POST" and not request.url.path.startswith("/telegram/"):  # limited per chat instead
             ip = client_ip(
                 request.client.host if request.client else None, request.headers.getlist("x-forwarded-for"), trusted
             )
@@ -273,7 +276,9 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
 
     async def read_upload(file: UploadFile):
         """An upload's text and codes, read in a worker thread. Returns (extracted, problem)."""
-        data = await file.read(MAX_UPLOAD + 1)
+        return await read_data(await file.read(MAX_UPLOAD + 1), file.filename or "")
+
+    async def read_data(data: bytes, filename: str):
         if len(data) > MAX_UPLOAD:
             return None, ExtractError("The file is over 5 MB.")
         try:
@@ -281,7 +286,7 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
         except TimeoutError:
             return None, ExtractError("OfferSeal is busy reading other files. Try again in a minute.")
         try:
-            return await run_in_threadpool(extract, data, file.filename or ""), None
+            return await run_in_threadpool(extract, data, filename), None
         except ExtractError as exc:
             return None, exc
         finally:
@@ -291,6 +296,10 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
     @app.get("/", response_class=HTMLResponse)
     def home(request: Request):
         return page(request, "home.html", nav="check")
+
+    @app.get("/hi", response_class=HTMLResponse)
+    def home_hindi(request: Request):
+        return page(request, "hi.html", nav="check", hi=True)
 
     @app.get("/check")
     def check_again():
@@ -321,8 +330,10 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
         sample: str = Form(""),
         mode: str = Form(""),
         file: UploadFile | None = File(None),
+        lang: str = Form(""),
     ):
         error = None
+        hi = lang == "hi"
         # The form's switch shows either the text box or the upload area; use only the one that was showing.
         if mode == "text":
             file = None
@@ -344,7 +355,15 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
         if error:
             kept = text if mode != "pdf" and len(text) <= MAX_TEXT else ""  # don't make them paste it again
             return page(
-                request, "home.html", 400, nav="check", error=error, company=company[:253], mode=mode, text=kept
+                request,
+                "hi.html" if hi else "home.html",
+                400,
+                nav="check",
+                error=error,
+                company=company[:253],
+                mode=mode,
+                text=kept,
+                hi=hi,
             )
         company_domain = company or None
         doc = (
@@ -358,6 +377,9 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
             "report.html",
             report=report,
             mode="check",
+            hi=hi,
+            hi_titles=hindi.TITLES,
+            hi_headlines=hindi.HEADLINES,
             segments=highlight(normalise(doc.text), report),
             read_text=normalise(doc.text) if doc.ocr else None,
             sample_title=example["title"] if example else None,
@@ -653,6 +675,60 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
     def hiring_check_form(request: Request):
         return page(request, "hiring_check.html", nav="companies", domain="")
 
+    tg_token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+    tg_secret = os.environ.get("TELEGRAM_WEBHOOK_SECRET", "").strip()
+    app.state.telegram_bot = telegram.Bot(tg_token) if tg_token and len(tg_secret) >= 16 else None
+    chats = RateLimiter(10, 60)
+
+    @app.post("/telegram/{secret}")
+    async def telegram_hook(secret: str, request: Request):
+        """Telegram's webhook. Unknown without the secret in both the address and the header."""
+        header = request.headers.get("x-telegram-bot-api-secret-token", "")
+        bot = app.state.telegram_bot
+        if not bot or not hmac.compare_digest(secret, tg_secret) or not hmac.compare_digest(header, tg_secret):
+            return Response(status_code=404)
+        try:
+            message = (await request.json()).get("message") or {}
+        except (ValueError, AttributeError):
+            return Response(status_code=200)
+        chat = (message.get("chat") or {}).get("id") if isinstance(message, dict) else None
+        if not isinstance(chat, int):
+            return Response(status_code=200)  # not a message (an edit, a join...): nothing to answer
+        msg_id = message.get("message_id") if isinstance(message.get("message_id"), int) else None
+
+        def say(text: str) -> JSONResponse:
+            return JSONResponse(telegram.answer(chat, text, msg_id))
+
+        if not chats.allow(f"telegram:{chat}"):
+            return say("That's a lot of messages at once. Try again in a minute.")
+        text = str(message.get("text") or message.get("caption") or "")
+        if text.strip().lower().split("@")[0] in ("/start", "/help"):
+            return say(telegram.HELP)
+        found = telegram.pick_file(message)
+        if isinstance(found, str):
+            return say(found)
+        if found:
+            try:
+                data = await run_in_threadpool(bot.download, found[0])
+            except FetchError:
+                return say("I couldn't get that file from Telegram. Try sending it again, or paste the text.")
+            extracted, problem = await read_data(data, found[1])
+            del data
+            if problem:
+                return say(str(problem))
+            doc = to_document(extracted)
+        elif text.strip():
+            if len(text) > MAX_TEXT:
+                return say("That is too long. Send the offer itself.")
+            doc = Document(text=text, source="telegram")
+        else:
+            return say(telegram.HELP)
+        report = await run_in_threadpool(engine.run, doc, files, None, lookups)
+        stats.record(report, "telegram")
+        host = _demo_domain()
+        site = f"https://{host}/" if host != "demo.offerseal.test" else None
+        return say(telegram.reply_text(report, CHECK_TITLES, site))
+
     @app.post("/api/v1/feedback")
     def api_feedback(body: Feedback):
         """ "Was this result right?": a yes or a no, counted. Nothing about the offer is sent or kept."""
@@ -662,7 +738,7 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
     @app.get("/impact", response_class=HTMLResponse)
     def impact(request: Request):
         signs = sorted(stats.starting("signs.").items(), key=lambda kv: -kv[1])
-        offers = stats.get("checks.check") + stats.get("checks.api")
+        offers = sum(stats.get(f"checks.{way}") for way in ("check", "api", "telegram"))
         yes, no = stats.get("feedback.yes"), stats.get("feedback.no")
         numbers = {
             "offers": offers,

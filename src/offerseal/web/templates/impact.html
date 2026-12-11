@@ -13,7 +13,7 @@
     <div class="stat"><strong>{{ "{:,}".format(numbers.verified) }}</strong><span>signed letters verified</span></div>
     <div class="stat"><strong>{{ "{:,}".format(numbers.recruiters) }}</strong><span>recruiters checked</span></div>
     <div class="stat"><strong>{{ "{:,}".format(numbers.sealed) }}</strong><span>letters sealed by companies</span></div>
-    <div class="stat"><strong>{{ "{:,}".format(numbers.cvs) }}</strong><span>CVs screened, in {{ "{:,}".format(numbers.batches) }} batches</span></div>
+    <div class="stat"><strong>{{ "{:,}".format(numbers.cvs) }}</strong><span>CVs screened, in {{ "{:,}".format(numbers.batches) }} {{ numbers.batches == 1 and "batch" or "batches" }}</span></div>
     <div class="stat"><strong>{% if numbers.right is not none %}{{ numbers.right }}%{% else %}–{% endif %}</strong><span>said the result was right{% if numbers.answers %} ({{ "{:,}".format(numbers.answers) }} answers){% endif %}</span></div>
     <div class="stat"><strong>{{ "{:,}".format(numbers.shared) }}</strong><span>shared straight from a phone</span></div>
   </div>

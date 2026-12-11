@@ -1,0 +1,16 @@
+{% set wk = report.warnings.kind %}
+<section class="card hi-summary tone-{{ wk }}" lang="hi" aria-label="हिंदी में सार">
+  <p class="eyebrow">हिंदी में सार <span class="tag">बीटा</span></p>
+  <h2 class="h-md">{{ hi_headlines.get(wk, report.warnings.text) }}</h2>
+  {% if wk == "none" %}
+  <p>इसका मतलब यह नहीं कि ऑफ़र असली है। सिर्फ़ इतना कि धोखाधड़ी के आम संकेत इस टेक्स्ट में नहीं दिखे।</p>
+  {% elif wk in ("short", "unreadable") %}
+  <p>पूरा मैसेज या लेटर पेस्ट करें, या साफ़ स्क्रीनशॉट अपलोड करें।</p>
+  {% elif warnings %}
+  <ul>{% for c in warnings %}<li><strong>{{ hi_titles.get(c.id, c.title) }}</strong>{% if c.severity == "serious" %} (गंभीर){% endif %}</li>{% endfor %}</ul>
+  <p class="small muted">हर संकेत के नीचे (अंग्रेज़ी में) वे शब्द दिए गए हैं जिनसे वह मिला।</p>
+  {% endif %}
+  <p>कंपनी की अपनी वेबसाइट पर दिए नंबर या ईमेल से पुष्टि करें, ऑफ़र वाले मैसेज का जवाब देकर नहीं। नौकरी के लिए पैसे माँगना धोखाधड़ी का आम संकेत है।</p>
+  {% if report.complaint %}<p><strong>पैसे दे दिए या जानकारी शेयर कर दी?</strong> तुरंत 1930 पर कॉल करें या <a href="https://cybercrime.gov.in" rel="noopener" target="_blank">cybercrime.gov.in</a> पर शिकायत करें।</p>{% endif %}
+  <p class="small muted">यह कोई फ़ैसला नहीं है। आपकी भेजी कोई भी जानकारी सेव नहीं की गई।</p>
+</section>

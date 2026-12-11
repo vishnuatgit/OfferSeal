@@ -9,6 +9,7 @@
   <div class="page-head tight">
     <div class="eyebrow">{{ {"verify": "Signed letter", "recruiter": "Recruiter check", "check": "Offer check"}[mode] }}{% if sample_title %}: {{ sample_title }} (an example){% endif %}</div>
   </div>
+  {% if hi %}{% include "_hi_summary.html" %}{% endif %}
 
   <section class="card summary vt-offer" aria-label="Summary">
     {% if mode == "recruiter" %}
@@ -191,7 +192,7 @@
     <aside class="report-side stack">
       <div class="only-wide">{{ next_card }}</div>
       <div class="actions no-print">
-        <a class="btn btn-primary" href="/">Check another offer</a>
+        <a class="btn btn-primary" href="{{ hi and '/hi' or '/' }}">{{ hi and "दूसरा ऑफ़र जाँचें" or "Check another offer" }}</a>
         <div class="actions-more">
           <button class="btn btn-ghost btn-sm" type="button" data-copy="share-summary" hidden>Copy summary</button>
           <button class="btn btn-ghost btn-sm" type="button" data-print hidden>Print or save as PDF</button>

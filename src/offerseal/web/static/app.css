@@ -850,3 +850,7 @@ form.is-file-over { outline: 3px dashed color-mix(in srgb, var(--brand) 70%, tra
 .stamp-box, .batch { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--line); }
 .stamp-box .btn { margin: .5rem .5rem 0 0; }
 .key-list { padding-left: 1.1rem; display: grid; gap: .35rem; font-size: .92rem; }
+.hi-summary { margin-bottom: 1rem; border-left: 4px solid var(--link); }
+.hi-summary.tone-serious { border-left-color: var(--serious); }
+.hi-summary.tone-caution { border-left-color: var(--caution); }
+.hi-summary ul { padding-left: 1.1rem; }

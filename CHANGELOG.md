@@ -15,6 +15,11 @@ The first release: proof first, warning signs second.
 - The `offerseal` command line: `keys new`, `sign`, `verify`, `check`.
 - Roles on signing keys: hiring.json can say who holds each key and what it may sign, so a recruiter's or an agency's own key can be limited to interview invitations. A leaked agency key can't sign an offer. Interview invitations can be sealed too.
 - The CV screener hides names by default (blind review); one tick shows them.
+- Seal many letters at once from a spreadsheet (CSV) on `/sign`: a ZIP with a QR code for each candidate and a list of their links, all signed in the browser.
+- Put the QR code straight onto the letter: choose its PDF and get it back with the code on the last page, made in memory.
+- Internship certificates can be sealed: they show the completion date and no pay. Keys can be limited to certificates.
+- Check a published hiring.json at `/companies/check`: what candidates' checks will see, and what could be better.
+- The CV screener flags a CV sent twice, and shows each CV's email and phone when names are shown.
 
 **For people getting hired**
 - Verify a signed letter by scanning its QR code with a phone camera, uploading a screenshot or pasting the code. A letter edited after signing is caught and the changed field named.
@@ -25,6 +30,13 @@ The first release: proof first, warning signs second.
 - A photo too blurry to read says so, instead of showing no warning signs.
 - Phone photos over the upload limit are made smaller in the browser before they are sent; a file that can't be made smaller is explained before uploading. Back and Forward never send a form again.
 - English, Hinglish and basic Hindi (Devanagari) wording.
+- Job posts are checked too (paid tasks, part-time "earn daily" posts).
+- After a check: a note asking the named company to confirm the offer, sent to its official address, and, when there are warning signs, a complaint ready to paste into cybercrime.gov.in, with 1930 to call.
+- Share from WhatsApp, Gmail or the gallery straight to OfferSeal once it is installed on an Android phone.
+- A Hindi page at `/hi` with a Hindi summary of the result (beta, to be reviewed by a native speaker).
+- A Telegram bot: forward an offer, a screenshot or a PDF to it and it replies with the warning signs.
+- "Was this result right?" on every result: one tap, counted, nothing else sent.
+- `/impact`: live counts of offers checked, warning signs found, letters sealed and CVs screened. Counts only, never content or addresses; saved to a free Postgres database if one is set.
 
 **Everywhere**
 - A softer look: rounder corners, one bold gradient for the main action on each screen, lift and glow on hover. Steps are a progress line that fills in; a file dropped anywhere on the page goes to the upload box.
