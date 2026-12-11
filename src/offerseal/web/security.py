@@ -29,6 +29,9 @@ HEADERS = {
     "cross-origin-resource-policy": "same-origin",
     "x-permitted-cross-domain-policies": "none",
 }
+# /health is public status only (status, version, commit), so other sites may read it: a portfolio pings it to show
+# whether the demo is awake. Every other page stays same-origin.
+OPEN_TO_OTHER_SITES = {"/health"}
 
 
 class SecurityHeaders:
@@ -39,11 +42,14 @@ class SecurityHeaders:
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
         method = scope["method"]
+        policy = HEADERS | (
+            {"cross-origin-resource-policy": "cross-origin"} if scope.get("path") in OPEN_TO_OTHER_SITES else {}
+        )
 
         async def wrapped(message: Message) -> None:
             if message["type"] == "http.response.start":
-                headers = [(k, v) for k, v in message.get("headers", []) if k.decode().lower() not in HEADERS]
-                headers += [(k.encode(), v.encode()) for k, v in HEADERS.items()]
+                headers = [(k, v) for k, v in message.get("headers", []) if k.decode().lower() not in policy]
+                headers += [(k.encode(), v.encode()) for k, v in policy.items()]
                 if method == "POST":
                     headers.append((b"cache-control", b"no-store"))
                 message["headers"] = headers
