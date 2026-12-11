@@ -168,6 +168,22 @@ class Smoke:
                 "a campus name from another address doesn't match", code == 200 and "t match your college" in body
             )
 
+        print("\nCheck your CV (ATS)")
+        self.page("/ats", "Will your CV get past the first look?")
+        code, _, body = self.form("/ats", {"sample": "1"})
+        self.expect(
+            "the sample CV gets a match and suggestions", code == 200 and "Fix these first" in body, f"HTTP {code}"
+        )
+        code, _, body = self.form("/ats", {"jd": "Requirements: Python, SQL", "cv_text": "Asha\nSkills: Python, Excel"})
+        self.expect("a missing skill is suggested", code == 200 and "Add SQL" in body, f"HTTP {code}")
+        payload = json.dumps({"cv_text": "Skills: Python", "job_description": "Requirements: Python, SQL"}).encode()
+        code, _, body = self.request("POST", "/api/v1/ats", payload, {"Content-Type": "application/json"})
+        try:
+            match = json.loads(body)["match"]
+        except (ValueError, KeyError, TypeError):
+            match = None
+        self.expect("the ATS API answers", code == 200 and match == 50, f"HTTP {code}, match {match}")
+
         print("\nOther inputs")
         code, _, body = self.upload("/check", "offer.eml", EML.encode(), "message/rfc822")
         self.expect(

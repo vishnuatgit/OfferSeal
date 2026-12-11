@@ -29,6 +29,8 @@ MODULES = [
     "offerseal.employer",
     "offerseal.lookups",
     "offerseal.screen",
+    "offerseal.ats",
+    "offerseal.rewrite",
     "offerseal.proof.jws",
     "offerseal.proof.domains",
     "offerseal.web.app",

@@ -151,6 +151,22 @@ const sizeText = (bytes) => bytes < MB ? `${Math.max(1, Math.round(bytes / 1024)
   }
 
   // An empty form: say so at once instead of sending it.
+  // The CV check: a CV file or pasted text is needed; say so at once instead of after a round trip.
+  for (const form of document.querySelectorAll("form[data-need-cv]")) {
+    const box = form.querySelector("[data-empty-error]");
+    form.addEventListener("submit", (event) => {
+      const file = form.querySelector("input[type=file]");
+      const text = form.querySelector("textarea[name=cv_text]");
+      if ((file && file.files.length) || (text && text.value.trim()) || !box) return;
+      event.preventDefault();
+      box.hidden = false;
+      box.scrollIntoView({ block: "center" });
+      box.focus({ preventScroll: true });
+    });
+    form.addEventListener("input", () => { if (box) box.hidden = true; });
+    form.addEventListener("change", () => { if (box) box.hidden = true; });
+  }
+
   for (const form of document.querySelectorAll("form[data-need-input]")) {
     const box = form.querySelector("[data-empty-error]");
     form.addEventListener("submit", (event) => {

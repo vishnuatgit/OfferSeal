@@ -1,0 +1,745 @@
+"""The ATS check for students: one CV against one job description, the way a screener and a busy recruiter see it.
+
+Three views, each with the CV's own lines quoted:
+- the match: which of the job's skills and degrees the CV shows (the same reading as the employer's screener);
+- the 7-second view: what a recruiter sees in the top of the CV on a first look;
+- what an ATS can read: sections, contact details, length, and personal details that don't belong.
+
+Then suggestions: what to add (only if true), what to remove, and what to improve. Pure: no network, no files.
+The CV is read in memory and never stored or logged.
+"""
+
+from __future__ import annotations
+
+import re
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+from offerseal import meaning as sense
+from offerseal.screen import BULLET, Requirements, Screened, known, parse_jd, screen_text, term_for
+from offerseal.text import EMAIL, PHONE, normalise
+
+TOP_LINES = 15  # the most lines a recruiter reads on a first look
+MAX_QUOTES = 3  # example lines quoted for one suggestion
+
+SECTIONS = {
+    "Education": re.compile(r"^(?:education|academic|academics|qualifications?)\b", re.I),
+    "Skills": re.compile(r"^(?:technical\s+)?skills?\b|^(?:tech(?:nical)?\s+)?(?:stack|tools)\b", re.I),
+    "Projects": re.compile(r"^(?:academic\s+|personal\s+|key\s+)?projects?\b", re.I),
+    "Experience": re.compile(r"^(?:work\s+|professional\s+)?(?:experience|internships?|employment)\b", re.I),
+}
+LINK = re.compile(r"\b(?:linkedin\.com/in/|github\.com/)[\w-]+", re.I)
+
+PERSONAL = [
+    ("date of birth", re.compile(r"\b(?:date\s+of\s+birth|d\.?o\.?b\.?)\b", re.I)),
+    ("gender", re.compile(r"\b(?:gender|sex)\s*[:\-]", re.I)),
+    ("marital status", re.compile(r"\bmarital\s+status\b", re.I)),
+    ("religion or caste", re.compile(r"\b(?:religion|caste)\s*[:\-]|^[ \t]*category[ \t]*[:\-]", re.I | re.M)),
+    ("parents' names", re.compile(r"\b(?:father|mother)'?s\s+name\b", re.I)),
+    ("nationality", re.compile(r"\bnationality\s*[:\-]", re.I)),
+]
+ID_NUMBERS = [
+    ("Aadhaar number", re.compile(r"\baadha+r\b[^\n\d]{0,20}\d{4}\s?\d{4}\s?\d{4}\b", re.I)),
+    ("PAN", re.compile(r"\bPAN\b[^\n]{0,15}\b[A-Z]{5}\d{4}[A-Z]\b")),
+]
+DECLARATION = re.compile(r"\bi\s+(?:hereby\s+)?declare\b|^[ \t]*declaration[ \t]*:?[ \t]*$", re.I | re.M)
+DECLARE_LINE = re.compile(r"\bi\s+(?:hereby\s+)?declare\b", re.I)
+REFERENCES = re.compile(r"\breferences?\s+(?:are\s+)?(?:available|furnished)\s+(?:on|upon)\s+request\b", re.I)
+CLICHES = re.compile(
+    r"\b(?:hard[\s-]?working|team\s+player|quick\s+learner|go[\s-]getter|self[\s-]motivated|"
+    r"challenging\s+(?:position|role|environment|career)|reputed\s+(?:organi[sz]ation|company|firm)|"
+    r"esteemed\s+(?:organi[sz]ation|company)|growth\s+of\s+the\s+organi[sz]ation)\b",
+    re.I,
+)
+ADDRESS = re.compile(r"^[ \t]*(?:permanent\s+|residential\s+|home\s+)?address\b|\b\d{3} ?\d{3}[ \t]*$", re.I | re.M)
+WEAK_START = re.compile(
+    r"^(?:responsible\s+for|worked\s+on|helped(?:\s+in)?|involved\s+in|assisted(?:\s+in)?|participated\s+in|"
+    r"was\s+part\s+of|tasks\s+included|duties\s+included)\b",
+    re.I,
+)
+INDIA = re.compile(
+    r"\b(?:india|bengaluru|bangalore|mumbai|pune|hyderabad|chennai|delhi|ncr|gurugram|gurgaon|noida|kolkata|"
+    r"ahmedabad|kochi|jaipur|chandigarh|indore|coimbatore|bhubaneswar|lpa|lakhs?|crores?|ctc|inr|rs)\b|\u20b9",
+    re.I,
+)
+ABROAD = re.compile(
+    r"\b(?:usa|united\s+states|uk|united\s+kingdom|london|berlin|munich|germany|france|paris|singapore|dubai|uae|"
+    r"canada|toronto|australia|sydney|melbourne|netherlands|amsterdam|ireland|dublin|europe|japan|tokyo|"
+    r"visa\s+sponsorship|work\s+authori[sz]ation|right\s+to\s+work|usd|eur|gbp)\b|[$\u20ac\u00a3]",
+    re.I,
+)
+VISA = re.compile(r"\b(?:visa|sponsorship|work\s+authori[sz]ation|right\s+to\s+work|work\s+permit)\b", re.I)
+YEARS = re.compile(r"(?<!\d)(\d{1,2}) ?\+? ?(?:(?:-|\u2013|to) ?\d{1,2} ?\+? ?)?(?:years?|yrs?)\b", re.I)
+EXPERIENCE = re.compile(r"\bexp(?:erience)?\b", re.I)
+BATCH = re.compile(r"\b(?:batch|pass(?:ing)?[ -]?out|year\s+of\s+passing|yop|graduat\w*)\b", re.I)
+YEAR = re.compile(r"(?<!\d)20[1-4]\d(?!\d)")
+SCHOOL = re.compile(
+    r"\b(?:10th|12th|xth|xiith|class\s+(?:x|xii|10|12)|ssc|hsc|sslc|puc|intermediate|senior\s+secondary)\b", re.I
+)
+SHORT_DEGREE = re.compile(r"\b(?:B\.?\s?Tech|B\.?E\.|BCA|B\.?\s?Sc|M\.?\s?Tech|MCA|B\.?\s?Com|M\.?\s?Sc)(?!\w)")
+SCALE = re.compile(r"(?:/|out\s+of\s+)10(?!\d)|10[ -]point", re.I)
+CODE = re.compile(r"\+\d{1,3}")
+NOT_DUTIES = re.compile(
+    r"^(?:(?:good|nice)\s+to\s+have|preferred|bonus|requirements?|qualifications?|eligibility|(?:key\s+|technical\s+)?"
+    r"skills?|must[ -]haves?|who\s+can\s+apply|location|stipend|salary|ctc|compensation|duration|perks|benefits|"
+    r"how\s+to\s+apply|about\b|what\s+we\s+offer|why\s+join)",
+    re.I,
+)
+DIGIT = re.compile(r"\d")
+WORDS = re.compile(r"\w+")
+
+
+class Suggestion(BaseModel):
+    kind: Literal["add", "remove", "improve"]
+    title: str
+    detail: str
+    quotes: list[str] = Field(default_factory=list)  # the CV's own lines this is about
+    source: Literal["rules", "meaning", "ai"] = "rules"
+    priority: int = 3  # 1 matters most: a must-have skill, contact details, an ID number on show
+
+
+class Item(BaseModel):
+    """One thing looked for: found or not, and the line that shows it."""
+
+    name: str
+    ok: bool
+    quote: str | None = None
+
+
+class AtsReport(BaseModel):
+    match: int | None  # 0 to 100: the job's skills and degrees the CV shows; None if the JD names none we know
+    requirements: Requirements
+    screened: Screened
+    top: list[str]  # the lines a recruiter sees first
+    skim: list[Item]  # what those lines show
+    readable: list[Item]  # what an ATS needs
+    suggestions: list[Suggestion]
+    words: int
+    meaning: list[dict] = Field(default_factory=list)  # the job's lines and the CV line closest in meaning
+    notes: list[str] = Field(default_factory=list)
+    region: Literal["india", "abroad"] = "india"
+    region_found: bool = False  # True when the job description said where the job is
+    outlook: Literal["strong", "fair", "weak"] | None = None  # against a typical keyword screen, as it stands
+    good: list[str] = Field(default_factory=list)  # what the CV already does well
+    job_warnings: list[dict] = Field(default_factory=list)  # scam signs in the job description itself
+    rewrite: list[str] = Field(default_factory=list, exclude=True)  # weak lines an AI rewrite could help
+
+
+def pictures(pdf: bytes) -> int:
+    """How many pictures the first two pages of a PDF hold (photos, logos, icons), without decoding them."""
+    import io
+
+    from pypdf import PdfReader
+
+    try:
+        count = 0
+        for page in PdfReader(io.BytesIO(pdf)).pages[:2]:
+            objects = page.get("/Resources", {}).get_object().get("/XObject", {}).get_object()
+            count += sum(1 for ref in objects.values() if ref.get_object().get("/Subtype") == "/Image")
+        return count
+    except Exception:  # noqa: BLE001 - a picture count is a hint, never a reason to fail
+        return 0
+
+
+def read_cv(data: bytes, filename: str = "") -> tuple[str, int, bool]:
+    """A CV file's text, how many pictures it has, and whether it was read with OCR. Raises ExtractError."""
+    from offerseal.extract import sniff
+    from offerseal.screen import cv_text
+
+    out = cv_text(data, filename)
+    return out.text, pictures(data) if sniff(data, filename) == "pdf" else 0, out.ocr
+
+
+def _lines(text: str) -> list[str]:
+    return [BULLET.sub("", line).strip() for line in text.splitlines() if line.strip()]
+
+
+def _heading(line: str) -> str | None:
+    if len(line.split()) > 4:
+        return None
+    clean = line.strip(" :-|").strip()
+    return next((name for name, rx in SECTIONS.items() if rx.match(clean)), None)
+
+
+WORK_LINE = re.compile(r"^(?:project|internship|intern|experience)s?\b\s*[:\-]", re.I)
+
+
+def _work_lines(lines: list[str]) -> list[str]:
+    """Lines about projects and internships: under those headings, or starting "Project:" or "Internship:"."""
+    out, section = [], None
+    for line in lines:
+        heading = _heading(line)
+        if heading:
+            section = heading
+            continue
+        if len(line.split()) >= 6 and (section in ("Projects", "Experience") or WORK_LINE.match(line)):
+            out.append(line)
+    return out
+
+
+def _top(lines: list[str]) -> list[str]:
+    return lines[: min(TOP_LINES, max(8, len(lines) // 3))]
+
+
+def _first(rx: re.Pattern[str], lines: list[str]) -> str | None:
+    return next((line for line in lines if rx.search(line)), None)
+
+
+def _short(line: str, limit: int = 140) -> str:
+    return line if len(line) <= limit else line[: limit - 1].rstrip() + "…"
+
+
+def _duties(jd: str) -> list[str]:
+    """The job's lines about the work itself: after the title and company lines, outside the requirements, pay
+    and "about us" parts, and not short skill lists, which the keyword match already covers."""
+    lines = [line for line in (BULLET.sub("", raw).strip() for raw in jd.splitlines()) if line]
+    starts = [i for i, line in enumerate(lines) if line.endswith(":")]
+    body = lines[starts[0] :] if starts else lines[1:]
+    out, skip = [], False
+    for line in body:
+        if line.endswith(":") and len(line.split()) <= 6:
+            skip = bool(NOT_DUTIES.match(line))
+            continue
+        n = len(line.split())
+        label = line.split(":", 1)[0] if ":" in line[:40] else ""
+        if (
+            skip
+            or n < 4
+            or (label and NOT_DUTIES.match(label))
+            or EMAIL.search(line)
+            or CGPA_WORD.search(line)
+            or (n <= 7 and _names_skill(line))
+        ):
+            continue
+        out.append(line)
+    return out
+
+
+def region_of(jd: str) -> tuple[Literal["india", "abroad"], bool]:
+    """Where the job is, from the job description: India unless it points abroad. And whether it said at all."""
+    india, abroad = len(INDIA.findall(jd)), len(ABROAD.findall(jd))
+    if abroad > india:
+        return "abroad", True
+    return "india", india > 0
+
+
+def years_asked(jd: str) -> int | None:
+    """The fewest years of experience the job asks for, from lines that mention experience."""
+    found = [int(m.group(1)) for line in jd.splitlines() if EXPERIENCE.search(line) for m in YEARS.finditer(line)]
+    return min(found) if found else None
+
+
+def batch_years(jd: str) -> set[str]:
+    """Graduation years the job is open to ("2025 batch", "passing out in 2026")."""
+    return {y for line in jd.splitlines() if BATCH.search(line) for y in YEAR.findall(line)}
+
+
+def _graduation_year(lines: list[str]) -> str | None:
+    degrees = [t for t in known() if t.kind == "degree"]
+    years = [y for line in lines if any(t.pattern.search(line) for t in degrees) for y in YEAR.findall(line)]
+    return max(years) if years else None
+
+
+def job_warnings(jd: str) -> list[dict]:
+    """Serious scam signs in the job description, from OfferSeal's offer checks run offline: [{title, quote}]."""
+    from offerseal import engine
+    from offerseal.api import read_document
+    from offerseal.proof.company import StaticCompanyFiles
+
+    try:
+        report = engine.run(read_document(jd.encode("utf-8")), StaticCompanyFiles({}))
+    except Exception:  # noqa: BLE001 - an extra; the CV check stands without it
+        return []
+    return [
+        {"title": c.title, "quote": _short(c.evidence[0].quote).rstrip(" .") if c.evidence else ""}
+        for c in report.checks
+        if c.status == "warning" and c.severity == "serious"
+    ][:3]
+
+
+CGPA_WORD = re.compile(r"\b(?:c\.?g\.?p\.?a|gpa|percentage|marks)\b|(?<!\d)\d+ ?%", re.I)
+SKILL_LIST = re.compile(r"^(?:technical\s+)?(?:skills?|tools|technologies|languages)\b", re.I)
+
+
+def _names_skill(line: str) -> bool:
+    return any(t.pattern.search(line) for t in known())
+
+
+def _meaning(cv_lines: list[str], jd: str, encode) -> tuple[list[dict], list[Suggestion]]:
+    """The job's lines, each with the CV line closest in meaning, and what to do about the weak ones."""
+    job = _duties(jd)
+    mine = [
+        line
+        for line in cv_lines[1:]
+        if len(line.split()) >= 4
+        and not _heading(line)
+        and not EMAIL.search(line)
+        and not SKILL_LIST.match(line)
+        and line.count(",") < 4
+    ]
+    pairs = sense.closest(job, mine, encode)
+    out, related, missing = [], [], []
+    for job_line, cv_line, score in pairs:
+        band = "close" if score >= sense.CLOSE else "related" if score >= sense.RELATED else "none"
+        out.append({"job": _short(job_line), "cv": _short(cv_line) if band != "none" else None, "band": band})
+        if band == "related":
+            related.append(
+                Suggestion(
+                    kind="improve",
+                    title=f"Maybe say it in the job's words: \u201c{_short(job_line, 80)}\u201d",
+                    priority=3,
+                    detail="This line of yours may be about the same work. If it is, using the job's own words "
+                    "helps an ATS and a recruiter see the match. Keep it true.",
+                    quotes=[_short(cv_line)],
+                    source="meaning",
+                )
+            )
+        elif band == "none":
+            missing.append(
+                Suggestion(
+                    kind="add",
+                    title=f"Nothing in your CV matches \u201c{_short(job_line, 80)}\u201d",
+                    priority=3,
+                    detail="If you've done this work in a project, internship or course, add a line about it. If "
+                    "not, that's fine: no CV matches every line.",
+                    source="meaning",
+                )
+            )
+    return out, related[:3] + missing[:3]
+
+
+def scan(
+    cv: str,
+    jd: str,
+    *,
+    images: int = 0,
+    ocr: bool = False,
+    encode=None,
+    region: Literal["auto", "india", "abroad"] = "auto",
+    check_job: bool = True,
+) -> AtsReport:
+    """`cv` and `jd` are plain text. `images` is how many pictures the CV's PDF has; `ocr` says the text was read
+    from a photo or scan. `encode` is the meaning model's encode function (meaning.encoder()), if there is one.
+    `region` is where the job is; "auto" reads it from the job description. `check_job` also looks for scam signs
+    in the job description."""
+    cv, jd = normalise(cv), normalise(jd)
+    found_region, region_found = region_of(jd)
+    if region == "auto":
+        region = found_region
+    else:
+        region_found = False
+    abroad = region == "abroad"
+    req = parse_jd(jd)
+    screened = screen_text(cv, req, "Your CV", ocr=ocr)
+    lines = _lines(cv)
+    top = _top(lines)
+    top_text = "\n".join(top)
+    words = len(WORDS.findall(cv))
+    headings = {
+        h for h in (_heading(line) or (":" in line[:30] and _heading(line.split(":", 1)[0])) for line in lines) if h
+    }
+    suggestions: list[Suggestion] = []
+
+    # ---- the match ----
+    weight = 2 * len(screened.must) + len(screened.nice)
+    match = round(100 * (2 * screened.must_found + screened.nice_found) / weight) if weight else None
+    school = bool(SCHOOL.search(jd)) and not SCHOOL.search(cv)
+    for f in screened.must:
+        if not f.found and school and SCHOOL.search(f.name):
+            continue  # "Add your 10th and 12th marks" below says it better
+        if not f.found:
+            suggestions.append(
+                Suggestion(
+                    kind="add",
+                    title=f"Add {f.name}, if you have it",
+                    priority=1,
+                    detail="The job asks for it and your CV doesn't mention it. Put it in your skills and in the "
+                    "project or internship where you used it. Never add a skill you don't have: interviews check.",
+                )
+            )
+        elif f.via:
+            suggestions.append(
+                Suggestion(
+                    kind="improve",
+                    title=f"Write “{f.name}” as well as “{f.via}”",
+                    priority=2,
+                    detail=f"The job says {f.name}; your CV says {f.via}. Many ATS match the exact words.",
+                    quotes=[f.quote] if f.quote else [],
+                )
+            )
+    missing_nice = [f.name for f in screened.nice if not f.found]
+    if missing_nice:
+        suggestions.append(
+            Suggestion(
+                kind="add",
+                title="Nice to have: " + ", ".join(missing_nice[:6]),
+                priority=4,
+                detail="The job would like these too. Add any you really have.",
+            )
+        )
+    if req.min_cgpa is not None and screened.cgpa is None:
+        suggestions.append(
+            Suggestion(
+                kind="add",
+                title="Add your CGPA",
+                priority=2,
+                detail=f"The job asks for a CGPA of {req.min_cgpa:g} or more, and screeners look for the number.",
+            )
+        )
+
+    # ---- the 7-second view ----
+    first = lines[0] if lines else ""
+    must_names = [f.name for f in screened.must if f.found and (t := term_for(f.name)) and t.kind != "degree"]
+    top_found = [n for n in must_names if (t := term_for(n)) and t.pattern.search(top_text)]
+    late = [n for n in must_names if n not in top_found]
+    degree = next((t for t in known() if t.kind == "degree" and t.pattern.search(top_text)), None)
+    skim = [
+        Item(
+            name="Your name first",
+            ok=bool(first) and len(first.split()) <= 5 and not EMAIL.search(first),
+            quote=first or None,
+        ),
+        Item(
+            name="Email or phone",
+            ok=bool(EMAIL.search(top_text) or PHONE.search(top_text)),
+            quote=_first(EMAIL, top) or _first(PHONE, top),
+        ),
+        Item(name="Your degree", ok=degree is not None, quote=_first(degree.pattern, top) if degree else None),
+        Item(
+            name="The job's skills",
+            ok=bool(must_names) and len(top_found) * 2 >= len(must_names),
+            quote=", ".join(top_found) or None,
+        ),
+    ]
+    if late:
+        suggestions.append(
+            Suggestion(
+                kind="improve",
+                title="Move " + ", ".join(late[:5]) + " near the top",
+                priority=2,
+                detail="Your CV has them, but below the part a recruiter reads first. A skills line under your "
+                "name and contact details puts them in view.",
+            )
+        )
+    if degree is None and "Education" in headings:
+        suggestions.append(
+            Suggestion(
+                kind="improve",
+                title="Put your education higher",
+                detail="For a fresher, the degree, college, year and CGPA are among the first things recruiters "
+                "look for. Keep them in the top third of the page.",
+            )
+        )
+
+    # ---- what an ATS can read ----
+    readable = [
+        Item(name="Text an ATS can read", ok=not ocr and words >= 30),
+        Item(name="Length", ok=150 <= words <= 900, quote=f"{words} words"),
+        Item(name="Email", ok=bool(EMAIL.search(cv)), quote=_first(EMAIL, lines)),
+        Item(name="Phone number", ok=bool(PHONE.search(cv)), quote=_first(PHONE, lines)),
+        *[Item(name=f"A “{name}” section", ok=name in headings) for name in ("Education", "Skills")],
+        Item(name="A projects or experience section", ok=bool(headings & {"Projects", "Experience"})),
+        Item(name="No pictures", ok=images == 0, quote=f"{images} pictures in the PDF" if images else None),
+    ]
+    if ocr:
+        suggestions.append(
+            Suggestion(
+                kind="improve",
+                title="Upload your CV as a PDF made from Word or Google Docs",
+                priority=1,
+                detail="This one was read from a photo or scan. Many ATS can't read text inside images, so your CV "
+                "may look empty to them.",
+            )
+        )
+    if words < 150:
+        suggestions.append(
+            Suggestion(
+                kind="add",
+                title="Say more about what you've done",
+                priority=2,
+                detail=f"Your CV has {words} words. Add your projects, internships and skills, with what you "
+                "built and the result.",
+            )
+        )
+    elif words > 900:
+        suggestions.append(
+            Suggestion(
+                kind="improve",
+                title="Cut it to one page",
+                detail=f"Your CV has {words} words. For a fresher, one page (about 400 to 700 words) is easier to "
+                "read quickly. Keep what matches this job.",
+            )
+        )
+    for name in ("Education", "Skills"):
+        if name not in headings:
+            suggestions.append(
+                Suggestion(
+                    kind="add",
+                    title=f"Add a heading called “{name}”",
+                    priority=2,
+                    detail="ATS sort a CV by its headings. Plain, standard headings are read best.",
+                )
+            )
+    if not headings & {"Projects", "Experience"}:
+        suggestions.append(
+            Suggestion(
+                kind="add",
+                title="Add a “Projects” or “Internships” section",
+                priority=2,
+                detail="For a fresher, projects show what you can do. Two or three that match this job are enough.",
+            )
+        )
+    if not EMAIL.search(cv) or not PHONE.search(cv):
+        suggestions.append(
+            Suggestion(
+                kind="add",
+                title="Add your email and phone number at the top",
+                priority=1,
+                detail="A recruiter who likes your CV needs a way to call you.",
+            )
+        )
+    elif not LINK.search(cv):
+        suggestions.append(
+            Suggestion(
+                kind="add",
+                title="Add your LinkedIn or GitHub link",
+                priority=4,
+                detail="Recruiters often check them for freshers, especially for technical roles.",
+            )
+        )
+    if images:
+        suggestions.append(
+            Suggestion(
+                kind="remove",
+                title="Remove the photo and pictures",
+                detail="ATS can't read pictures, and a photo isn't needed. Logos and icons can hide text from them."
+                + (" CVs for jobs abroad almost never have a photo." if abroad else ""),
+                priority=2,
+            )
+        )
+
+    # ---- what doesn't belong ----
+    for what, rx in ID_NUMBERS:
+        line = _first(rx, lines)
+        if line:
+            suggestions.append(
+                Suggestion(
+                    kind="remove",
+                    title=f"Remove your {what}",
+                    priority=1,
+                    detail="Anyone who gets your CV could misuse it. Employers ask for it later, through HR.",
+                    quotes=[_short(line)],
+                )
+            )
+    personal = [(what, line) for what, rx in PERSONAL if (line := _first(rx, lines))]
+    if personal:
+        suggestions.append(
+            Suggestion(
+                kind="remove",
+                title="Remove " + ", ".join(what for what, _ in personal),
+                detail="These don't help anyone judge your work, and they can lead to unfair bias. Use the space "
+                "for skills and projects." + (" CVs for jobs abroad almost never include them." if abroad else ""),
+                priority=2 if abroad else 3,
+                quotes=[_short(line) for _, line in personal[:MAX_QUOTES]],
+            )
+        )
+    for rx, title, detail in (
+        (DECLARATION, "Remove the declaration", "“I hereby declare…” adds nothing a recruiter needs."),
+        (REFERENCES, "Remove “references available on request”", "Recruiters assume it."),
+    ):
+        line = (rx is DECLARATION and _first(DECLARE_LINE, lines)) or _first(rx, lines)
+        if line:
+            suggestions.append(Suggestion(kind="remove", title=title, detail=detail, quotes=[_short(line)], priority=4))
+    cliches = [line for line in lines if CLICHES.search(line)]
+    if cliches:
+        suggestions.append(
+            Suggestion(
+                kind="improve",
+                title="Replace general phrases with facts",
+                detail="Words like “hard-working” or “a challenging position” are on most CVs. Two "
+                "lines on what you've built and what you want to do in this role say more.",
+                quotes=[_short(line) for line in cliches[:MAX_QUOTES]],
+            )
+        )
+    address = [line for line in lines if ADDRESS.search(line)]
+    if address:
+        suggestions.append(
+            Suggestion(
+                kind="remove",
+                title="Shorten your address to your city",
+                detail="A full home address isn't needed and is personal. "
+                + (
+                    "Your city and country, like “Pune, India”, is enough."
+                    if abroad
+                    else "“Pune, Maharashtra” is enough."
+                ),
+                priority=3,
+                quotes=[_short(address[0])],
+            )
+        )
+
+    # ---- how the lines are written ----
+    body = [line for line in lines[1:] if len(line.split()) >= 6 and not _heading(line)]
+    work = _work_lines(lines)
+    weak = [line for line in body if WEAK_START.match(line)]
+    if weak:
+        suggestions.append(
+            Suggestion(
+                kind="improve",
+                title="Start lines with what you did",
+                detail="“Responsible for” or “worked on” hides your part. Start with a verb like "
+                "Built, Designed, Cleaned, Automated or Led.",
+                quotes=[_short(line) for line in weak[:MAX_QUOTES]],
+            )
+        )
+    plain = [line for line in work if not DIGIT.search(line)]
+    if len(plain) >= 2:
+        suggestions.append(
+            Suggestion(
+                kind="improve",
+                title="Add numbers to show results",
+                detail="Users, accuracy, time saved, size of the data: a number makes a line easy to remember. Use "
+                "only real numbers.",
+                quotes=[_short(line) for line in plain[:MAX_QUOTES]],
+            )
+        )
+    long = [line for line in lines if len(line.split()) > 40]
+    if long:
+        suggestions.append(
+            Suggestion(
+                kind="improve",
+                title="Break long paragraphs into short lines",
+                priority=4,
+                detail="Recruiters skim. One idea per line, one or two lines each.",
+                quotes=[_short(line) for line in long[:2]],
+            )
+        )
+    # ---- the fit: experience, batch, school marks ----
+    notes = []
+    asked = years_asked(jd)
+    if asked and asked >= 2:
+        notes.append(
+            f"This job asks for {asked}+ years of experience. As a fresher you can still apply, but many screeners "
+            "filter on years, so lead with internships and projects that match."
+        )
+    batches = batch_years(jd)
+    year = _graduation_year(lines)
+    if batches and year and year not in batches:
+        notes.append(
+            f"This job is for the {' or '.join(sorted(batches))} batch, and your CV says {year}. "
+            "Check that you can apply before you spend time on it."
+        )
+    if (batches or req.min_cgpa is not None) and not year:
+        suggestions.append(
+            Suggestion(
+                kind="add",
+                title="Add your graduation year",
+                detail="Campus and fresher screeners filter by batch. Put the year next to your degree.",
+                priority=2,
+            )
+        )
+    if school:
+        suggestions.append(
+            Suggestion(
+                kind="add",
+                title="Add your 10th and 12th marks",
+                detail="The job asks about school marks, so screeners look for them. Add the board, year and "
+                "percentage for each under Education.",
+                priority=1,
+            )
+        )
+
+    # ---- applying abroad ----
+    if abroad:
+        phone = _first(PHONE, lines)
+        if phone and not CODE.search(phone):
+            suggestions.append(
+                Suggestion(
+                    kind="improve",
+                    title="Write your phone number with +91",
+                    detail="A recruiter abroad needs the country code to call you.",
+                    quotes=[_short(phone)],
+                    priority=2,
+                )
+            )
+        short = _first(SHORT_DEGREE, lines)
+        if short and not re.search(r"\b(?:bachelor|master)", cv, re.I):
+            suggestions.append(
+                Suggestion(
+                    kind="improve",
+                    title="Write your degree in full once",
+                    detail="Recruiters abroad may not know B.Tech or BCA. Write it once in full, like “Bachelor of "
+                    "Technology (B.Tech) in Computer Science”.",
+                    quotes=[_short(short)],
+                    priority=3,
+                )
+            )
+        if screened.cgpa is not None and not SCALE.search(cv):
+            suggestions.append(
+                Suggestion(
+                    kind="improve",
+                    title="Show the scale of your CGPA",
+                    detail="Grading differs between countries. Write it like “CGPA 8.1/10”.",
+                    priority=3,
+                )
+            )
+        if VISA.search(jd):
+            suggestions.append(
+                Suggestion(
+                    kind="add",
+                    title="Say whether you need a visa",
+                    detail="The job mentions visas or the right to work. One line near your contact details, such "
+                    "as “Indian citizen; will need visa sponsorship”, answers it before it's asked.",
+                    priority=2,
+                )
+            )
+
+    matched: list[dict] = []
+    if encode is not None:
+        try:
+            matched, more = _meaning(lines, jd, encode)
+            suggestions.extend(more)
+        except Exception:  # noqa: BLE001 - the meaning model is extra; the rest of the check stands
+            matched = []
+    if match is None:
+        notes.append(
+            "The job description doesn't name skills or degrees OfferSeal knows, so there is no match score. "
+            "Paste the full description, with its requirements."
+        )
+    suggestions.sort(key=lambda x: x.priority)
+    must_share = screened.must_found / len(screened.must) if screened.must else None
+    skim_ok = sum(item.ok for item in skim)
+    read_ok = sum(item.ok for item in readable)
+    outlook = None
+    if must_share is not None:
+        if ocr or words < 30 or must_share < 0.5:
+            outlook = "weak"
+        elif must_share >= 0.8 and skim_ok >= 3 and read_ok >= len(readable) - 2:
+            outlook = "strong"
+        else:
+            outlook = "fair"
+    good = [item.name for item in skim if item.ok and item.name != "Your name first"]
+    good = [f"Shows {n.lower()} in the part read first" for n in good]
+    if must_share:
+        good.insert(0, f"Has {screened.must_found} of the job's {len(screened.must)} must-haves")
+    if not [x for x in suggestions if x.kind == "remove"]:
+        good.append("Nothing that shouldn't be there")
+    return AtsReport(
+        match=match,
+        requirements=req,
+        screened=screened,
+        top=[_short(line, 160) for line in top],
+        skim=skim,
+        readable=readable,
+        suggestions=suggestions,
+        words=words,
+        meaning=matched,
+        notes=notes,
+        rewrite=list(dict.fromkeys([*weak, *plain]))[:5],
+        region=region,
+        region_found=region_found,
+        outlook=outlook,
+        good=good[:4],
+        job_warnings=job_warnings(jd) if check_job and jd.strip() else [],
+    )

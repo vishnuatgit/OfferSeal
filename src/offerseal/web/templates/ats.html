@@ -1,0 +1,205 @@
+{% extends "base.html" %}
+{% from "_ui.html" import icon, error_box %}
+{% block title %}Check your CV against a job description · OfferSeal{% endblock %}
+{% block main %}
+{% set kinds = {"add": ("Add", "check"), "remove": ("Remove", "x"), "improve": ("Improve", "arrow")} %}
+<div class="wrap ats-page">
+  {% if not report %}
+  <div class="page-head">
+    <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>For students and freshers</p>
+    <h1>Will your CV get past the first look?</h1>
+    <p>Paste a job description and your CV. You get your match, what a recruiter sees in the first few seconds, and what to add, remove or improve, with your own lines quoted.</p>
+    <div class="trust">
+      <span>{{ icon("check") }}Free, no sign-up</span><span>{{ icon("check") }}Your CV is never stored</span><span>{{ icon("check") }}Made for India, works for jobs abroad</span>
+    </div>
+  </div>
+  {% else %}
+  {% set top3 = report.suggestions[:3] %}
+  {% set rest = report.suggestions[3:] %}
+  <div class="page-head tight">
+    <p class="eyebrow">Your CV check{% if sample %}: a made-up CV and job{% endif %}</p>
+    <h1>{% if report.outlook == "strong" %}Your CV is in good shape for this job{% elif report.outlook == "fair" %}Close: a few changes will help{% elif report.outlook == "weak" %}This CV needs work for this job{% else %}Your CV check{% endif %}</h1>
+  </div>
+
+  {% if report.job_warnings %}
+  {% set w = report.job_warnings[0] %}
+  <div class="notice notice-error ats-alert" role="alert">{{ icon("alert") }}
+    <div>
+      <p><strong>Careful: this job post has a warning sign.</strong> {{ report.job_warnings | map(attribute="title") | join("; ") }}{% if w.quote %}: “{{ w.quote }}”{% endif %}. Real employers don't charge you to apply or to join.</p>
+      <form method="post" action="/check" class="inline-form" data-busy="Checking…"><input type="hidden" name="text" value="{{ jd }}"><button class="btn btn-sm btn-ghost" type="submit">Check this job post in full</button></form>
+    </div>
+  </div>
+  {% endif %}
+
+  <section class="ats-score card card-lg outlook-{{ report.outlook or 'none' }}" aria-labelledby="score-title">
+    <h2 id="score-title" class="sr">Your score</h2>
+    <div class="ats-score-main">
+      <p class="ats-big"><strong>{{ report.match ~ "%" if report.match is not none else "–" }}</strong><span>match with the job's skills and degree</span></p>
+      {% if report.outlook %}
+      <p class="ats-outlook"><span class="ats-chip">{{ {"strong": "Strong", "fair": "Fair", "weak": "Weak"}[report.outlook] }}</span> chance of passing a typical keyword screen as it stands. An estimate from common screening rules, not a promise.</p>
+      {% endif %}
+    </div>
+    {% set skim_ok = report.skim | selectattr("ok") | list | length %}
+    {% set read_ok = report.readable | selectattr("ok") | list | length %}
+    <ul class="ats-mini" aria-label="Summary">
+      <li><strong>{{ skim_ok }}/{{ report.skim | length }}</strong><span>key things in the part read first</span></li>
+      <li><strong>{{ read_ok }}/{{ report.readable | length }}</strong><span>things an ATS needs</span></li>
+      <li><strong>{{ report.suggestions | length }}</strong><span>{{ report.suggestions | length == 1 and "suggestion" or "suggestions" }}</span></li>
+    </ul>
+    <p class="small muted ats-region">{% if report.region == "abroad" %}Advice for a job abroad{% else %}Advice for a job in India{% endif %}{% if report.region_found %}, read from the job description{% endif %}. <a href="#ats-form">Change</a></p>
+  </section>
+
+  {% for note in report.notes %}<div class="notice notice-caution">{{ icon("alert") }}<p>{{ note }}</p></div>{% endfor %}
+
+  {% if top3 %}
+  <section class="card card-lg" aria-labelledby="first-title">
+    <h2 id="first-title" class="h-md">Fix these first</h2>
+    <ol class="tips tips-first">
+      {% for s in top3 %}
+      <li class="tip tip-{{ s.kind }}">
+        <span class="tip-kind">{{ icon(kinds[s.kind][1]) }}{{ kinds[s.kind][0] }}</span>
+        <strong class="tip-title">{{ s.title }}</strong>{% if s.source == "meaning" %} <span class="tag">by meaning</span>{% elif s.source == "ai" %} <span class="tag">AI</span>{% endif %}
+        <p>{{ s.detail }}</p>
+        {% for q in s.quotes %}<p class="tip-quote">{{ q }}</p>{% endfor %}
+      </li>
+      {% endfor %}
+    </ol>
+  </section>
+  {% else %}
+  <div class="notice notice-info">{{ icon("check") }}<p>Nothing to change for this job. Read it once more for typos, then apply.</p></div>
+  {% endif %}
+
+  {% if rest %}
+  <section class="card" aria-labelledby="more-title">
+    <h2 id="more-title" class="h-sm">More suggestions <span class="muted">({{ rest | length }})</span></h2>
+    {% for kind in ["add", "remove", "improve"] %}
+    {% set items = rest | selectattr("kind", "equalto", kind) | list %}
+    {% if items %}
+    <details class="tips-group" open>
+      <summary class="tips-head tips-{{ kind }}">{{ icon(kinds[kind][1]) }}{{ kinds[kind][0] }} <span class="muted">({{ items | length }})</span></summary>
+      <ul class="tips">
+        {% for s in items %}
+        <li class="tip">
+          <strong class="tip-title">{{ s.title }}</strong>{% if s.source == "meaning" %} <span class="tag">by meaning</span>{% elif s.source == "ai" %} <span class="tag">AI</span>{% endif %}
+          <p>{{ s.detail }}</p>
+          {% for q in s.quotes %}<p class="tip-quote">{{ q }}</p>{% endfor %}
+        </li>
+        {% endfor %}
+      </ul>
+    </details>
+    {% endif %}
+    {% endfor %}
+  </section>
+  {% endif %}
+
+  <div class="grid-2 ats-cards">
+    <section class="card" aria-labelledby="skim-title">
+      <h2 id="skim-title" class="h-sm">What a recruiter sees first</h2>
+      <p class="small muted">The first look at a CV is short: about 7 seconds in one eye-tracking study (<a href="https://www.hrdive.com/news/eye-tracking-study-shows-recruiters-look-at-resumes-for-7-seconds/541582/" rel="noopener">Ladders, 2018</a>).</p>
+      <ul class="checklist">
+        {% for item in report.skim %}<li class="{{ item.ok and 'ok' or 'no' }}">{{ icon(item.ok and "check" or "x") }}<span>{{ item.name }}{% if item.quote %}: <span class="muted">{{ item.quote }}</span>{% endif %}</span></li>{% endfor %}
+      </ul>
+      <details class="more"><summary>The top of your CV</summary><pre class="cv-top">{{ report.top | join("\n") }}</pre></details>
+    </section>
+    <section class="card" aria-labelledby="read-title">
+      <h2 id="read-title" class="h-sm">What an ATS needs</h2>
+      <ul class="checklist">
+        {% for item in report.readable %}<li class="{{ item.ok and 'ok' or 'no' }}">{{ icon(item.ok and "check" or "x") }}<span>{{ item.name }}{% if item.quote %}: <span class="muted">{{ item.quote }}</span>{% endif %}</span></li>{% endfor %}
+      </ul>
+    </section>
+  </div>
+
+  {% if report.screened.must or report.screened.nice %}
+  <section class="card" aria-labelledby="skills-title">
+    <h2 id="skills-title" class="h-sm">The job's skills and degree</h2>
+    <div class="table-scroll"><table class="table">
+      <thead><tr><th scope="col">The job asks for</th><th scope="col">In your CV</th></tr></thead>
+      <tbody>
+        {% for f in report.screened.must %}<tr><td>{{ f.name }}</td><td>{% if f.found %}{{ icon("check") }} {{ f.quote }}{% if f.via %} <span class="muted">(as {{ f.via }})</span>{% endif %}{% else %}{{ icon("x") }} <span class="muted">Not found</span>{% endif %}</td></tr>{% endfor %}
+        {% for f in report.screened.nice %}<tr><td>{{ f.name }} <span class="muted">(nice to have)</span></td><td>{% if f.found %}{{ icon("check") }} {{ f.quote }}{% else %}<span class="muted">Not found</span>{% endif %}</td></tr>{% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+  {% endif %}
+
+  {% if report.meaning %}
+  <section class="card" aria-labelledby="meaning-title">
+    <h2 id="meaning-title" class="h-sm">The job's work, matched by meaning</h2>
+    <p class="small muted">A small language model on OfferSeal's own server compares each line about the work with your CV's lines, so it finds matches in other words. Your CV doesn't leave the server for this.</p>
+    <div class="table-scroll"><table class="table">
+      <thead><tr><th scope="col">The job says</th><th scope="col">Closest line in your CV</th></tr></thead>
+      <tbody>
+        {% for m in report.meaning %}<tr><td>{{ m.job }}</td><td>{% if m.cv %}{{ icon(m.band == "close" and "check" or "question") }} {{ m.cv }}{% if m.band == "related" %} <span class="muted">(maybe)</span>{% endif %}{% else %}{{ icon("x") }} <span class="muted">Nothing close</span>{% endif %}</td></tr>{% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+  {% endif %}
+
+  {% if report.good %}
+  <section class="card ats-good" aria-labelledby="good-title">
+    <h2 id="good-title" class="h-sm">Already good</h2>
+    <ul class="checklist">{% for g in report.good %}<li class="ok">{{ icon("check") }}<span>{{ g }}</span></li>{% endfor %}</ul>
+  </section>
+  {% endif %}
+  <p class="small muted ats-foot">These follow common screening rules, not any one company's ATS. Add only what is true: interviews check. Make your changes and check again below.</p>
+  {% endif %}
+
+  <form class="card card-lg ats-form" id="ats-form" method="post" action="/ats" enctype="multipart/form-data" data-busy="Checking…" data-need-cv>
+    <h2 class="h-md">{% if report %}Check again{% else %}Check your CV{% endif %}</h2>
+    {{ error_box(error) }}
+    <div class="notice notice-error" data-empty-error tabindex="-1" hidden>{{ icon("alert") }}<p>Upload your CV, or paste its text.</p></div>
+    <div class="grid-2">
+      <div>
+        <span class="field-label" id="cv-label">1. Your CV</span>
+        <input class="file-input" id="cv" type="file" name="cv" data-max-mb="2" accept="application/pdf,.pdf,.docx,.txt,text/plain,image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp" data-name-target="cv-name" aria-labelledby="cv-label">
+        <label class="drop" for="cv" data-drop>
+          <span class="drop-ic">{{ icon("upload", "i ic-up") }}{{ icon("doc", "i ic-file") }}</span>
+          <strong>Choose your CV</strong>
+          <span class="small muted">PDF, Word, text or a photo, up to 2 MB</span>
+          <span id="cv-name" class="drop-name"></span>
+        </label>
+        <details class="more"{% if cv_text %} open{% endif %}>
+          <summary>Or paste its text</summary>
+          <label class="field"><span class="sr">Your CV's text</span>
+            <textarea name="cv_text" rows="8" maxlength="100000" placeholder="Paste your CV here">{{ cv_text or "" }}</textarea>
+          </label>
+        </details>
+      </div>
+      <div>
+        <label class="field"><span>2. The job description</span>
+          <textarea name="jd" rows="11" maxlength="20000" required placeholder="Paste the whole job description, with its requirements">{{ jd or "" }}</textarea>
+          <span class="hint">From the job post, the careers page or your placement cell's notice.</span>
+        </label>
+        <label class="field"><span>Where is the job?</span>
+          <select name="region">
+            {% for value, label in [("auto", "Work it out from the job description"), ("india", "India"), ("abroad", "Abroad")] %}<option value="{{ value }}"{% if (region or "auto") == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select>
+        </label>
+      </div>
+    </div>
+    {% if ai %}
+    <label class="check"><input type="checkbox" name="ai" value="1"> <span>Also suggest AI rewrites of weak lines. This sends up to 5 lines of your CV, with emails, phone numbers and links removed, to Groq's AI service, under <a href="https://console.groq.com/docs/your-data" rel="noopener">its own terms</a>. Rewrites that add anything your line didn't say are thrown away.</span></label>
+    {% endif %}
+    <div class="form-actions">
+      <button class="btn btn-primary btn-wide" type="submit">Check my CV {{ icon("arrow") }}</button>
+    </div>
+  </form>
+  {% if not report %}
+  <form method="post" action="/ats" class="try-form" data-busy="Checking…"><input type="hidden" name="sample" value="1"><button class="pill" type="submit">Or try it with a made-up CV and job</button></form>
+
+  <div class="prose">
+    <h2>What it checks</h2>
+    <ul>
+      <li><strong>The match:</strong> which of the job's skills and degree your CV shows, read the same way as the screener companies use on OfferSeal.</li>
+      <li><strong>The first look:</strong> whether your name, contact details, degree and the job's skills are in the top of your CV. In one eye-tracking study, recruiters spent about 7 seconds on a first look (<a href="https://www.hrdive.com/news/eye-tracking-study-shows-recruiters-look-at-resumes-for-7-seconds/541582/" rel="noopener">Ladders, 2018</a>).</li>
+      <li><strong>What an ATS needs:</strong> text it can read, standard headings, contact details, a sensible length, no pictures.</li>
+      <li><strong>The fit:</strong> years of experience, batch year and 10th and 12th marks, when the job asks for them.</li>
+      <li><strong>What doesn't belong:</strong> Aadhaar or PAN numbers, date of birth, marital status, a declaration, general phrases.</li>
+      <li><strong>Jobs abroad:</strong> your phone with +91, your degree in full, your CGPA's scale and whether you need a visa.</li>
+      <li><strong>The job post itself:</strong> if it asks for a fee or payment, you're warned before you apply.</li>
+    </ul>
+    <p>Hiring freshers? Screen CVs against your job description, with names hidden if you like, on the <a href="/screen">CV screener</a>.</p>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

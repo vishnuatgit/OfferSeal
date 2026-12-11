@@ -10,6 +10,7 @@ The rules OfferSeal follows so that it stays on safe legal and moral ground. Thi
   - `python-stdnum` (LGPL), imported as a normal library.
   - `certifi` (MPL-2.0), the certificate list, used as shipped.
 - No GPL or AGPL code runs in the service. PyMuPDF (AGPL) is avoided; pypdf is used instead.
+- The CV check's meaning model is `minishlab/potion-base-8M` (MIT, per its model card, read on 11 Dec 2026), run with `model2vec` (MIT). Its other new dependencies are Apache-2.0, BSD, MIT or MPL-2.0 AND MIT (tqdm). The model is downloaded at a pinned revision when the Docker image is built, not stored in this repository.
 - Tesseract OCR (Apache-2.0) is installed in the Docker image from the operating system's packages, with its own licence files.
 - No outside fonts, icon sets or images: the icons and pictures were drawn for this project.
 
@@ -41,6 +42,9 @@ India's Digital Personal Data Protection Act, 2023 governs digital personal data
 - The CV screener is for companies screening their own applicants. The company stays responsible for having those CVs lawfully; the page reminds them.
 - A college's recruiter list (`placements.json`) holds company names and domains only. The `/college` page and the spec tell placement cells never to put students' names, results or packages in it, and to give a shared contact, not a staff member's own. The college's website, if a student gives it, is remembered in their browser only.
 - The Telegram bot's messages pass through Telegram, under Telegram's terms. The About page says so.
+- The CV check reads a CV in memory and keeps nothing. Its meaning match runs on the server. AI rewrites are off unless the owner sets `OFFERSEAL_GROQ_KEY` and the student ticks the box for that one check; then only up to 5 lines, with emails, phone numbers and links removed, go to Groq. Groq's own page says it does not keep inference data by default ([Groq, Your data, read 11 Dec 2026](https://console.groq.com/docs/your-data)); the page links it so students can read it.
+- Gemini's free tier was not used: its terms say that on unpaid services Google uses the content to improve its products and human reviewers may read it ([Gemini API terms, read 11 Dec 2026](https://ai.google.dev/gemini-api/terms)), which is wrong for CVs.
+- The CV check says "about 7 seconds" only with its source and the word "one": an eye-tracking study by Ladders (2018), [reported by HR Dive](https://www.hrdive.com/news/eye-tracking-study-shows-recruiters-look-at-resumes-for-7-seconds/541582/). Its method has been criticised ([ERE](https://www.ere.net/articles/is-the-6-second-resume-scan-a-myth)), so it is never presented as a rule.
 
 ## 5. To do by hand before launch
 

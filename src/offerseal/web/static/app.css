@@ -891,3 +891,61 @@ h2.as-h3 { font-size: 1.05rem; font-weight: 650; letter-spacing: -.01em; }
   .poster { border: 0; box-shadow: none; margin: 0; padding: 1cm 0; }
   .poster-qr { width: 7cm; }
 }
+
+/* The ATS check for students. Laws used: one primary action (Hick), at most three "fix first" items (Miller),
+   the outlook set apart (Von Restorff), big tap targets (Fitts), cards that group what belongs together (common
+   region), and the page ending on what is already good (peak-end). */
+.ats-alert { margin: 0 0 1.25rem; }
+.ats-alert .inline-form { margin-top: .6rem; }
+.ats-score { display: grid; gap: 1.25rem; margin-bottom: 1.25rem; border-width: 2px; }
+.ats-score.outlook-strong { border-color: var(--ok); background: var(--ok-soft); }
+.ats-score.outlook-fair { border-color: var(--caution); background: var(--caution-soft); }
+.ats-score.outlook-weak { border-color: var(--serious); background: var(--serious-soft); }
+.ats-big { display: flex; align-items: baseline; flex-wrap: wrap; gap: .25rem .75rem; margin: 0; }
+.ats-big strong { font-size: clamp(2.75rem, 9vw, 4rem); font-weight: 800; letter-spacing: -.04em; line-height: 1; }
+.ats-big span { color: var(--ink-2); font-weight: 550; }
+.ats-outlook { margin: .75rem 0 0; color: var(--ink-2); max-width: 40rem; }
+.ats-chip { display: inline-block; padding: .15rem .65rem; margin-right: .3rem; border-radius: 999px; font-weight: 700; color: var(--surface); background: var(--ink); }
+.outlook-strong .ats-chip { background: var(--ok); } .outlook-fair .ats-chip { background: var(--caution); } .outlook-weak .ats-chip { background: var(--serious); }
+.ats-mini { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: .6rem; }
+.ats-mini li { display: flex; flex-direction: column; gap: .15rem; padding: .7rem .85rem; border-radius: var(--radius-sm); background: var(--surface); border: 1px solid var(--line); }
+.ats-mini strong { font-size: 1.35rem; font-weight: 750; }
+.ats-mini span { font-size: .82rem; color: var(--ink-2); line-height: 1.3; }
+.ats-region { margin: 0; }
+@media (min-width: 860px) { .ats-score { grid-template-columns: 1.4fr 1fr; align-items: center; } .ats-region { grid-column: 1 / -1; } }
+@media (max-width: 420px) { .ats-mini { grid-template-columns: 1fr; } .ats-mini li { flex-direction: row; align-items: baseline; gap: .6rem; } }
+
+.ats-page > .card + .card, .ats-page > .notice + .card, .ats-page > .card + .notice, .ats-page > .notice + .notice,
+.ats-page > .notice + .ats-score { margin-top: 1.25rem; }
+.ats-cards { gap: 1.25rem; align-items: start; margin: 1.25rem 0; }
+.ats-cards .card { margin: 0; }
+.tips { list-style: none; padding: 0; margin: 0; display: grid; gap: .75rem; }
+.tips-first { counter-reset: tip; }
+.tip { position: relative; padding: .9rem 1rem; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); }
+.tips-first .tip { padding-left: 3.25rem; }
+.tips-first .tip::before { counter-increment: tip; content: counter(tip); position: absolute; left: 1rem; top: .9rem; width: 1.6rem; height: 1.6rem; display: grid; place-items: center; border-radius: 999px; background: var(--brand-soft); color: var(--link); font-weight: 750; font-size: .9rem; }
+.tip-kind { display: flex; align-items: center; gap: .3rem; font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-bottom: .2rem; }
+.tip-kind svg { width: 14px; height: 14px; }
+.tip-add .tip-kind { color: var(--ok); } .tip-remove .tip-kind { color: var(--serious); } .tip-improve .tip-kind { color: var(--link); }
+.tip-title { font-size: 1rem; }
+.tip p { margin: .3rem 0 0; color: var(--ink-2); font-size: .95rem; }
+.tip .tip-quote { margin-top: .5rem; padding: .4rem .7rem; border-left: 3px solid var(--line); background: var(--surface-2); color: var(--ink); font-size: .9rem; overflow-wrap: anywhere; }
+.tips-group { margin-top: .9rem; }
+.tips-group > summary { list-style: none; cursor: pointer; min-height: 44px; }
+.tips-group > summary::-webkit-details-marker { display: none; }
+.tips-head { display: flex; align-items: center; gap: .45rem; font-size: 1rem; font-weight: 650; margin: 0 0 .5rem; }
+.tips-head svg { width: 18px; height: 18px; }
+.tips-add svg { color: var(--ok); } .tips-remove svg { color: var(--serious); } .tips-improve svg { color: var(--link); }
+.checklist { list-style: none; padding: 0; margin: 0 0 .75rem; display: grid; gap: .5rem; }
+.checklist li { display: flex; gap: .5rem; align-items: flex-start; overflow-wrap: anywhere; }
+.checklist svg { flex: none; width: 18px; height: 18px; margin-top: .15rem; }
+.checklist .ok svg { color: var(--ok); } .checklist .no svg { color: var(--serious); }
+.ats-good { border-color: color-mix(in srgb, var(--ok) 40%, var(--line)); }
+.ats-foot { margin: 1rem 0 1.5rem; }
+.cv-top { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 18rem; overflow: auto; margin-top: .6rem; }
+.field-label { display: block; font-weight: 600; margin: 0 0 .4rem; }
+.ats-form .drop { min-height: 9rem; }
+.btn-wide { min-height: 48px; padding-inline: 1.75rem; }
+@media (max-width: 640px) { .btn-wide { width: 100%; } }
+.try-form { margin: .75rem 0 2rem; }
+.try-form .pill { min-height: 44px; }

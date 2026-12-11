@@ -21,3 +21,6 @@ samples-private/
 # CLI output
 signed/
 
+
+# the local embedding model (downloaded by scripts/get_model.py, never committed)
+models/
