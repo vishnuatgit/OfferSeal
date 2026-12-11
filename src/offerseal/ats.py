@@ -124,6 +124,10 @@ class AtsReport(BaseModel):
     region_found: bool = False  # True when the job description said where the job is
     outlook: Literal["strong", "fair", "weak"] | None = None  # against a typical keyword screen, as it stands
     good: list[str] = Field(default_factory=list)  # what the CV already does well
+    title: str | None = None  # the job's title, as the job description gives it
+    fit: list[Item] = Field(default_factory=list)  # does the job suit a fresher: level, years, batch
+    soft: list[Item] = Field(default_factory=list)  # soft skills the job asks for, and the CV line that shows each
+    counts: dict[str, list[int]] = Field(default_factory=dict)  # skill -> [times in the job, times in the CV]
     job_warnings: list[dict] = Field(default_factory=list)  # scam signs in the job description itself
     rewrite: list[str] = Field(default_factory=list, exclude=True)  # weak lines an AI rewrite could help
     facts: dict = Field(default_factory=dict, exclude=True)  # what an AI summary may use: the CV's own facts
@@ -145,13 +149,15 @@ def pictures(pdf: bytes) -> int:
         return 0
 
 
-def read_cv(data: bytes, filename: str = "") -> tuple[str, int, bool]:
-    """A CV file's text, how many pictures it has, and whether it was read with OCR. Raises ExtractError."""
+def read_cv(data: bytes, filename: str = "") -> tuple[str, int, bool, str]:
+    """A CV file's text, how many pictures it has, whether it was read with OCR, and its kind (pdf, docx, text,
+    image...). Raises ExtractError."""
     from offerseal.extract import sniff
     from offerseal.screen import cv_text
 
     out = cv_text(data, filename)
-    return out.text, pictures(data) if sniff(data, filename) == "pdf" else 0, out.ocr
+    kind = sniff(data, filename)
+    return out.text, pictures(data) if kind == "pdf" else 0, out.ocr, kind
 
 
 def _lines(text: str) -> list[str]:
@@ -165,6 +171,25 @@ def _heading(line: str) -> str | None:
     return next((name for name, rx in SECTIONS.items() if rx.match(clean)), None)
 
 
+OTHER_SECTION = re.compile(
+    r"^(?:declaration|personal\s+(?:details|information|profile|data)|references|hobbies|interests|languages(?:\s+known)?|"
+    r"extra[\s-]?curricular(?:\s+activities)?|activities|achievements|certifications?|awards|"
+    r"(?:career\s+)?objective|summary|profile|strengths|contact(?:\s+details)?)\b",
+    re.I,
+)
+
+
+def _other_heading(line: str) -> bool:
+    """A heading that ends the projects or experience part, such as "Declaration" or "Personal Details"."""
+    return len(line.split()) <= 4 and bool(OTHER_SECTION.match(line.strip(" :-|")))
+
+
+def _junk(line: str) -> bool:
+    """A line to remove, not to rewrite: a declaration, a cliche, personal details, an address or an ID."""
+    rxs = [DECLARATION, CLICHES, REFERENCES, ADDRESS, *(rx for _, rx in PERSONAL), *(rx for _, rx in ID_NUMBERS)]
+    return bool(re.match(r"i\s", line, re.I)) or any(rx.search(line) for rx in rxs)
+
+
 WORK_LINE = re.compile(r"^(?:project|internship|intern|experience)s?\b\s*[:\-]", re.I)
 
 
@@ -173,7 +198,7 @@ def _work_lines(lines: list[str]) -> list[str]:
     out, section = [], None
     for line in lines:
         heading = _heading(line)
-        if heading:
+        if heading or _other_heading(line):
             section = heading
             continue
         if len(line.split()) >= 6 and (section in ("Projects", "Experience") or WORK_LINE.match(line)):
@@ -328,10 +353,10 @@ def _projects(lines: list[str]) -> list[str]:
     out, section = [], None
     for line in lines:
         heading = _heading(line)
-        if heading:
+        if heading or _other_heading(line):
             section = heading
             continue
-        if len(line.split()) >= 4 and (section == "Projects" or PROJECT_LINE.match(line)):
+        if len(line.split()) >= 4 and (section == "Projects" or PROJECT_LINE.match(line)) and not _junk(line):
             out.append(line)
     return out
 
@@ -414,6 +439,7 @@ def scan(
     encode=None,
     region: Literal["auto", "india", "abroad"] = "auto",
     check_job: bool = True,
+    file_kind: str | None = None,
 ) -> AtsReport:
     """`cv` and `jd` are plain text. `images` is how many pictures the CV's PDF has; `ocr` says the text was read
     from a photo or scan. `encode` is the meaning model's encode function (meaning.encoder()), if there is one.
@@ -437,9 +463,41 @@ def scan(
     }
     suggestions: list[Suggestion] = []
 
-    # ---- the match ----
-    weight = 2 * len(screened.must) + len(screened.nice)
-    match = round(100 * (2 * screened.must_found + screened.nice_found) / weight) if weight else None
+    # ---- the match: must-haves count twice, nice-to-haves and the job's title once ----
+    title = coach.job_title(jd)
+    title_line = coach.title_in(cv, title)
+    weight = 2 * len(screened.must) + len(screened.nice) + (1 if title else 0)
+    got = 2 * screened.must_found + screened.nice_found + (1 if title_line else 0)
+    match = round(100 * got / weight) if weight and (screened.must or screened.nice) else None
+    counts = {}
+    for f in [*screened.must, *screened.nice]:
+        term = term_for(f.name)
+        if term:
+            counts[f.name] = [len(term.pattern.findall(jd[:20_000])), len(term.pattern.findall(cv[:50_000]))]
+    if title and not title_line:
+        suggestions.append(
+            Suggestion(
+                kind="add",
+                title=f"Add the job's title, \u201c{coach.core_title(title)}\u201d, if it fits",
+                detail="Recruiters and ATS search for the title. If it's the work you want and can do, put it in a "
+                "one-line headline under your name, like \u201c"
+                + coach.core_title(title)
+                + " | your top 3 skills\u201d.",
+                priority=2,
+            )
+        )
+    repeated = [n for n, (j, c) in counts.items() if j >= 3 and c == 1]
+    if repeated:
+        suggestions.append(
+            Suggestion(
+                kind="improve",
+                title="Show " + ", ".join(repeated[:3]) + " where you used it",
+                detail="The job mentions "
+                + ", ".join(f"{n} {counts[n][0]} times" for n in repeated[:3])
+                + ", and your CV once. If you used it in a project or internship, say so in that line too.",
+                priority=3,
+            )
+        )
     school = bool(SCHOOL.search(jd)) and not SCHOOL.search(cv)
     work = _work_lines(lines)
     places: dict[str, str] = {}
@@ -452,6 +510,8 @@ def scan(
     for f in screened.must:
         if not f.found and school and SCHOOL.search(f.name):
             continue  # "Add your 10th and 12th marks" below says it better
+        if not f.found and f.name.lower() in coach.SOFT:
+            continue  # "Show communication with an example" below says it better
         if not f.found:
             suggestions.append(
                 Suggestion(
@@ -548,6 +608,11 @@ def scan(
         *[Item(name=f"A “{name}” section", ok=name in headings) for name in ("Education", "Skills")],
         Item(name="A projects or experience section", ok=bool(headings & {"Projects", "Experience"})),
         Item(name="No pictures", ok=images == 0, quote=f"{images} pictures in the PDF" if images else None),
+        *(
+            [Item(name="The job's title", ok=bool(title_line), quote=_short(title_line) if title_line else None)]
+            if title
+            else []
+        ),
     ]
     if ocr:
         suggestions.append(
@@ -651,13 +716,15 @@ def scan(
                 quotes=list(dict.fromkeys(_short(line) for _, line in personal))[:MAX_QUOTES],
             )
         )
-    for rx, title, detail in (
+    for rx, heading, detail in (
         (DECLARATION, "Remove the declaration", "“I hereby declare…” adds nothing a recruiter needs."),
         (REFERENCES, "Remove “references available on request”", "Recruiters assume it."),
     ):
         line = (rx is DECLARATION and _first(DECLARE_LINE, lines)) or _first(rx, lines)
         if line:
-            suggestions.append(Suggestion(kind="remove", title=title, detail=detail, quotes=[_short(line)], priority=4))
+            suggestions.append(
+                Suggestion(kind="remove", title=heading, detail=detail, quotes=[_short(line)], priority=4)
+            )
     cliches = [line for line in lines if CLICHES.search(line)]
     if cliches:
         suggestions.append(
@@ -725,8 +792,90 @@ def scan(
             )
         )
     # ---- the fit: experience, batch, school marks ----
+    # ---- content: measurable results, spelling, dates, soft skills ----
+    with_numbers = [line for line in _work_lines(lines) if DIGIT.search(line)]
+    readable.append(
+        Item(name="Measurable results", ok=len(with_numbers) >= 2, quote=f"{len(with_numbers)} lines with numbers")
+    )
+    typos = coach.spelling(cv[:50_000])
+    readable.append(Item(name="Spelling of common words and tools", ok=not typos))
+    if typos:
+        suggestions.append(
+            Suggestion(
+                kind="improve",
+                title="Fix the spelling",
+                detail="Recruiters notice typos, and an ATS may miss a skill that is spelt another way.",
+                quotes=[f"{wrong} \u2192 {right}" for wrong, right in typos],
+                priority=2,
+            )
+        )
+    styles = coach.date_styles(lines)
+    if len(styles) >= 2:
+        suggestions.append(
+            Suggestion(
+                kind="improve",
+                title="Use one date format",
+                detail="Your CV writes dates as " + " and ".join(f"\u201c{s}\u201d" for s in styles) + ". Pick one, "
+                "like \u201cJun 2024\u201d, so an ATS reads every date the same way.",
+                quotes=[_short(line) for line in list(dict.fromkeys(styles.values()))[:MAX_QUOTES]],
+                priority=4,
+            )
+        )
+    soft = [
+        Item(name=name, ok=line is not None, quote=_short(line) if line else None)
+        for name, line, _ in coach.soft_skills(jd[:20_000], cv[:50_000])
+    ]
+    unshown = [(name, example) for name, line, example in coach.soft_skills(jd[:20_000], cv[:50_000]) if not line]
+    if unshown:
+        suggestions.append(
+            Suggestion(
+                kind="add",
+                title="Show " + ", ".join(n for n, _ in unshown[:3]) + " with an example",
+                detail="The job asks for "
+                + ", ".join(n for n, _ in unshown[:3])
+                + ". Don't just list them: show them in a project or internship line, like \u201c"
+                + unshown[0][1]
+                + "\u201d. Use your own real example.",
+                priority=3,
+            )
+        )
+    if file_kind is not None:
+        readable.insert(
+            0,
+            Item(
+                name="A file type an ATS reads (PDF or Word)", ok=file_kind in ("pdf", "docx", "text"), quote=file_kind
+            ),
+        )
+
+    # ---- the fit: does the job suit a fresher ----
+    fit = []
+    job_level = coach.level(jd, title)
+    fit.append(
+        Item(
+            name="The job's level",
+            ok=job_level != "senior",
+            quote={"senior": "a senior role", "entry": "open to freshers"}.get(job_level or "", "not stated"),
+        )
+    )
+    if job_level == "senior":
+        suggestions.append(
+            Suggestion(
+                kind="improve",
+                title="Look for junior or graduate roles too",
+                detail=f"\u201c{title}\u201d is a senior role, and freshers are rarely shortlisted for it. Apply "
+                "if you like, and also search for the same work with junior, trainee or graduate in the title.",
+                priority=2,
+            )
+        )
     notes = []
     asked = years_asked(jd)
+    fit.append(
+        Item(
+            name="Years of experience asked",
+            ok=not asked or asked < 2,
+            quote="none stated" if asked is None else f"{asked}+ years",
+        )
+    )
     if asked and asked >= 2:
         notes.append(
             f"This job asks for {asked}+ years of experience. As a fresher you can still apply, but many screeners "
@@ -734,6 +883,14 @@ def scan(
         )
     batches = batch_years(jd)
     year = _graduation_year(lines)
+    if batches:
+        fit.append(
+            Item(
+                name="Your batch",
+                ok=bool(year) and year in batches,
+                quote=f"the job wants {' or '.join(sorted(batches))}; your CV says {year or 'no year'}",
+            )
+        )
     if batches and year and year not in batches:
         notes.append(
             f"This job is for the {' or '.join(sorted(batches))} batch, and your CV says {year}. "
@@ -848,7 +1005,7 @@ def scan(
         words=words,
         meaning=matched,
         notes=notes,
-        rewrite=list(dict.fromkeys([*weak, *plain]))[:5],
+        rewrite=[line for line in dict.fromkeys([*weak, *plain]) if not _junk(line)][:5],
         facts={
             "title": _short(_lines(jd)[0], 80) if jd.strip() else "",
             "duties": [_short(line, 160) for line in _duties(jd)[:8]],
@@ -860,6 +1017,10 @@ def scan(
         },
         region=region,
         region_found=region_found,
+        title=title,
+        fit=fit,
+        soft=soft,
+        counts=counts,
         outlook=outlook,
         good=good[:4],
         job_warnings=job_warnings(jd) if check_job and jd.strip() else [],

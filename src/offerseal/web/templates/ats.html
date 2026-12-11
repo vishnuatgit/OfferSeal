@@ -116,16 +116,25 @@
         {% for item in report.readable %}<li class="{{ item.ok and 'ok' or 'no' }}">{{ icon(item.ok and "check" or "x") }}<span>{{ item.name }}{% if item.quote %}: <span class="muted">{{ item.quote }}</span>{% endif %}</span></li>{% endfor %}
       </ul>
     </section>
+    {% if report.fit %}
+    <section class="card" aria-labelledby="fit-title">
+      <h2 id="fit-title" class="h-sm">Does the job suit a fresher?</h2>
+      <ul class="checklist">
+        {% for item in report.fit %}<li class="{{ item.ok and 'ok' or 'no' }}">{{ icon(item.ok and "check" or "x") }}<span>{{ item.name }}{% if item.quote %}: <span class="muted">{{ item.quote }}</span>{% endif %}</span></li>{% endfor %}
+      </ul>
+    </section>
+    {% endif %}
   </div>
 
-  {% if report.screened.must or report.screened.nice %}
+  {% if report.screened.must or report.screened.nice or report.soft %}
   <section class="card" aria-labelledby="skills-title">
     <h2 id="skills-title" class="h-sm">The job's skills and degree</h2>
     <div class="table-scroll"><table class="table">
-      <thead><tr><th scope="col">The job asks for</th><th scope="col">In your CV</th></tr></thead>
+      <thead><tr><th scope="col">The job asks for</th><th scope="col" class="num">In the job</th><th scope="col" class="num">In your CV</th><th scope="col">Where</th></tr></thead>
       <tbody>
-        {% for f in report.screened.must %}<tr><td>{{ f.name }}</td><td>{% if f.found %}{{ icon("check") }} {{ f.quote }}{% if f.via %} <span class="muted">(as {{ f.via }})</span>{% endif %}{% else %}{{ icon("x") }} <span class="muted">Not found</span>{% endif %}</td></tr>{% endfor %}
-        {% for f in report.screened.nice %}<tr><td>{{ f.name }} <span class="muted">(nice to have)</span></td><td>{% if f.found %}{{ icon("check") }} {{ f.quote }}{% else %}<span class="muted">Not found</span>{% endif %}</td></tr>{% endfor %}
+        {% for f in report.screened.must %}{% set c = report.counts.get(f.name, ["", ""]) %}<tr><td>{{ f.name }}</td><td class="num">{{ c[0] }}×</td><td class="num">{{ c[1] }}×</td><td>{% if f.found %}{{ icon("check") }} {{ f.quote }}{% if f.via %} <span class="muted">(as {{ f.via }})</span>{% endif %}{% else %}{{ icon("x") }} <span class="muted">Not found</span>{% endif %}</td></tr>{% endfor %}
+        {% for f in report.screened.nice %}{% set c = report.counts.get(f.name, ["", ""]) %}<tr><td>{{ f.name }} <span class="muted">(nice to have)</span></td><td class="num">{{ c[0] }}×</td><td class="num">{{ c[1] }}×</td><td>{% if f.found %}{{ icon("check") }} {{ f.quote }}{% else %}<span class="muted">Not found</span>{% endif %}</td></tr>{% endfor %}
+        {% for item in report.soft %}<tr><td>{{ item.name | capitalize }} <span class="muted">(soft skill)</span></td><td class="num">–</td><td class="num">–</td><td>{% if item.ok %}{{ icon("check") }} {{ item.quote }}{% else %}{{ icon("x") }} <span class="muted">Not shown. Show it with an example</span>{% endif %}</td></tr>{% endfor %}
       </tbody>
     </table></div>
   </section>
@@ -150,7 +159,7 @@
     <ul class="checklist">{% for g in report.good %}<li class="ok">{{ icon("check") }}<span>{{ g }}</span></li>{% endfor %}</ul>
   </section>
   {% endif %}
-  <p class="small muted ats-foot">These follow common screening rules, not any one company's ATS. Add only what is true: interviews check. Make your changes and check again below.</p>
+  <p class="small muted ats-foot">These follow common screening rules, not any one company's ATS. Add only what is true: interviews check. <a href="#ats-form">Edit your CV's text below and check again</a>; nothing is kept between checks.</p>
   {% endif %}
 
   <form class="card card-lg ats-form" id="ats-form" method="post" action="/ats" enctype="multipart/form-data" data-busy="Checking…" data-need-cv>
@@ -168,9 +177,9 @@
           <span id="cv-name" class="drop-name"></span>
         </label>
         <details class="more"{% if cv_text %} open{% endif %}>
-          <summary>Or paste its text</summary>
+          <summary>{% if report and cv_text %}Your CV's text: edit it and check again{% else %}Or paste its text{% endif %}</summary>
           <label class="field"><span class="sr">Your CV's text</span>
-            <textarea name="cv_text" rows="8" maxlength="100000" placeholder="Paste your CV here">{{ cv_text or "" }}</textarea>
+            <textarea name="cv_text" rows="{{ report and cv_text and 14 or 8 }}" maxlength="100000" placeholder="Paste your CV here">{{ cv_text or "" }}</textarea>
           </label>
         </details>
       </div>

@@ -108,6 +108,8 @@ def test_weak_lines_are_quoted_for_improving():
     numbers = by_title(r, "Add numbers to show results")
     assert all("Skills" not in q and "Objective" not in q for q in numbers.quotes)
     assert r.rewrite and r.rewrite[0].startswith("Responsible for")
+    assert not any(line.startswith(("I hereby", "I am")) for line in r.rewrite)  # removed, not rewritten
+    assert not any("hard-working" in p or "declare" in p for p in r.facts["projects"])
     assert "rewrite" not in r.model_dump()
 
 
@@ -143,13 +145,13 @@ def test_pictures_in_a_pdf_are_counted():
 
 
 def test_read_cv_reads_text_and_flags_a_scan(monkeypatch):
-    text, images, ocr = ats.read_cv(GOOD.encode(), "cv.txt")
-    assert "Meera" in text and images == 0 and not ocr
+    text, images, ocr, kind = ats.read_cv(GOOD.encode(), "cv.txt")
+    assert "Meera" in text and images == 0 and not ocr and kind == "text"
     monkeypatch.setattr(ex, "_ocr", lambda img, seconds: GOOD)
     buf = io.BytesIO()
     Image.new("RGB", (600, 800), "white").save(buf, "PDF")
-    text, images, ocr = ats.read_cv(buf.getvalue(), "scan.pdf")
-    assert ocr and images == 1 and "Meera" in text
+    text, images, ocr, kind = ats.read_cv(buf.getvalue(), "scan.pdf")
+    assert ocr and images == 1 and "Meera" in text and kind == "pdf"
 
 
 # ---- the meaning match -----------------------------------------------------------------------------------------
@@ -369,6 +371,7 @@ def test_faithfulness_rules():
     assert not rewrite.faithful("Led a team", "Led a team, see example.com/me")
     assert not rewrite.faithful("Led a team", "Led a team")
     assert not rewrite.faithful("Led a team", "")
+    assert not rewrite.faithful("Led a team", "Led a team, showing rapid learning abilities")
 
 
 def test_a_bad_answer_raises_rewrite_error(monkeypatch):
@@ -376,6 +379,31 @@ def test_a_bad_answer_raises_rewrite_error(monkeypatch):
     for raw in (b"not json", b"{}", json.dumps({"choices": [{"message": {"content": "[1, 2"}}]}).encode()):
         with pytest.raises(rewrite.RewriteError):
             rewrite.rewrite(["Responsible for the website"], FACTS, post=lambda *a, raw=raw: raw)
+
+
+def test_the_request_names_the_app(monkeypatch):
+    import urllib.request
+
+    seen = {}
+
+    class Reply:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def read(self, n):
+            return b"{}"
+
+    def fake_urlopen(request, timeout, context):
+        seen["agent"] = request.get_header("User-agent")
+        seen["auth"] = request.get_header("Authorization")
+        return Reply()
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    rewrite._post({}, "test-key-not-real", 1)
+    assert seen["agent"].startswith("OfferSeal/") and seen["auth"] == "Bearer test-key-not-real"
 
 
 def test_the_real_post_fails_cleanly(monkeypatch):
@@ -699,3 +727,104 @@ def test_screener_page_offers_the_work_field_only_with_the_model(client, monkeyp
     )
     assert r.status_code == 200 and "The work, matched by meaning" in r.text
     assert 'name="duties" value="Build weekly sales reports and dashboards"' in r.text
+
+
+# ---- the checks a match report is expected to have ----------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("jd", "title"),
+    [
+        ("Junior Data Analyst\nWe need SQL.", "Junior Data Analyst"),
+        ("Role: Senior Backend Engineer\nWe are hiring", "Senior Backend Engineer"),
+        ("Python Developer - Bengaluru | Example Ltd\nSkills: Python", "Python Developer"),
+        ("We are looking for a smart person to join us.\nSkills: SQL", None),
+        ("", None),
+    ],
+)
+def test_the_jobs_title(jd, title):
+    assert coach.job_title(jd) == title
+
+
+def test_the_title_in_the_cv_ignores_seniority():
+    assert coach.core_title("Junior Data Analyst") == "Data Analyst"
+    assert coach.title_in("Aspiring data analyst | SQL, Excel", "Junior Data Analyst")
+    assert coach.title_in("Web developer", "Junior Data Analyst") is None
+    assert coach.title_in("anything", None) is None
+
+
+def test_the_title_counts_in_the_match_and_gets_a_tip():
+    with_title = ats.scan(GOOD, JD)
+    without = ats.scan(GOOD.replace("Data Analyst intern", "Intern"), JD)
+    assert with_title.title == "Junior Data Analyst"
+    assert with_title.match > without.match
+    assert any("job's title" in s.title for s in without.suggestions)
+    assert not any("job's title" in s.title for s in with_title.suggestions)
+
+
+def test_keyword_counts_and_the_repeat_tip():
+    jd = JD + "\nSQL every day: SQL reports, SQL checks."
+    r = ats.scan(GOOD.replace("SQL", "Postgres", 1), jd)
+    assert r.counts["SQL"][0] >= 4
+    shown = [s for s in r.suggestions if s.title.startswith("Show SQL")]
+    assert (r.counts["SQL"][1] == 1) == bool(shown)
+
+
+def test_soft_skills_ask_for_an_example():
+    r = ats.scan(GOOD, JD + "\nStrong communication and teamwork.")
+    names = {i.name: i.ok for i in r.soft}
+    assert names == {"communication": False, "teamwork": False}
+    tip = next(s for s in r.suggestions if s.title.startswith("Show communication"))
+    assert "real example" in tip.detail
+    assert not any(s.title.startswith("Add Communication") for s in r.suggestions)
+    shown = ats.scan(GOOD + "\nPresented the dashboard to 3 teams; communicated weekly", JD + "\ncommunication")
+    assert any(i.ok and i.quote for i in shown.soft)
+
+
+def test_spelling_and_tool_names():
+    found = dict(coach.spelling("Good experiance in in Javascript, github and Mysql. Managment."))
+    assert found == {
+        "experiance": "experience",
+        "Managment": "Management",
+        "Javascript": "JavaScript",
+        "github": "GitHub",
+        "Mysql": "MySQL",
+        "in in": "in",
+    }
+    assert coach.spelling("github.com/someone, me@github.io, Node.js, NumPy, SQL, AWS, .NET") == []
+    r = ats.scan(GOOD.replace("Python", "Pyhton").replace("Excel", "excell") + "\nexperiance", JD)
+    tip = next(s for s in r.suggestions if s.title == "Fix the spelling")
+    assert "experiance → experience" in tip.quotes
+
+
+def test_mixed_date_formats():
+    lines = ["Intern, Jun 2024 - Aug 2024", "Project, 06/2023", "Date of Birth: 01/01/2004"]
+    assert set(coach.date_styles(lines)) == {"Jun 2024", "06/2024"}
+    assert set(coach.date_styles(["B.Tech, June 2026"])) == {"June 2024"}
+    r = ats.scan(GOOD + "\nIntern, Jun 2024 - Aug 2024\nProject, 06/2023", JD)
+    assert any(s.title == "Use one date format" for s in r.suggestions)
+
+
+def test_measurable_results_and_file_type():
+    r = ats.scan(GOOD, JD, file_kind="image")
+    names = {i.name: i for i in r.readable}
+    assert names["A file type an ATS reads (PDF or Word)"].ok is False
+    assert names["Measurable results"].ok
+    assert not {i.name: i for i in ats.scan(WEAK, JD).readable}["Measurable results"].ok
+
+
+def test_the_fit_for_a_fresher():
+    senior = ats.scan(GOOD, "Senior Data Engineer\nNeeds 5+ years of experience in SQL and Python.")
+    fit = {i.name: i for i in senior.fit}
+    assert not fit["The job's level"].ok and not fit["Years of experience asked"].ok
+    assert any(s.title == "Look for junior or graduate roles too" for s in senior.suggestions)
+    fresher = {i.name: i.ok for i in ats.scan(GOOD, JD).fit}
+    assert fresher["The job's level"] and fresher["Years of experience asked"]
+
+
+def test_the_page_shows_the_new_parts_and_keeps_the_cv_to_edit(client):
+    jd = JD + "\nStrong communication skills."
+    page = client.post("/ats", data={"jd": jd, "cv_text": GOOD}).text
+    for part in ("Does the job suit a fresher?", "In the job", "(soft skill)", "edit it and check again"):
+        assert part in page
+    assert "Built a sales dashboard" in page.split('name="cv_text"')[1]

@@ -919,6 +919,8 @@ h2.as-h3 { font-size: 1.05rem; font-weight: 650; letter-spacing: -.01em; }
 .ats-page > .notice + .ats-score { margin-top: 1.25rem; }
 .ats-cards { gap: 1.25rem; align-items: start; margin: 1.25rem 0; }
 .ats-cards .card { margin: 0; }
+.ats-cards { grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); }
+.table .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .tips { list-style: none; padding: 0; margin: 0; display: grid; gap: .75rem; }
 .tips-first { counter-reset: tip; }
 .tip { position: relative; padding: .9rem 1rem; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); }

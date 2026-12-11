@@ -66,7 +66,8 @@ def _number(value) -> int:
 
 def reply_text(report: Report, titles: dict[str, str], site: str | None) -> str:
     warnings = [c for c in report.checks if c.status == Status.WARNING]
-    lines = [report.proof.text + ".", report.warnings.text + "." if warnings else "No warning signs found."]
+    # The headline already says "too little text", "couldn't be read" or "does not prove the offer is real".
+    lines = [report.proof.text + ".", report.warnings.text.rstrip(".") + "."]
     serious = [c for c in warnings if c.severity == "serious"]
     for c in serious + [c for c in warnings if c not in serious]:
         level = "serious" if c in serious else "caution"

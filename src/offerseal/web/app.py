@@ -704,21 +704,24 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
         data = await cv.read(screen.MAX_CV_BYTES + 1) if cv is not None and cv.filename else b""
         if not data and not cv_text.strip():
             return ats_page(request, 400, error="Upload your CV, or paste its text.", **again)
-        text, images, ocr = cv_text, 0, False
+        text, images, ocr, kind = cv_text, 0, False, None
         if data:
             try:
                 await asyncio.wait_for(reading.acquire(), timeout=READ_QUEUE_SECONDS)
             except TimeoutError:
                 return ats_page(request, 503, error="OfferSeal is busy reading other files. Try again in a minute.")
             try:
-                text, images, ocr = await run_in_threadpool(ats.read_cv, data, cv.filename or "")
+                text, images, ocr, kind = await run_in_threadpool(ats.read_cv, data, cv.filename or "")
+                again["cv_text"] = text[:MAX_TEXT]  # sent back in the form to edit and check again; never kept
             except ExtractError as exc:
                 return ats_page(request, 400, error=str(exc), **again)
             finally:
                 reading.release()
                 del data
         encode = await run_in_threadpool(meaning.encoder)
-        report = await run_in_threadpool(ats.scan, text, jd, images=images, ocr=ocr, encode=encode, region=region)
+        report = await run_in_threadpool(
+            ats.scan, text, jd, images=images, ocr=ocr, encode=encode, region=region, file_kind=kind
+        )
         if ai and rewrite.available():
             try:
                 out = await run_in_threadpool(rewrite.rewrite, report.rewrite, report.facts)
@@ -727,7 +730,8 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
                     "AI rewrites have reached today's free limit. The rewrites above come from OfferSeal itself; "
                     "try the AI again tomorrow."
                 )
-            except rewrite.RewriteError:
+            except rewrite.RewriteError as exc:
+                log.warning("ai rewrite failed: %s", type(exc).__name__ + " " + str(exc)[:40])
                 report.notes.append("AI rewrites aren't available right now. Everything else on this page is complete.")
             else:
                 ats.apply_ai(report, out.pairs, out.summary)
