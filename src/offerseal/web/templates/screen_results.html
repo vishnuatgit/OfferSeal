@@ -24,6 +24,7 @@
       <input type="hidden" name="step" value="edit">
       <input type="hidden" name="must" value="{{ req.must | join('\n') }}">
       <input type="hidden" name="nice" value="{{ req.nice | join('\n') }}">
+      <input type="hidden" name="duties" value="{{ req.duties | join('\n') }}">
       <input type="hidden" name="min_cgpa" value="{{ req.min_cgpa if req.min_cgpa is not none else '' }}">
       {% if blind %}<input type="hidden" name="blind" value="1">{% endif %}
       {% if sample %}<input type="hidden" name="sample" value="1">{% endif %}
@@ -70,6 +71,15 @@
               <div><strong>CGPA {{ req.min_cgpa }} or more</strong><span>{% if r.cgpa_quote %}"{{ r.cgpa_quote }}"{% if r.cgpa_ok == false %} ({{ '%g' % r.cgpa }} is below {{ req.min_cgpa }}){% endif %}{% else %}No CGPA found in this CV.{% endif %}</span></div></li>
             {% endif %}
           </ul>
+          {% if r.work %}
+          <p class="cv-work-head"><strong>The work, matched by meaning</strong> <span class="small muted">(shown only, not used for the order)</span></p>
+          <ul class="checklist">
+            {% for w in r.work %}
+            <li><span class="st-{{ w.band == 'close' and 'passed' or (w.band == 'related' and 'unverified' or 'not_applicable') }}">{{ icon(w.band == "close" and "check" or (w.band == "related" and "question" or "dash")) }}</span>
+              <div><strong>{{ w.duty }}</strong><span>{% if w.line %}"{{ w.line }}"{% if w.band == "related" %} (maybe){% endif %}{% else %}Nothing close.{% endif %}</span></div></li>
+            {% endfor %}
+          </ul>
+          {% endif %}
           {% if r.ocr %}<p class="small muted">Read from a photo or scan, so a word may be misread. Open the file if something looks off.</p>{% endif %}
           {% if r.email or r.phone %}<p class="small">Contact: {% if r.email %}<a href="mailto:{{ r.email }}">{{ r.email }}</a>{% endif %}{% if r.email and r.phone %} · {% endif %}{% if r.phone %}<a href="tel:{{ r.phone | replace(' ', '') }}">{{ r.phone }}</a>{% endif %}</p>{% endif %}
           {% if r.same_as %}<p class="small muted">This CV has the same text as {{ r.same_as }}: it was probably sent twice.</p>{% endif %}

@@ -20,7 +20,9 @@ src/offerseal/
   ats.py           the CV check for students: match, the first-look view, what an ATS needs, the fit (region,
                    years, batch, school marks), prioritised suggestions with quoted lines, scam signs in the JD
   meaning.py       optional meaning match: model2vec embeddings on the server (OFFERSEAL_EMBED_MODEL)
-  rewrite.py       optional AI rewrites of weak CV lines (Groq), redacted, with a faithfulness check
+  coach.py         suggestions made on the server: stronger starts for weak lines, the job's words a line lacks
+  rewrite.py       optional AI rewrites and a summary (Groq), redacted, checked for faithfulness; model
+                   fallback on rate limits and a daily cap to stay inside the free plan
   api.py           the library: check_text, check_file, verify, screen_cvs (also importable as offerseal.check_text, ...)
   cli.py           offerseal keys new | init | sign | verify | check
   proof/

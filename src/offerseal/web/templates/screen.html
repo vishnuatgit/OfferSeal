@@ -54,6 +54,12 @@
         <textarea name="nice" rows="7" data-grow spellcheck="false">{{ req.nice | join("\n") }}</textarea>
       </label>
     </div>
+    {% if meaning_on %}
+    <label class="field"><span>The work (optional)</span>
+      <textarea name="duties" rows="4" data-grow>{{ req.duties | join("\n") }}</textarea>
+      <span class="hint">What the person will do, one line each. Each CV's closest line is shown, matched by meaning, even in other words. It doesn't change the order.</span>
+    </label>
+    {% endif %}
     <label class="field field-short"><span>Minimum CGPA (optional)</span>
       <input type="number" name="min_cgpa" min="0" max="10" step="0.1" inputmode="decimal" value="{{ req.min_cgpa if req.min_cgpa is not none else '' }}" placeholder="e.g. 7">
       <span class="hint">Out of 10. Shown next to each CV; it doesn't remove anyone.</span>

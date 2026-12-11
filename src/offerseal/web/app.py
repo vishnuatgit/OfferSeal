@@ -527,6 +527,7 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
     def screen_form(request: Request, status: int = 200, **ctx) -> HTMLResponse:
         ctx.setdefault("req", screen.Requirements())
         ctx.setdefault("blind", True)  # the default effect: the fairer first read unless the person turns it off
+        ctx.setdefault("meaning_on", meaning.configured())
         return page(request, "screen.html", status, nav="screen", limits=SCREEN_LIMITS, **ctx)
 
     async def read_form(request: Request):
@@ -569,10 +570,12 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
                 if req.must or req.nice
                 else ("No skills or degrees were recognised in that text. Type the requirements below, one per line.")
             )
+            req.duties = ats.duties_of(text)[:10]
             return screen_form(request, step="cvs", req=req, note=note, sample=bool(form.get("sample")))
         req = screen.requirements_from(
             str(form.get("must") or "")[:5000], str(form.get("nice") or "")[:5000], str(form.get("min_cgpa") or "")
         )
+        req.duties = screen.duties_from(str(form.get("duties") or "")[:5000])
         blind = bool(form.get("blind"))
         again = {"req": req, "blind": blind, "sample": bool(form.get("sample"))}
         if form.get("step") == "edit":
@@ -598,7 +601,8 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
                 request, 503, step="cvs", error="OfferSeal is busy reading other files. Try again in a minute.", **again
             )
         try:
-            result = await run_in_threadpool(screen.screen, cvs, req, blind=blind)
+            encode = await run_in_threadpool(meaning.encoder) if req.duties else None
+            result = await run_in_threadpool(screen.screen, cvs, req, blind=blind, encode=encode)
         finally:
             reading.release()
         if not form.get("sample"):
@@ -621,9 +625,10 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
                 str(form.get("must") or "")[:5000], str(form.get("nice") or "")[:5000], str(form.get("min_cgpa") or "")
             )
         else:
-            req, _text, problem = await jd_requirements(form)
+            req, jd_text, problem = await jd_requirements(form)
             if problem:
                 return JSONResponse({"error": problem}, status_code=422)
+            req.duties = ats.duties_of(jd_text)[:10]
             if form.get("min_cgpa"):
                 req.min_cgpa = screen.requirements_from("", "", str(form.get("min_cgpa"))).min_cgpa
         uploads = [f for f in form.getlist("cvs") if isinstance(f, StarletteUpload) and f.filename]
@@ -639,7 +644,10 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
                 {"error": "Busy. Try again in a minute."}, status_code=503, headers={"Retry-After": "60"}
             )
         try:
-            result = await run_in_threadpool(screen.screen, cvs, req, blind=bool(form.get("blind")))
+            if form.get("duties"):
+                req.duties = screen.duties_from(str(form.get("duties"))[:5000])
+            encode = await run_in_threadpool(meaning.encoder) if req.duties else None
+            result = await run_in_threadpool(screen.screen, cvs, req, blind=bool(form.get("blind")), encode=encode)
         finally:
             reading.release()
         stats.add("screen.batches")
@@ -711,25 +719,22 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
                 del data
         encode = await run_in_threadpool(meaning.encoder)
         report = await run_in_threadpool(ats.scan, text, jd, images=images, ocr=ocr, encode=encode, region=region)
-        if ai and rewrite.available() and report.rewrite:
+        if ai and rewrite.available():
             try:
-                pairs = await run_in_threadpool(rewrite.rewrite, report.rewrite, jd)
+                out = await run_in_threadpool(rewrite.rewrite, report.rewrite, report.facts)
+            except rewrite.DailyLimit:
+                report.notes.append(
+                    "AI rewrites have reached today's free limit. The rewrites above come from OfferSeal itself; "
+                    "try the AI again tomorrow."
+                )
             except rewrite.RewriteError:
                 report.notes.append("AI rewrites aren't available right now. Everything else on this page is complete.")
             else:
-                report.suggestions += [
-                    ats.Suggestion(
-                        kind="improve",
-                        title=f"Try: \u201c{new}\u201d",
-                        detail="Rewritten by AI from your own line. Check that every word is true, and replace "
-                        "[number] with a real number or remove it.",
-                        quotes=[old],
-                        source="ai",
-                    )
-                    for old, new in pairs
-                ]
-                if not pairs:
+                ats.apply_ai(report, out.pairs, out.summary)
+                if report.rewrite and not out.pairs and not out.summary:
                     report.notes.append("The AI's rewrites added things your lines didn't say, so none are shown.")
+                if out.model:
+                    stats.add("ats.ai")
         if not sample:
             stats.add("ats.scans")
         del text
