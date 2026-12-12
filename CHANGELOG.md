@@ -2,6 +2,10 @@
 
 All notable changes. Dates are when the version was released.
 
+## Unreleased
+
+- The Python library and the command line load the security certificates only when something is fetched, so an offline check of a text takes milliseconds, not a third of a second.
+
 ## 0.1.0 (2026-12-12)
 
 The first release: proof first, warning signs second.

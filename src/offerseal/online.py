@@ -12,6 +12,7 @@ import ssl
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
+from functools import cached_property
 from typing import Protocol
 from urllib.parse import urljoin, urlsplit
 
@@ -78,10 +79,15 @@ class Opener(Protocol):
 
 class HttpcoreOpener:
     def __init__(self, *, public_only: bool = True, user_agent: bytes = USER_AGENT):
+        self.public_only = public_only
         self.user_agent = user_agent
-        self.pool = httpcore.ConnectionPool(
+
+    @cached_property
+    def pool(self) -> httpcore.ConnectionPool:
+        """Made on the first request: loading the certificates takes about 0.3 s, which an offline check never needs."""
+        return httpcore.ConnectionPool(
             ssl_context=ssl.create_default_context(cafile=certifi.where()),
-            network_backend=PublicOnlyBackend() if public_only else None,
+            network_backend=PublicOnlyBackend() if self.public_only else None,
             max_connections=10,
             retries=0,
         )
