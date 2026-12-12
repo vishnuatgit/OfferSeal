@@ -16,7 +16,7 @@
       </div>
       <p class="small muted">बीटा: यह हिंदी पेज नया है। नतीजे का सार हिंदी में दिखेगा; हर संकेत की पूरी जानकारी अभी अंग्रेज़ी में है।</p>
     </div>
-    <form class="card card-lg vt-offer hero-form" method="post" action="/check" enctype="multipart/form-data" data-busy="जाँच हो रही है…" data-need-input>
+    <form class="card card-lg vt-offer hero-form" method="post" action="/check" enctype="multipart/form-data" data-busy="जाँच हो रही है…" data-busy-long="अभी पढ़ा जा रहा है… फ़ोटो में कुछ सेकंड लगते हैं" data-need-input>
       <h2>ऑफ़र जाँचें</h2>
       <input type="hidden" name="lang" value="hi">
       {{ error_box(error) }}
@@ -36,6 +36,7 @@
             <div class="textwrap">
               <textarea id="offer-text" name="text" rows="9" maxlength="100000" placeholder="ऑफ़र लेटर, जॉब पोस्ट, ईमेल या WhatsApp मैसेज यहाँ पेस्ट करें" data-grow aria-keyshortcuts="Control+Enter">{{ text or "" }}</textarea>
               <button class="btn btn-ghost btn-sm paste-btn" type="button" data-paste="offer-text" hidden>{{ icon("clipboard") }}पेस्ट</button>
+              <button class="btn btn-ghost btn-sm paste-btn" type="button" data-clear="offer-text" data-done="हटा दिया" data-undo="वापस लाएँ" hidden>{{ icon("x") }}हटाएँ</button>
             </div>
             <span class="hint">जाँच अंग्रेज़ी या हिंग्लिश टेक्स्ट पर सबसे अच्छी होती है। चाहें तो पहले अपना फ़ोन नंबर और पता हटा दें।</span>
           </div>

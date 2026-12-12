@@ -494,7 +494,7 @@ mark.sev-caution { background: var(--mark-caution); box-shadow: inset 0 -2px 0 v
 
 /* Rubberband past the edge: the switch thumb can be dragged; past either end it stretches, then springs back. */
 .seg { touch-action: pan-y; user-select: none; -webkit-user-select: none; }
-.seg-thumb { transition: transform .45s var(--ease-spring); }
+.seg-thumb { transition: transform .28s var(--ease-spring); }
 .seg.is-dragging .seg-thumb { transition: none; }
 
 /* Expand the same element: progressive disclosure grows out of its own summary. */
@@ -510,8 +510,8 @@ details[open] > :not(summary) { animation: expand-in .28s var(--ease-out); }
 .vt-offer { view-transition-name: offer; }
 .site-header { view-transition-name: header; }
 @media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }
-::view-transition-group(offer) { animation-duration: .38s; animation-timing-function: var(--ease-out); }
-::view-transition-old(root), ::view-transition-new(root) { animation-duration: .2s; }
+::view-transition-group(offer) { animation-duration: .24s; animation-timing-function: var(--ease-out); }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .14s; }
 
 /* Stage the focus: while you type, the rest of the hero steps back; a result arrives summary first. */
 @media (min-width: 940px) {
@@ -519,11 +519,8 @@ details[open] > :not(summary) { animation: expand-in .28s var(--ease-out); }
   .hero-grid:has(textarea:focus, input[type="text"]:focus) .hero-copy { opacity: .35; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .js .stage > * { animation: stage-in .45s var(--ease-out) both; }
-  .js .stage > :nth-child(2) { animation-delay: .06s; }
-  .js .stage > :nth-child(3) { animation-delay: .14s; }
-  .js .stage > :nth-child(4) { animation-delay: .2s; }
-  .js .stage > :nth-child(n+5) { animation-delay: .26s; }
+  .js .stage > * { animation: stage-in .22s var(--ease-out) both; }
+  .js .stage > :nth-child(n+3) { animation-delay: .04s; }
   /* Reveal with a mask: the sample result is uncovered from the top as it scrolls into view. */
   .js .reveal { clip-path: inset(0 0 100% 0 round 22px); opacity: 0; transform: translateY(18px);
     transition: clip-path .8s var(--ease-out), opacity .5s var(--ease-out), transform .8s var(--ease-out); }
@@ -1029,3 +1026,102 @@ input[type=date] { height: var(--field); }
 .badge-box pre code { display: block; white-space: pre-wrap; overflow-wrap: anywhere; padding-right: 5.5rem; }
 .seal-badge { display: inline-flex; align-items: center; gap: .5rem; padding: .55rem .9rem; border: 1px solid #b9c4da; border-radius: 10px; background: #fff; color: #12203f; font-weight: 600; font-size: .9rem; }
 .seal-badge svg { width: 18px; height: 18px; color: #1746d1; }
+
+/* Motion (with the helpers at the top of app.js). The change itself is instant; these only decorate it. */
+.piece { display: inline-block; white-space: pre; }
+textarea.is-fluid { field-sizing: content; max-height: 60vh; }
+textarea.has-text { padding-bottom: 3.6rem; }
+/* Success check: the tick draws itself. */
+.tick path, [data-sign-result] .sealed-mark svg path { stroke-dasharray: 20; }
+@media (prefers-reduced-motion: no-preference) {
+  .tick path { animation: draw .32s .05s var(--ease-out) backwards; }
+  [data-sign-result]:not([hidden]) .sealed-mark svg path { animation: draw .4s .2s var(--ease-out) backwards; }
+}
+@keyframes draw { from { stroke-dashoffset: 20; } to { stroke-dashoffset: 0; } }
+.feedback .tick { color: var(--ok); }
+/* Toast. */
+.toasts { position: fixed; left: 0; right: 0; bottom: 1.5rem; z-index: 8; display: grid; justify-items: center; padding: 0 1rem; pointer-events: none; }
+.toast { display: flex; align-items: center; gap: .6rem; min-height: 44px; max-width: 26rem; padding: .5rem 1rem .5rem .85rem; border-radius: 14px;
+  background: var(--ink); color: var(--bg); font-size: .925rem; font-weight: 600; box-shadow: var(--shadow-lg); pointer-events: auto; }
+.toast .tick { width: 18px; height: 18px; flex: none; }
+.toast button { min-height: 36px; margin: -.2rem -.5rem -.2rem .35rem; padding: 0 .75rem; border: 0; border-radius: 9px; cursor: pointer;
+  background: color-mix(in srgb, var(--bg) 18%, transparent); color: inherit; font: inherit; }
+.toast button:focus-visible { outline: 2px solid var(--bg); outline-offset: 2px; }
+@media (max-width: 939px) { .toasts { bottom: calc(5.75rem + env(safe-area-inset-bottom)); } }
+/* Clear with dissolve: the old words, over the box that is already empty. */
+.ghost-text { position: absolute; inset: 0; overflow: hidden; padding: .75rem .9rem; pointer-events: none; white-space: pre-wrap; overflow-wrap: anywhere;
+  color: var(--ink); font: inherit; line-height: 1.55; }
+/* Confetti, after sealing a letter only. */
+.confetti { position: fixed; inset: 0; z-index: 9; overflow: hidden; pointer-events: none; contain: strict; }
+.confetti i { position: absolute; width: 8px; height: 12px; border-radius: 2px; background: var(--brand); will-change: transform; }
+.confetti .bit-1 { background: #16b364; width: 9px; height: 9px; border-radius: 50%; }
+.confetti .bit-2 { background: #fdb022; }
+.confetti .bit-3 { background: #84adff; width: 6px; height: 14px; }
+/* "Share or save" opens into its menu, in place. */
+.morph { position: relative; flex: 1 1 100%; }
+.morph-open { width: 100%; justify-content: center; }
+.morph-open svg:last-child { margin-left: .15rem; }
+.morph-menu { position: absolute; inset: 0 0 auto 0; z-index: 4; display: grid; padding: .35rem; border: 1px solid var(--line-2); border-radius: 18px;
+  background: var(--surface); box-shadow: var(--shadow-lg); scroll-margin: 6rem; }
+.morph-item { display: flex; align-items: center; gap: .7rem; min-height: 46px; padding: .4rem .85rem; border: 0; border-radius: 12px; background: none;
+  color: var(--ink); font: inherit; font-size: .95rem; font-weight: 600; text-align: left; cursor: pointer; }
+.morph-item svg { width: 18px; height: 18px; color: var(--link); flex: none; }
+.morph-item:hover, .morph-item:focus-visible { background: var(--surface-2); }
+/* Skeleton: the shape of a result, with two soft lights drifting over it at their own pace. The lights have the card's
+   own colour, so they show only on the grey shapes, and they move by transform alone. */
+form.card { position: relative; }
+.skel { position: absolute; inset: 0; z-index: 3; overflow: hidden; display: flex; flex-direction: column; gap: 1.6rem; padding: 1.75rem; border-radius: inherit; background: var(--surface); }
+.skel-row { display: flex; gap: 1rem; }
+.skel-dot { width: 44px; height: 44px; border-radius: 12px; background: var(--line); flex: none; }
+.skel-lines { flex: 1; display: grid; gap: .6rem; align-content: start; }
+.skel-line { height: .8rem; border-radius: 6px; background: var(--line); }
+.skel-line.is-title { height: 1.2rem; width: 55%; }
+.skel-line.is-short { width: 70%; }
+.skel::before, .skel::after { content: ""; position: absolute; top: -30%; left: 0; width: 60%; height: 160%; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--surface) 82%, transparent), transparent); transform: translateX(-110%); }
+.skel::after { width: 38%; height: 110%; top: 12%; }
+.skel-say { position: relative; z-index: 1; font-weight: 650; color: var(--ink-2); }
+@media (prefers-reduced-motion: no-preference) {
+  .skel::before { animation: drift 1.9s cubic-bezier(.45, .1, .55, .9) infinite; }
+  .skel::after { animation: drift 2.7s .5s cubic-bezier(.35, .2, .65, .8) infinite; }
+  @keyframes drift { from { transform: translateX(-110%) rotate(8deg); } to { transform: translateX(290%) rotate(-6deg); } }
+  /* Shimmer text: a light runs along the words while the server works. */
+  @supports (background-clip: text) {
+    .skel-say { background: linear-gradient(100deg, var(--muted) 35%, var(--link) 50%, var(--muted) 65%) 0 0 / 250% 100%; background-clip: text; color: transparent;
+      animation: shimmer 1.6s linear infinite; }
+    @keyframes shimmer { from { background-position: 125% 0; } to { background-position: -25% 0; } }
+  }
+}
+/* The plus on the CV screener. */
+.goo { position: relative; display: flex; align-items: center; gap: .5rem; min-height: 44px; }
+.goo-filter { position: absolute; }
+.goo-shapes { position: absolute; inset: 0; display: flex; align-items: center; gap: .5rem; }
+.goo-shapes i { width: 8rem; height: 44px; border-radius: 22px; background: var(--brand-soft); flex: none; }
+.goo-shapes .goo-dot { width: 44px; }
+.goo:not(.is-open) .goo-shapes i:not(.goo-dot) { display: none; }
+.goo.is-moving .goo-shapes { filter: url(#goo); }
+.goo-plus, .goo-items button { position: relative; min-height: 44px; border: 0; border-radius: 22px; background: none; color: var(--link); font: inherit; font-size: .9rem; font-weight: 650; cursor: pointer; }
+.goo-plus { width: 44px; display: grid; place-items: center; flex: none; }
+.goo-plus svg { transition: transform .22s var(--ease-spring); }
+.goo.is-open .goo-plus svg { transform: rotate(45deg); }
+.goo.is-open .goo-hint { display: none; }
+.goo-items { display: flex; gap: .5rem; }
+.goo-items button { width: 8rem; display: inline-flex; align-items: center; justify-content: center; gap: .4rem; }
+.goo-items svg { width: 17px; height: 17px; }
+@media (forced-colors: active) { .goo-plus, .goo-items button, .morph-menu, .toast { border: 1px solid ButtonText; } }
+@media (max-width: 400px) { .goo-shapes i, .goo-items button { width: 6.9rem; } .goo-shapes .goo-dot { width: 44px; } }
+/* Demo: the letter, the company's file and the result, as a small stack that fans out. */
+.papers { position: relative; height: 92px; margin-bottom: 1.1rem; }
+.papers i { position: absolute; left: 10px; top: 6px; width: 62px; height: 80px; border-radius: 7px; border: 1px solid var(--line-2); background:
+  linear-gradient(var(--line-2) 0 0) 10px 14px / 34px 4px no-repeat, linear-gradient(var(--line) 0 0) 10px 25px / 42px 3px no-repeat,
+  linear-gradient(var(--line) 0 0) 10px 33px / 38px 3px no-repeat, var(--surface); box-shadow: var(--shadow); transition: transform .28s var(--ease-spring); transform-origin: 50% 110%; }
+.papers .paper-letter svg { position: absolute; right: 7px; bottom: 7px; width: 22px; height: 22px; color: var(--link); }
+.papers .paper-file { background-color: var(--brand-soft); transform: rotate(4deg) translateX(5px); }
+.papers .paper-report { background-color: var(--ok-soft); transform: rotate(8deg) translateX(10px); }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .tile:is(:hover, :focus-visible) .paper-letter { transform: rotate(-7deg) translateX(-4px); }
+  .tile:is(:hover, :focus-visible) .paper-file { transform: rotate(7deg) translateX(30px); }
+  .tile:is(:hover, :focus-visible) .paper-report { transform: rotate(19deg) translateX(64px); }
+}
+/* 3D tilt on the sealed QR code. */
+.sealed img { transition: transform .18s var(--ease-out); will-change: transform; }

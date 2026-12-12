@@ -214,11 +214,14 @@
       <div class="only-wide">{{ next_card }}</div>
       <div class="actions no-print">
         <a class="btn btn-primary" href="{{ hi and '/hi' or '/' }}">{{ hi and "दूसरा ऑफ़र जाँचें" or "Check another offer" }}</a>
-        <div class="actions-more">
-          <button class="btn btn-ghost btn-sm" type="button" data-share-result="share-summary" hidden>Share this result</button>
-          <button class="btn btn-ghost btn-sm" type="button" data-copy="share-summary" hidden>Copy summary</button>
-          <button class="btn btn-ghost btn-sm" type="button" data-print hidden>Print or save as PDF</button>
-          <button class="btn btn-ghost btn-sm" type="button" data-share-site hidden><span>Send OfferSeal to a friend</span></button>
+        <div class="morph" data-morph hidden>
+          <button class="btn btn-ghost morph-open" type="button" aria-expanded="false" aria-controls="share-menu">{{ icon("share") }}<span>Share or save</span>{{ icon("chevron") }}</button>
+          <div class="morph-menu" id="share-menu" hidden>
+            <button class="morph-item" type="button" data-share-result="share-summary" hidden>{{ icon("share") }}<span>Share this result</span></button>
+            <button class="morph-item" type="button" data-copy="share-summary" data-toast="Summary copied" hidden>{{ icon("clipboard") }}<span>Copy summary</span></button>
+            <button class="morph-item" type="button" data-print hidden>{{ icon("print") }}<span>Print or save as PDF</span></button>
+            <button class="morph-item" type="button" data-share-site hidden>{{ icon("arrow") }}<span>Send OfferSeal to a friend</span></button>
+          </div>
         </div>
       </div>
       <pre id="share-summary" hidden>OfferSeal check: {% if mode == "recruiter" %}recruiter{% else %}{{ report.proof.text }}{% endif %}. {{ wk == "none" and "No warning signs found" or report.warnings.text }}.
