@@ -79,7 +79,16 @@
       <span class="small muted">PDF, Word, text, or photos and scans. Up to {{ limits.cvs }} files, {{ limits.mb }} MB each. Not stored. Upload only CVs your company may use.</span>
     </label>
     <div class="file-actions">
-      <button class="btn btn-ghost btn-sm" type="button" data-pick-folder>{{ icon("upload") }}Choose a folder</button>
+      <div class="goo" data-goo hidden>
+        <svg class="goo-filter" width="0" height="0" aria-hidden="true" focusable="false"><filter id="goo"><feGaussianBlur in="SourceGraphic" stdDeviation="7" result="b"/><feColorMatrix in="b" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 20 -9"/></filter></svg>
+        <div class="goo-shapes" aria-hidden="true"><i class="goo-dot"></i><i></i><i></i></div>
+        <button class="goo-plus" type="button" aria-expanded="false" aria-controls="more-ways" aria-label="Other ways to add CVs">{{ icon("plus") }}</button>
+        <span class="goo-hint small muted">Add a folder or a screenshot</span>
+        <div class="goo-items" id="more-ways" hidden>
+          <button type="button" data-pick-folder>{{ icon("folder") }}Folder</button>
+          <button type="button" data-paste-cvs>{{ icon("clipboard") }}Screenshot</button>
+        </div>
+      </div>
       <input type="file" class="file-input" data-folder webkitdirectory multiple tabindex="-1" aria-hidden="true">
       <span class="small muted" data-file-count role="status" aria-live="polite"></span>
     </div>

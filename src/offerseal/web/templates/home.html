@@ -48,6 +48,7 @@
             <div class="textwrap">
               <textarea id="offer-text" name="text" rows="9" maxlength="100000" placeholder="Paste the offer letter, job post, email or WhatsApp message here" data-grow aria-keyshortcuts="Control+Enter">{{ text or "" }}</textarea>
               <button class="btn btn-ghost btn-sm paste-btn" type="button" data-paste="offer-text" hidden>{{ icon("clipboard") }}Paste</button>
+              <button class="btn btn-ghost btn-sm paste-btn" type="button" data-clear="offer-text" data-done="Cleared" data-undo="Undo" hidden>{{ icon("x") }}Clear</button>
             </div>
             <span class="hint">English or Hinglish. You can remove your phone number and address first.<span class="kbd-hint"> Ctrl+Enter checks it.</span></span>
           </div>
@@ -136,7 +137,7 @@
       <a class="card tile" href="/ats"><span class="ic">{{ icon("clipboard") }}</span><h3>Applying soon?</h3><p>See how your CV fits a job, whether hiring software can read it, and what's worth changing.</p><span class="go">Check your CV</span></a>
       <a class="card tile" href="/hi" lang="hi"><span class="ic">{{ icon("doc") }}</span><h3>हिंदी में जाँचें</h3><p>ऑफ़र जाँचें और नतीजा हिंदी में पढ़ें।</p><span class="go">हिंदी पेज खोलें</span></a>
       <a class="card tile" href="/college"><span class="ic">{{ icon("building") }}</span><h3>Bring it to your college</h3><p>Your placement cell can share its recruiter list and print a notice-board poster with a QR code.</p><span class="go">For placement cells</span></a>
-      <a class="card tile" href="/demo"><span class="ic">{{ icon("qr") }}</span><h3>See a forged letter get caught</h3><p>Two demo letters look alike. In one, the pay was changed after signing.</p><span class="go">Try the demo</span></a>
+      <a class="card tile" href="/demo"><span class="ic">{{ icon("qr") }}</span><h3>See a sealed letter</h3><p>A made-up company signed one. Scan its QR code with your phone, or check the whole letter.</p><span class="go">Try the demo</span></a>
     </div>
   </div>
 </section>
