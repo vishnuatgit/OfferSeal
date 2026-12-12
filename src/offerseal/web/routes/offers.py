@@ -3,7 +3,7 @@ check and verify API."""
 
 from __future__ import annotations
 
-from fastapi import File, Form, Request, UploadFile
+from fastapi import File, Form, HTTPException, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
@@ -18,7 +18,7 @@ from offerseal.web.common import MAX_TEXT, CheckIn, VerifyIn, ascii_domain, high
 
 
 def register(app, s) -> None:
-    files, lookups, colleges, stats, page, show, read_upload = (
+    files, lookups, colleges, stats, page, show, read_upload, in_read_slot = (
         s.files,
         s.lookups,
         s.colleges,
@@ -26,6 +26,7 @@ def register(app, s) -> None:
         s.page,
         s.show,
         s.read_upload,
+        s.in_read_slot,
     )
 
     @app.get("/", response_class=HTMLResponse)
@@ -111,7 +112,15 @@ def register(app, s) -> None:
             to_document(extracted, company_domain) if extracted else Document(text=text, company_domain=company_domain)
         )
         doc.college_domain = ascii_domain(college.strip())[:253] or None
-        report = await run_in_threadpool(engine.run, doc, files, None, lookups, colleges)
+        # An uploaded PDF can make the checks re-stamp a sealed letter (several pypdf passes); gate that
+        # heavy work under the read slots too, not just the reading above. Text-only checks stay ungated.
+        try:
+            if doc.file:
+                report = await in_read_slot(engine.run, doc, files, None, lookups, colleges)
+            else:
+                report = await run_in_threadpool(engine.run, doc, files, None, lookups, colleges)
+        except TimeoutError:
+            raise HTTPException(503, "OfferSeal is busy right now. Please try again in a minute.") from None
         if not example:  # the built-in examples aren't real checks
             stats.record(report, "check")
         return page(

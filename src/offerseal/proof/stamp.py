@@ -10,6 +10,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import io
+import time
 
 from PIL import Image
 from pypdf import PdfReader, PdfWriter, Transformation
@@ -28,6 +29,14 @@ CORNERS = ("bottom-right", "bottom-left", "top-right", "top-left")
 
 class StampError(ValueError):
     pass
+
+
+class SealTimeout(Exception):
+    """Checking a sealed PDF ran past its time budget (a huge or complex file). The caller reports
+    'couldn't confirm', never a verdict."""
+
+
+SEAL_BUDGET_SECONDS = 8.0
 
 
 def fingerprint(pdf: bytes) -> str:
@@ -71,13 +80,19 @@ def stamp(pdf: bytes, link: str, *, page: str = "last", corner: str = "bottom-ri
         raise StampError("That file could not be read as a PDF.") from exc
 
 
-def sealed(pdf: bytes, link: str, sha256: str, size: int) -> bool:
-    """Whether `pdf` is exactly the sealed original (`size` bytes with this SHA-256) with this code stamped on it."""
+def sealed(pdf: bytes, link: str, sha256: str, size: int, *, budget: float = SEAL_BUDGET_SECONDS) -> bool:
+    """Whether `pdf` is exactly the sealed original (`size` bytes with this SHA-256) with this code stamped on it.
+
+    Tries each page/corner the stamp could sit in (up to eight re-stamps). Raises `SealTimeout` if that runs past
+    `budget` seconds, so one oversized file can't tie up a worker."""
     if not 0 < size < len(pdf) or fingerprint(pdf[:size]) != sha256:
         return False
     original = pdf[:size]
+    deadline = time.monotonic() + budget
     for page in PAGES:
         for corner in CORNERS:
+            if time.monotonic() > deadline:
+                raise SealTimeout
             try:
                 if stamp(original, link, page=page, corner=corner) == pdf:
                     return True
