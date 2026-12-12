@@ -9,16 +9,25 @@
       "window": "Runs in batches through the year (Spring, Summer, Fall). Applications close a few weeks before each batch starts.",
       "who": "Students and early-career developers. Remote, global.",
       "url": "https://fellowship.mlh.io/",
-      "source": "fellowship.mlh.io: Fall 2026 batch 14 Sep–4 Dec, apps closed ~31 Aug; rolling batches. Checked 12 Dec 2026."
+      "source": "fellowship.mlh.io: Fall 2026 batch 14 Sep to 4 Dec, apps closed around 31 Aug; rolling batches. Checked 12 Dec 2026."
     },
     {
       "name": "PM Internship Scheme",
       "what": "Government of India internships at large companies, with a monthly stipend and a one-time grant.",
       "apply_months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
       "window": "Rolling. Companies post internships through the year on the official portal; you apply while a posting is open.",
-      "who": "Indian citizens aged 21–24 who are NOT in full-time education or full-time work (distance or online learners may apply). India.",
+      "who": "Indian citizens aged 21 to 24 who are NOT in full-time education or full-time work (distance or online learners may apply). India.",
       "url": "https://pminternship.mca.gov.in/",
-      "source": "pminternship.mca.gov.in; Careers360 and Careerpower 2026 guides describe the rolling model and 21–24 eligibility. Checked 12 Dec 2026."
+      "source": "pminternship.mca.gov.in; Careers360 and Careerpower 2026 guides describe the rolling model and 21 to 24 eligibility. Checked 12 Dec 2026."
+    },
+    {
+      "name": "Season of KDE",
+      "what": "Mentored open-source contribution to a KDE project, with a certificate. A gentler on-ramp than GSoC.",
+      "apply_months": [11, 12],
+      "window": "Applications usually around November to December; work runs into the new year (about January to March).",
+      "who": "Anyone new to KDE or open source; students welcome. Global.",
+      "url": "https://season.kde.org/",
+      "source": "season.kde.org / mentorship.kde.org/sok: an internal KDE event, so dates vary each season (historically late in the year). Checked 12 Dec 2026."
     },
     {
       "name": "Summer of Bitcoin",
@@ -36,34 +45,70 @@
       "window": "Three terms a year. Applications open roughly mid-January (Spring), mid-April (Summer) and mid-July (Fall).",
       "who": "Anyone eligible to contribute to the project; students welcome. Global.",
       "url": "https://mentorship.lfx.linuxfoundation.org/",
-      "source": "linuxfoundation.org mentorship page: Spring ~mid-Jan, Summer ~mid-Apr, Fall ~mid-Jul. Checked 12 Dec 2026."
+      "source": "linuxfoundation.org mentorship page: Spring around mid-Jan, Summer around mid-Apr, Fall around mid-Jul. Checked 12 Dec 2026."
     },
     {
       "name": "Outreachy",
       "what": "Paid, remote open-source internship for people who face under-representation or bias in tech.",
       "apply_months": [2, 8],
-      "window": "Two rounds a year. Initial applications about early February (May–August round) and late August (December–March round).",
+      "window": "Two rounds a year. Initial applications about early February (May to August round) and late August (December to March round).",
       "who": "People subject to systemic bias or under-representation in tech in their country; students and others. Global.",
       "url": "https://www.outreachy.org/",
-      "source": "outreachy.org cohort pages: May 2026 apps 6–13 Feb; Dec 2025 apps opened 25 Aug. Checked 12 Dec 2026."
+      "source": "outreachy.org cohort pages: May 2026 apps 6 to 13 Feb; Dec 2025 apps opened 25 Aug. Checked 12 Dec 2026."
     },
     {
       "name": "Google Summer of Code (GSoC)",
       "what": "Paid, remote open-source project with a mentoring organisation over the summer.",
       "apply_months": [3],
       "window": "Contributor applications in the second half of March; coding runs June to September. Organisations are listed in late February.",
-      "who": "Anyone 18+ who is new to the organisation — students and beginners welcome. Global.",
+      "who": "Anyone 18+ who is new to the organisation. Students and beginners welcome. Global.",
       "url": "https://summerofcode.withgoogle.com/",
-      "source": "Google Open Source blog, 9 Dec 2026: 2027 contributor applications 15–30 March. Checked 12 Dec 2026."
+      "source": "Google Open Source blog, 9 Dec 2026: 2027 contributor applications 15 to 30 March. Checked 12 Dec 2026."
+    },
+    {
+      "name": "Google STEP",
+      "what": "Google's paid summer software-engineering internship aimed at first- and second-year undergraduates.",
+      "apply_months": [9, 10],
+      "window": "Applications usually open in autumn (roughly September to October) for the next summer; some years later. The next cycle may not be posted yet.",
+      "who": "First- and second-year undergraduates in CS or a related field. Offered in India (Bengaluru, Hyderabad) and worldwide.",
+      "url": "https://buildyourfuture.withgoogle.com/programs/step",
+      "source": "Google careers: Summer 2025 STEP window 30 Sep to 25 Oct 2024; a 2027 posting was not up as of Oct 2026. Checked 12 Dec 2026."
+    },
+    {
+      "name": "Science Academies' Summer Research Fellowship (SRFP)",
+      "what": "A funded summer research placement with a professor at an Indian institute, run by the three national science academies.",
+      "apply_months": [9, 10, 11],
+      "window": "Applications usually September to November (some years into January); research in the summer, selections around March to April.",
+      "who": "Indian undergraduate and postgraduate students in the sciences (not PhD), usually from second year with about 65% marks. India.",
+      "url": "https://www.ias.ac.in/",
+      "source": "IAS/INSA/NASI SRFP-2027 announcement: applications 10 Sep to 30 Nov 2026 (the 2026 cycle closed 31 Jan). Checked 12 Dec 2026."
+    },
+    {
+      "name": "Mitacs Globalink Research Internship",
+      "what": "A funded summer research internship at a Canadian university, open to Indian undergraduates through AICTE.",
+      "apply_months": [8, 9],
+      "window": "Applications close around mid-September for the next summer; the internship runs May to July in Canada.",
+      "who": "Indian undergraduates 18+ who have finished at least two years of study; applied via the AICTE call. India.",
+      "url": "https://www.mitacs.ca/our-programs/globalink-research-internship-students/",
+      "source": "Mitacs: Summer 2027 deadline 16 Sep 2026; AICTE call for Indian applicants. Checked 12 Dec 2026."
     },
     {
       "name": "Amazon ML Summer School (India)",
       "what": "Free machine-learning course taught by Amazon scientists, with a selection test. Online.",
       "apply_months": [5, 6],
       "window": "Registration usually late May to June; sessions in July.",
-      "who": "Students at Indian institutes in their penultimate or final year (recent editions: graduating 2026–2027). India.",
+      "who": "Students at Indian institutes in their penultimate or final year (recent editions: graduating 2026 to 2027). India.",
       "url": "https://www.amazon.science/",
       "source": "Amazon ML Summer School: 5th ed. 2025 apps closed 31 Jul; 4th ed. opened 31 May. Checked 12 Dec 2026."
+    },
+    {
+      "name": "Hacktoberfest",
+      "what": "A month-long open-source contribution drive: make a few pull requests in October and earn swag or plant a tree. Not an internship, but a good first taste of open source.",
+      "apply_months": [10],
+      "window": "Every October. Register and complete the required pull requests during the month.",
+      "who": "Anyone, any level. Global.",
+      "url": "https://hacktoberfest.com/",
+      "source": "hacktoberfest.com: runs every October. Checked 12 Dec 2026."
     },
     {
       "name": "Smart India Hackathon (SIH)",
@@ -72,7 +117,7 @@
       "window": "College nominations and idea submission roughly August to October; grand finale around December.",
       "who": "Students at Indian colleges, in teams, usually through your college's SPOC. India.",
       "url": "https://sih.gov.in/",
-      "source": "SIH 2026: launched ~21 Aug, nomination window extended to 9 Oct 2026 (secondary reports). Checked 12 Dec 2026."
+      "source": "SIH 2026: launched around 21 Aug, nomination window extended to 9 Oct 2026 (secondary reports). Checked 12 Dec 2026."
     }
   ]
 }
