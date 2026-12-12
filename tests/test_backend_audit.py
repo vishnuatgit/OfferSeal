@@ -39,6 +39,9 @@ def test_the_saved_sealed_letter_is_byte_exact():
     body = link.split("#", 1)[1].split(".")[1]
     claims = json.loads(base64.urlsafe_b64decode(body + "=" * (-len(body) % 4)))
     assert stamp.sealed(data, link, claims["pdf_sha256"], claims["pdf_bytes"])
+    # A spent time budget makes the re-stamp loop give up rather than tie up a worker on a huge file.
+    with pytest.raises(stamp.SealTimeout):
+        stamp.sealed(data, link, claims["pdf_sha256"], claims["pdf_bytes"], budget=-1)
 
 
 # ---- PRV-1: the About page names every outside service ----------------------------------------------------------

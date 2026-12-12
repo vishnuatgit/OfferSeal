@@ -19,6 +19,7 @@ from offerseal.web.security import client_ip
 
 def register(app, s) -> None:
     demo, files, stats, limiter, trusted, page = s.demo, s.files, s.stats, s.limiter, s.trusted, s.page
+    in_read_slot = s.in_read_slot
 
     @app.get("/companies", response_class=HTMLResponse)
     def companies(request: Request, key: str = "", kid: str = ""):
@@ -41,7 +42,7 @@ def register(app, s) -> None:
         return Response(qr.png(link, scale=6), media_type="image/png")  # POST answers are no-store already
 
     @app.post("/api/v1/qr/batch")
-    def api_qr_batch(body: QrBatch, request: Request):
+    async def api_qr_batch(body: QrBatch, request: Request):
         """QR images for many letters sealed from a spreadsheet, in one request (one request per letter would run
         into the rate limit after 30). Every 20 links count as one more request, so 200 cost 10."""
         ip = client_ip(
@@ -55,7 +56,14 @@ def register(app, s) -> None:
         if not all(verify_link(link) for link in links):
             return JSONResponse({"error": "Send OfferSeal verify links only."}, status_code=422)
         stats.add("sealed.letters", len(links))
-        return {"images": [base64.b64encode(qr.png(link, scale=6)).decode("ascii") for link in links]}
+
+        def render(ls: list[str]) -> list[str]:
+            return [base64.b64encode(qr.png(link, scale=6)).decode("ascii") for link in ls]
+
+        try:
+            return {"images": await in_read_slot(render, links)}
+        except TimeoutError:
+            return JSONResponse({"error": "OfferSeal is busy. Try again in a minute."}, status_code=503)
 
     @app.post("/api/v1/stamp")
     async def api_stamp(file: UploadFile = File(...), link: str = Form(...)):
@@ -69,7 +77,9 @@ def register(app, s) -> None:
         if not data.startswith(b"%PDF"):
             return JSONResponse({"error": "Choose the letter as a PDF file."}, status_code=422)
         try:
-            out = await run_in_threadpool(stamp_pdf, data, link)
+            out = await in_read_slot(stamp_pdf, data, link)
+        except TimeoutError:
+            return JSONResponse({"error": "OfferSeal is busy. Try again in a minute."}, status_code=503)
         except StampError as exc:
             return JSONResponse({"error": str(exc)}, status_code=422)
         return Response(out, media_type="application/pdf", headers={"Content-Disposition": "attachment"})

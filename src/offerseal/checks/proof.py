@@ -167,9 +167,19 @@ def sealed_file(ctx: Context) -> CheckResult:
             reason="The company sealed the letter's PDF too. Upload that PDF itself, not a photo or the text, to "
             "check that every word of it is what the company sealed.",
         )
-    from offerseal.proof.stamp import sealed
+    from offerseal.proof.stamp import SealTimeout, sealed
 
-    if sealed(pdf, link, p.claims["pdf_sha256"], p.claims["pdf_bytes"]):
+    try:
+        match = sealed(pdf, link, p.claims["pdf_sha256"], p.claims["pdf_bytes"])
+    except SealTimeout:
+        return result(
+            "sealed_file",
+            title,
+            Status.UNVERIFIED,
+            reason="This PDF is large and couldn't be checked against the sealed file in time. Try the original "
+            "file the company sent, or ask the company for it.",
+        )
+    if match:
         return result(
             "sealed_file",
             title,

@@ -197,6 +197,17 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
             reading.release()
             del data
 
+    async def in_read_slot(fn, *args):
+        """Run heavy CPU work in a worker thread, but only OFFERSEAL_READ_SLOTS at once, so a burst of
+        expensive requests (stamping a PDF, re-stamping a sealed one, rendering many QR codes) can't
+        exhaust a small server. Raises TimeoutError if the queue waits too long; callers turn that into
+        a friendly 'busy' reply, the same as reading an upload does."""
+        await asyncio.wait_for(reading.acquire(), timeout=READ_QUEUE_SECONDS)
+        try:
+            return await run_in_threadpool(fn, *args)
+        finally:
+            reading.release()
+
     # The routes, one module per area. They share what is made above (the demo company, the page helper,
     # the stats, the upload reader...), passed by name.
     shared = SimpleNamespace(**{k: v for k, v in locals().items() if not k.startswith("_")})
