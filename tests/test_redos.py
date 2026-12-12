@@ -76,6 +76,9 @@ INPUTS = {
     "rupees": rep("₹1,"),
     "percent": rep("1%"),
     "colon": rep("a:"),
+    # A long run of "eyJ": every position looks like the start of a signed code. The code finder must not go
+    # quadratic on it. Larger than the shared N so the old pattern's O(n^2) is unmistakably over the limit.
+    "eyJ": "eyJ" * 12000,
 }
 
 

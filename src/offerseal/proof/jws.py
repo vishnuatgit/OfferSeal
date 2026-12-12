@@ -24,7 +24,12 @@ TYP = "hiring-doc+jws"
 REFUSED_HEADERS = ("jku", "jwk", "x5u", "x5c", "crit")
 CLAIM_FIELDS = ("name", "role", "start", "pay", "jti", "doc", "pdf_sha256")
 _B64 = re.compile(r"^[A-Za-z0-9_-]*$")
-CODE_IN_TEXT = re.compile(r"eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]*")
+# Linear time on hostile input: a code starts only at a non-base64url boundary (the lookbehind, so a run like
+# "eyJeyJeyJ…" has one start, not one per character), and each part is capped — a real code is at most 4 KB
+# (MAX_CODE_BYTES). Without both, "eyJ" repeated tens of thousands of times is O(n^2) and stalls the server.
+CODE_IN_TEXT = re.compile(
+    r"(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{8,4096}\.eyJ[A-Za-z0-9_-]{8,4096}\.[A-Za-z0-9_-]{0,4096}"
+)
 
 
 class CodeError(ValueError):
@@ -139,7 +144,11 @@ def parse(text: str) -> Parsed:
         if name in claims and (not isinstance(claims[name], str) or len(claims[name]) > 300):
             raise CodeError(f"The signed field {name!r} is not valid.")
     for name in ("iat", "pdf_bytes", "exp"):
-        if name in claims and (not isinstance(claims[name], int) or isinstance(claims[name], bool) or claims[name] < 0):
+        v = claims.get(name)
+        # iat and exp are seconds since the epoch: cap them below where datetime.fromtimestamp overflows, so a
+        # letter signed with an absurd date is refused cleanly instead of raising deep in verification.
+        bad_time = name in ("iat", "exp") and isinstance(v, int) and v > 4102444800  # 2100-01-01 UTC
+        if name in claims and (not isinstance(v, int) or isinstance(v, bool) or v < 0 or bad_time):
             raise CodeError(f"The signed field {name!r} is not valid.")
     if "exp" in claims and isinstance(claims.get("iat"), int) and claims["exp"] <= claims["iat"]:
         raise CodeError("The signed end date (exp) is before the letter was signed.")
