@@ -1026,6 +1026,6 @@ input[type=date] { height: var(--field); }
 .company-gets { margin: 2.5rem 0 1rem; }
 .company-gets h2 { margin-bottom: 1.25rem; }
 .badge-box { margin-top: 1.75rem; padding-top: 1.5rem; border-top: 1px solid var(--line); }
-#badge-line { display: block; white-space: pre-wrap; overflow-wrap: anywhere; padding-right: 5.5rem; }
+.badge-box pre code { display: block; white-space: pre-wrap; overflow-wrap: anywhere; padding-right: 5.5rem; }
 .seal-badge { display: inline-flex; align-items: center; gap: .5rem; padding: .55rem .9rem; border: 1px solid #b9c4da; border-radius: 10px; background: #fff; color: #12203f; font-weight: 600; font-size: .9rem; }
 .seal-badge svg { width: 18px; height: 18px; color: #1746d1; }
