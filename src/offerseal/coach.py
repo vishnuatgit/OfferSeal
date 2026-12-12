@@ -305,7 +305,9 @@ def title_in(cv: str, title: str | None) -> str | None:
     words = [SAME_WORD.get(w.lower(), re.escape(w)) for w in text.split()]
     if not words:
         return None
-    rx = re.compile(r"\b" + r"[\s-]+".join(words) + r"s?\b", re.I)
+    # A season or year may stand between them: "CERN openlab Summer Student".
+    gap = r"[\s-]+(?:(?:summer|winter|spring|autumn|fall|20\d\d)[\s-]+)?"
+    rx = re.compile(r"\b" + gap.join(words) + r"s?\b", re.I)
     return next((line.strip() for line in cv.splitlines() if rx.search(line)), None)
 
 
