@@ -2,7 +2,7 @@
 
 All notable changes. Dates are when the version was released.
 
-## 0.1.0 (unreleased)
+## 0.1.0 (2026-12-12)
 
 The first release: proof first, warning signs second.
 
