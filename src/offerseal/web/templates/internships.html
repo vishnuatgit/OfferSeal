@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Internships this month · OfferSeal{% endblock %}
+{% block main %}
+<div class="wrap">
+  <div class="page-head">
+    <h1>Internships this month</h1>
+    <p>Internships, fellowships and open-source programs worth knowing about around {{ month_name }} — with when they usually open and who can apply. Free to enter, every one.</p>
+  </div>
+  <p class="note small">
+    These windows are <strong>typical</strong> — they repeat each year around these months, but exact dates shift.
+    Always open the official page for this year's dates before you count on them.
+    OfferSeal isn't connected to any of these programs; this is a reading list, not an endorsement.
+    Collected by hand on {{ checked }}.
+  </p>
+</div>
+
+{% for title, progs in groups %}
+<section class="section pt-0" aria-labelledby="grp-{{ loop.index }}">
+  <div class="wrap">
+    <h2 id="grp-{{ loop.index }}" class="h-sm">{{ title }} <span class="small muted">({{ progs|length }})</span></h2>
+    <div class="tiles tiles-3">
+      {% for p in progs %}
+      <article class="card">
+        <h3><a href="{{ p.url }}" rel="noopener">{{ p.name }}</a></h3>
+        <p>{{ p.what }}</p>
+        <p class="small"><strong>When:</strong> {{ p.window }}</p>
+        <p class="small muted">{{ p.who }}</p>
+        <details class="small muted"><summary>Where the dates come from</summary>{{ p.source }}</details>
+      </article>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endfor %}
+
+<div class="wrap">
+  <p class="small muted">
+    Missing one worth adding? Tell us on <a href="https://github.com/vishnuatgit/OfferSeal/issues" rel="noopener">GitHub</a>.
+    Before you apply anywhere, <a href="/ats">check your CV</a>; when an offer arrives, <a href="/">check it</a> and
+    <a href="/v">verify the letter</a>.
+  </p>
+</div>
+{% endblock %}
