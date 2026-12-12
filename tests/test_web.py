@@ -24,6 +24,7 @@ CANARY = "Zebra-Canary-7731"
         "/companies",
         "/about",
         "/learn",
+        "/internships",
         "/demo",
         "/demo/letter/valid",
         "/demo/letter/edited",
@@ -41,6 +42,26 @@ def test_pages_and_headers(client, path):
     assert r.headers["x-content-type-options"] == "nosniff"
     assert "max-age" in r.headers["strict-transport-security"]
     assert r.headers["referrer-policy"] == "no-referrer"
+
+
+def test_internships_month_logic_and_page(client):
+    import datetime
+
+    from offerseal import opportunities
+
+    data = opportunities.this_month(datetime.date(2026, 12, 12))
+    assert data["month_name"] == "December"
+    by_group = {title: [p["name"] for p in progs] for title, progs in data["groups"]}
+    assert "MLH Fellowship" in by_group["Open now"]  # rolling, so always open
+    assert "PM Internship Scheme" in by_group["Open now"]  # rolling
+    assert "Google Summer of Code (GSoC)" in by_group["Opening soon"]  # applies in March, 3 months ahead
+    assert "Smart India Hackathon (SIH)" in by_group["Later in the year"]  # applies Aug-Oct
+    everywhere = [n for names in by_group.values() for n in names]
+    assert len(everywhere) == data["count"] == len(set(everywhere))  # each program listed once
+    r = client.get("/internships")
+    assert r.status_code == 200
+    assert "Internships this month" in r.text and "Outreachy" in r.text
+    assert "typical" in r.text  # the "dates shift, check the official page" note is shown
 
 
 def test_no_inline_script_or_style_in_templates():

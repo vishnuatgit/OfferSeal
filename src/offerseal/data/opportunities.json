@@ -1,0 +1,78 @@
+{
+  "_note": "Curated internships, fellowships and open-source programs relevant to Indian students and freshers. Windows are TYPICAL (they repeat each year around these months) and approximate; the official page always has this year's exact dates. apply_months are the months a student normally applies (1=Jan). Collected and checked by hand on 2026-12-12. Not scraped. Extend by adding entries in the same shape.",
+  "checked": "2026-12-12",
+  "programs": [
+    {
+      "name": "MLH Fellowship",
+      "what": "Paid, remote 12-week software and open-source fellowship, worked in small groups with a mentor.",
+      "apply_months": [11, 12, 3, 4, 7, 8],
+      "window": "Runs in batches through the year (Spring, Summer, Fall). Applications close a few weeks before each batch starts.",
+      "who": "Students and early-career developers. Remote, global.",
+      "url": "https://fellowship.mlh.io/",
+      "source": "fellowship.mlh.io: Fall 2026 batch 14 Sep–4 Dec, apps closed ~31 Aug; rolling batches. Checked 12 Dec 2026."
+    },
+    {
+      "name": "PM Internship Scheme",
+      "what": "Government of India internships at large companies, with a monthly stipend and a one-time grant.",
+      "apply_months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+      "window": "Rolling. Companies post internships through the year on the official portal; you apply while a posting is open.",
+      "who": "Indian citizens aged 21–24 who are NOT in full-time education or full-time work (distance or online learners may apply). India.",
+      "url": "https://pminternship.mca.gov.in/",
+      "source": "pminternship.mca.gov.in; Careers360 and Careerpower 2026 guides describe the rolling model and 21–24 eligibility. Checked 12 Dec 2026."
+    },
+    {
+      "name": "Summer of Bitcoin",
+      "what": "Paid, remote open-source internship on Bitcoin projects, with free training first. No prior Bitcoin knowledge needed.",
+      "apply_months": [1, 2],
+      "window": "Applications roughly January to mid-February; coding over the summer.",
+      "who": "Students and others new to Bitcoin open source. Global.",
+      "url": "https://www.summerofbitcoin.org/",
+      "source": "summerofbitcoin.org: 2026 applications open until 15 Feb 2026. Checked 12 Dec 2026."
+    },
+    {
+      "name": "LFX Mentorship (Linux Foundation)",
+      "what": "Paid, remote mentorship on a Linux Foundation or CNCF open-source project.",
+      "apply_months": [1, 2, 4, 5, 7, 8],
+      "window": "Three terms a year. Applications open roughly mid-January (Spring), mid-April (Summer) and mid-July (Fall).",
+      "who": "Anyone eligible to contribute to the project; students welcome. Global.",
+      "url": "https://mentorship.lfx.linuxfoundation.org/",
+      "source": "linuxfoundation.org mentorship page: Spring ~mid-Jan, Summer ~mid-Apr, Fall ~mid-Jul. Checked 12 Dec 2026."
+    },
+    {
+      "name": "Outreachy",
+      "what": "Paid, remote open-source internship for people who face under-representation or bias in tech.",
+      "apply_months": [2, 8],
+      "window": "Two rounds a year. Initial applications about early February (May–August round) and late August (December–March round).",
+      "who": "People subject to systemic bias or under-representation in tech in their country; students and others. Global.",
+      "url": "https://www.outreachy.org/",
+      "source": "outreachy.org cohort pages: May 2026 apps 6–13 Feb; Dec 2025 apps opened 25 Aug. Checked 12 Dec 2026."
+    },
+    {
+      "name": "Google Summer of Code (GSoC)",
+      "what": "Paid, remote open-source project with a mentoring organisation over the summer.",
+      "apply_months": [3],
+      "window": "Contributor applications in the second half of March; coding runs June to September. Organisations are listed in late February.",
+      "who": "Anyone 18+ who is new to the organisation — students and beginners welcome. Global.",
+      "url": "https://summerofcode.withgoogle.com/",
+      "source": "Google Open Source blog, 9 Dec 2026: 2027 contributor applications 15–30 March. Checked 12 Dec 2026."
+    },
+    {
+      "name": "Amazon ML Summer School (India)",
+      "what": "Free machine-learning course taught by Amazon scientists, with a selection test. Online.",
+      "apply_months": [5, 6],
+      "window": "Registration usually late May to June; sessions in July.",
+      "who": "Students at Indian institutes in their penultimate or final year (recent editions: graduating 2026–2027). India.",
+      "url": "https://www.amazon.science/",
+      "source": "Amazon ML Summer School: 5th ed. 2025 apps closed 31 Jul; 4th ed. opened 31 May. Checked 12 Dec 2026."
+    },
+    {
+      "name": "Smart India Hackathon (SIH)",
+      "what": "National hackathon on real problems set by government and industry; you enter in a team through your college.",
+      "apply_months": [8, 9, 10],
+      "window": "College nominations and idea submission roughly August to October; grand finale around December.",
+      "who": "Students at Indian colleges, in teams, usually through your college's SPOC. India.",
+      "url": "https://sih.gov.in/",
+      "source": "SIH 2026: launched ~21 Aug, nomination window extended to 9 Oct 2026 (secondary reports). Checked 12 Dec 2026."
+    }
+  ]
+}

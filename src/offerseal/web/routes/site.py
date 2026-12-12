@@ -8,7 +8,7 @@ import os
 from fastapi import Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
-from offerseal import __version__
+from offerseal import __version__, opportunities
 from offerseal.web.common import CHECK_TITLES, SPECULATION_RULES, Feedback
 
 
@@ -69,6 +69,10 @@ def register(app, s) -> None:
     @app.get("/learn", response_class=HTMLResponse)
     def learn(request: Request):
         return page(request, "learn.html", nav="learn")
+
+    @app.get("/internships", response_class=HTMLResponse)
+    def internships(request: Request):
+        return page(request, "internships.html", nav="internships", **opportunities.this_month())
 
     # ---- API ------------------------------------------------------------------------------------
 
