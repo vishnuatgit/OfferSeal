@@ -104,6 +104,14 @@ def name_pattern(aliases: list[str]) -> re.Pattern[str]:
     return re.compile(r"(?<![\w.@-])(?:" + "|".join(parts) + r")(?![\w-])" + PRODUCTS)
 
 
+# "helps companies like Amazon", "trusted by Google and IBM": named as a customer, not as the employer.
+CUSTOMER = re.compile(
+    r"\b(?:helps?|helping|trusted\s+by|used\s+by|serv(?:e|es|ing)|powers?|powering|(?:customers|clients)\s+(?:like|include|are))\b"
+    r"[^.\n]{0,80}\Z",
+    re.IGNORECASE,
+)
+
+
 def employer_mention(
     text: str, pattern: re.Pattern[str], head_end: int | None = None, limit: int | None = None
 ) -> Evidence | None:
@@ -116,7 +124,7 @@ def employer_mention(
             return None
         s, e = sentence_at(text, m.start())
         sentence = text[s:e]
-        if NOT_EMPLOYER.search(sentence):
+        if NOT_EMPLOYER.search(sentence) or CUSTOMER.search(text, s, m.start()):
             continue
         if m.start() < head_end or EMPLOYER.search(sentence):
             return quote(text, m.start(), m.end())

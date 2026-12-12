@@ -17,6 +17,8 @@ src/offerseal/
   extract.py       text and QR codes from PDFs, scans, images (Tesseract OCR, zxing-cpp) and email files, in memory
   screen.py        CVs against a job description: requirements from the JD (must / nice / either-or, CGPA),
                    matches with quoted lines, ranking, blind mode, CSV; skills.json is the vocabulary
+  jobpost.py       the parts of a job post (duties, must-haves, nice-to-haves, company story, legal text), so that
+                   only what the job asks for becomes a requirement
   ats.py           the CV check for students: match, the first-look view, what an ATS needs, the fit (region,
                    years, batch, school marks), prioritised suggestions with quoted lines, scam signs in the JD;
                    scan() reads as its parts in order: _the_match, _skim, _readable, _not_belonging,
@@ -45,7 +47,7 @@ src/offerseal/
     network.py     domain_age, website: they read the lookups' results, never the network
   data/            reviewed lists (free-mail domains, link shorteners, payment hosts), brands.json
                    (big employers' hiring domains, each with a dated source) and samples.json,
-                   the synthetic examples, one shown per section; skills.json (121 skills, 14 degrees,
+                   the synthetic examples, one shown per section; skills.json (122 skills, 14 degrees,
                    with aliases) and screen_samples.json (a synthetic JD and three CVs)
   web/
     app.py         create_app(): settings, middleware, error pages and the helpers the routes share

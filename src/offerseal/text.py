@@ -39,7 +39,10 @@ EMAIL = re.compile(
 )
 URL = re.compile(r"(?:https?://|upi://|www\.)[^\s<>\"'()\[\]]+", re.IGNORECASE)
 BARE_LINK = re.compile(r"(?<![\w.-])(?:[a-z0-9-]{1,63}\.){1,8}[a-z]{2,24}/[^\s<>\"'()\[\]]*", re.IGNORECASE)
-PHONE = re.compile(r"(?<![\d+])(?:\+?91[\s-]?|0)?[6-9]\d{4}[\s-]?\d{5}(?!\d)")
+# An Indian mobile: "90000 00011", "+91-9000000011", and with +91 in any grouping ("+91 900 000 0011").
+PHONE = re.compile(
+    r"(?<![\d+])(?:(?:\+?91[\s-]?|0)?[6-9]\d{4}[\s-]?\d{5}|\(?\+91\)?[ -]{0,2}[6-9]\d(?:[ -]?\d){8})(?!\d)"
+)
 AMOUNT = re.compile(
     r"(?:₹|\brs\.?|\binr)\s?\d[\d,]{0,15}(?:\.\d{1,2})?|"
     r"\b(?<![\d,.])\d[\d,]{0,15}(?:\.\d{1,2})?\s?(?:/-|rupees?|rupaye|rupay|rupiya|\brs\b|\binr\b|रुपये|रुपए|रु\.?)",

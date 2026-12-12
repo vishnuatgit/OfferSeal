@@ -39,6 +39,12 @@ The first release: proof first, warning signs second.
 - A new check, "Your college's recruiter list": on the list, not matching (a listed name from another address, a caution), or not on the list (not a warning). The college is remembered on the student's device only. A demo college is built in.
 
 **For people getting hired**
+- The CV check reads a job post by its parts. Skills named only in the company's story, its own stack, its team names or its benefits are no longer asked of the student, and "Java, Python or Go" counts as one requirement, met by any of them.
+- What stops an application comes first: another graduation year, a CGPA cut-off, or a job for Master's or PhD students.
+- A 0 to 100 score for how well an ATS can read the CV, apart from how well it fits the job.
+- Every suggestion gets a second look before it is shown: no duplicates, no tip that the CV already answers, at most two about one line, at most ten besides what to remove. Missing skills are one tip that names the closest skill the student has, and the headline example is made of the CV's own skills.
+- The CV check reads phone numbers in any grouping, points wrapped over two lines, and the fonts of a LaTeX CV correctly.
+- Fixed: "To learn more, follow us on YouTube" in a job post was taken for a paid-task scam, and a customer named in a post could be taken for the employer.
 - When an unknown company's offer uses an address that carries neither its name nor its initials, the company card says so and suggests checking the company's own website (never a warning on its own).
 - The CV check says when skills the job wants are listed but no project or internship line shows them in use, quoting the skills line.
 - The meaning match is measured on 50 labelled job and CV line pairs (synthetic) in CI. "Related" now starts at 0.22, not 0.24, which finds more related work and still lets no unrelated line in.
