@@ -37,6 +37,7 @@ Free for everyone, with no sign-up. Each page has one example to try.
 | [Verify a letter](https://offerseal.onrender.com/v) | Scan the QR code on a sealed letter: who signed it, and whether it was changed |
 | [Check a recruiter](https://offerseal.onrender.com/recruiter) | Is the number, email or agency that contacted you one the company lists? |
 | [Check your CV](https://offerseal.onrender.com/ats) | Your match with a job description, what a recruiter sees first, and what to add, remove or improve, with your own lines quoted |
+| [Internships this month](https://offerseal.onrender.com/internships) | A hand-checked calendar of free internships, fellowships, scholarships and open-source programs for students in India, with when each one usually opens; pick your graduation year to see what fits |
 
 **For companies**
 
@@ -180,7 +181,7 @@ CI fails if a fixture fails, if these results get worse than the recorded baseli
 
 ## Tests
 
-1,228 tests at 96% coverage. CI runs them on Python 3.11 and 3.12 with Ruff, mypy, pip-audit, the accuracy gate and an end-to-end test of the Docker image.
+1,230 tests at 96% coverage. CI runs them on Python 3.11 and 3.12 with Ruff, mypy, pip-audit, the accuracy gate and an end-to-end test of the Docker image.
 
 ```bash
 pytest --cov=offerseal          # every unit test
