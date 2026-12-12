@@ -148,6 +148,7 @@ def test_titles_as_companies_write_them(line, title):
 def test_one_title_in_two_forms():
     assert coach.title_in("Software Engineering Intern | Python", "Software Engineer Intern")
     assert coach.title_in("ML Engineer", "Machine Learning Engineer")
+    assert coach.title_in("Example Lab Summer Student | Python", "Example Lab Student")
     assert not coach.title_in("B.Tech in Computer Engineering", "Software Engineer Intern")
     assert coach.level("", "Product Manager Intern") == "entry"
 
