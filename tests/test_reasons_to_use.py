@@ -36,7 +36,7 @@ def test_a_shared_result_never_carries_the_offers_words(client):
     page = client.post("/check", data={"text": SCAM}).text
     summary = block(page, "share-summary")
     assert "Fees or deposits" in summary or "Money" in summary
-    assert "https://offerseal.example/" in summary and "Not a verdict" in summary
+    assert "Not a verdict" in summary and summary.splitlines()[-1] == "Check an offer, free: https://offerseal.example/"
     assert "secretword" not in summary and "1,499" not in summary
     assert re.search(r'data-share-result="share-summary" hidden', page)
 
@@ -52,8 +52,9 @@ def test_a_company_gets_a_badge_that_only_invites_a_check(client, promise):
     assert badge.startswith('<a href="https://offerseal.example/v"') and badge.endswith("</a>")
     assert "src=" not in badge and "<script" not in badge and "url(" not in badge  # loads nothing, tracks nobody
     assert "Check our offer letters" in badge and "verified" not in badge.lower()
-    assert "https://offerseal.example/v." in line
-    assert ("never ask candidates for money" in line) is promise
+    sealed = "This letter is sealed. To check that we sent it and that nothing was changed, scan its QR code or open "
+    sealed += "https://offerseal.example/v."
+    assert line == sealed + (" We never ask candidates for money." if promise else "")
 
 
 def test_companies_page_installs_from_a_place_that_exists(client):
