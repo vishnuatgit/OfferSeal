@@ -119,7 +119,7 @@ def test_ats_readability_items():
     assert names["Text an ATS can read"] is False
     assert "Remove the photo and pictures" in titles(r)
     assert any(t.startswith("Upload your CV as a PDF") for t in titles(r))
-    assert any(t.startswith("Add a heading called") for t in titles(r))
+    assert any(t.startswith("Add headings called") for t in titles(r))
 
 
 def test_a_job_with_no_known_skills_still_gets_a_result():
@@ -663,8 +663,10 @@ def test_a_missing_skill_points_to_its_likely_line():
 
 def test_the_closest_project_goes_first():
     cv = (
-        "Ravi (synthetic example)\nProjects\nA cricket score library in Java for the college team\n"
+        "Ravi (synthetic example)\nravi@mail.example | 90000 00042\nEducation\nB.Sc Statistics, 2027, CGPA 7.9\n"
+        "Projects\nA cricket score library in Java for the college team\n"
         "Weekly sales reports and dashboards for a shop, with clean sales data\n"
+        "Skills\nSQL, Python, Power BI\n"
     )
     r = ats.scan(cv, JD, encode=fake_encode)
     order = by_title(r, "Put your closest project first")
@@ -825,6 +827,6 @@ def test_the_fit_for_a_fresher():
 def test_the_page_shows_the_new_parts_and_keeps_the_cv_to_edit(client):
     jd = JD + "\nStrong communication skills."
     page = client.post("/ats", data={"jd": jd, "cv_text": GOOD}).text
-    for part in ("Does the job suit a fresher?", "In the job", "(soft skill)", "edit it and check again"):
+    for part in ("does it suit a fresher?", "In the job", "(soft skill)", "edit it and check again"):
         assert part in page
     assert "Built a sales dashboard" in page.split('name="cv_text"')[1]

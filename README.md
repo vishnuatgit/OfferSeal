@@ -110,10 +110,10 @@ Companies can also make `hiring.json` with the form on the `/companies` page. It
 import offerseal
 
 report = offerseal.check_text("Pay the registration fee of Rs 1,500 to confirm your seat.")
-report.warnings.kind        # "serious", "caution" or "none"
-report.checks[0].evidence   # the quoted words behind each signal
+report.warnings.kind  # "serious", "caution" or "none"
+report.checks[0].evidence  # the quoted words behind each signal
 
-offerseal.check_file("offer.pdf")                                     # PDF, screenshot, photo, .docx, .txt or .eml
+offerseal.check_file("offer.pdf")  # PDF, screenshot, photo, .docx, .txt or .eml
 offerseal.verify("https://…/v#eyJ…", letter_text=open("letter.txt").read())
 offerseal.screen_cvs(["cv1.pdf", "cv2.docx"], jd=open("jd.txt").read(), blind=True)  # a ranked shortlist
 ```
@@ -177,7 +177,7 @@ CI fails if a fixture fails, if these results get worse than the recorded baseli
 
 ## Tests
 
-1,157 tests at 96% coverage. CI runs them on Python 3.11 and 3.12 with Ruff, mypy, pip-audit, the accuracy gate and an end-to-end test of the Docker image.
+1,222 tests at 96% coverage. CI runs them on Python 3.11 and 3.12 with Ruff, mypy, pip-audit, the accuracy gate and an end-to-end test of the Docker image.
 
 ```bash
 pytest --cov=offerseal          # every unit test
@@ -233,6 +233,7 @@ src/offerseal/
   lookups.py          domain age, website and company lookups
   online.py           the safe HTTP client for every outbound request
   ats.py, screen.py   the CV check and the CV screener
+  jobpost.py          the parts of a job post: duties, must-haves, nice-to-haves, company story
   coach.py, meaning.py, rewrite.py   CV suggestions, meaning match, optional AI rewrites
   followup.py         what to send next: confirm with the company, complaint draft
   api.py, cli.py      the Python library and the command line

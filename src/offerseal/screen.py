@@ -20,8 +20,9 @@ from pydantic import BaseModel, Field, computed_field
 from pypdf import PdfReader
 from pypdf.errors import PdfReadError
 
-from offerseal import followup
+from offerseal import followup, jobpost
 from offerseal.extract import ExtractError, OcrUnavailable, extract, page_text, read_docx, read_text, sniff
+from offerseal.jobpost import BULLET
 from offerseal.text import normalise
 
 MAX_CVS = 20
@@ -31,22 +32,12 @@ MAX_OCR_CVS = 5  # photos and scans are read with OCR, a few seconds each
 BUDGET_SECONDS = 60.0  # one screening stops reading new CVs after this; the rest are listed to screen again
 MAX_TERMS = 40
 MAX_TERM_LEN = 60
+MAX_OPTIONS = 12  # in one either-or requirement
 
-NICE = re.compile(
-    r"nice[\s-]to[\s-]have|good[\s-]to[\s-]have|\bpreferred\b|\bpreferabl[ey]\b|\bdesirable\b|\bbonus\b|"
-    r"\bplus\b|added advantage|\badvantageous\b|\boptional\b|\bwould be great\b",
-    re.IGNORECASE,
-)
-MUST = re.compile(
-    r"\brequire(?:d|ments?)\b|must[\s-]have|\bmandatory\b|\bqualifications?\b|\beligibility\b|\bskills?\b|"
-    r"\bwhat (?:you|we)\b|\bwho you are\b|\byou (?:have|bring|will need)\b|\bresponsibilities\b",
-    re.IGNORECASE,
-)
 CGPA_AFTER = re.compile(r"\b(?:c\.?g\.?p\.?a|cpi|gpa|sgpa)\b[^\d\n]{0,25}?(\d{1,2}(?:\.\d{1,2})?)", re.IGNORECASE)
 CGPA_BEFORE = re.compile(
     r"(\d{1,2}(?:\.\d{1,2})?)\s*(?:/\s*10(?:\.0)?\s*)?\+?\s*(?:c\.?g\.?p\.?a|cpi|gpa)\b", re.IGNORECASE
 )
-BULLET = re.compile(r"^[\s•●▪◦\-–—*·>]+")
 
 
 @dataclass(frozen=True)
@@ -61,6 +52,20 @@ class Term:
 def _rx(aliases: list[str], exact: bool) -> str:
     parts = sorted({re.escape(a).replace(r"\ ", r"\s+") for a in aliases}, key=len, reverse=True)
     return ("(?:" if exact else "(?i:") + "|".join(parts) + ")"
+
+
+LANGUAGE = (
+    r"(?:C\+\+|C#|Java\b|[Pp]ython|Go\b|Golang|Rust|Java[Ss]cript|Type[Ss]cript|Scala|Kotlin|Swift|Ruby|PHP|SQL|R\b|MATLAB|"
+    r"Perl|Julia|Bash|HTML|Node)"
+)
+
+
+def _listed(name: str) -> str:
+    """C, Go and R are too short to look for anywhere, so they count only in a list: before another language, or
+    after a comma, a slash, "and" or "or" and at the end of an item."""
+    glue = r"\s*(?:,|/|\||&|\bor\b|\band\b)\s*(?:(?:and|or)\s+)?"
+    after = r"(?=\s*(?:[,;/|)(•]|\n|\Z|\.(?:\s|\Z)|\bor\b|\band\b(?!\s+D\b)))"
+    return rf"(?:{name}(?={glue}{LANGUAGE})|(?:(?<=[,/|] )|(?<=[,/|])|(?<=\bor )|(?<=\band )){name}{after})"
 
 
 def _pattern(aliases: list[str], exact: bool) -> re.Pattern[str]:
@@ -82,13 +87,12 @@ def vocabulary() -> dict[str, Term]:
     out: dict[str, Term] = {}
     for kind, entries in (("skill", data["skills"]), ("degree", data["degrees"])):
         for entry in entries:
-            term = Term(
-                entry["name"],
-                _pattern(entry["aliases"], entry.get("exact", False)),
-                kind,
-                tuple(implied.get(entry["name"], ())),
-                _rx(entry["aliases"], entry.get("exact", False)),
-            )
+            body = _rx(entry["aliases"], entry.get("exact", False))
+            if "capitals" in entry:
+                body = f"(?:{body}|{_rx(entry['capitals'], exact=True)})"
+            if "listed" in entry:
+                body = f"(?:{body}|{_listed(entry['listed'])})"
+            term = Term(entry["name"], _compile(body), kind, tuple(implied.get(entry["name"], ())), body)
             for spelling in [entry["name"], *entry["aliases"]]:
                 out.setdefault(spelling.lower(), term)
     return out
@@ -100,15 +104,16 @@ def known() -> list[Term]:
 
 def term_for(text: str) -> Term | None:
     """A requirement typed by the employer: a known skill if it is one, else the words themselves."""
-    text = " ".join(text.split()).strip(" ,;")[:MAX_TERM_LEN]
+    text = " ".join(text.split()).strip(" ,;")
+    parts = [p for p in re.split(r"\s+or\s+", text[: MAX_TERM_LEN * 4], flags=re.IGNORECASE) if p.strip()][:MAX_OPTIONS]
+    text = " or ".join(p[:MAX_TERM_LEN] for p in parts)
     if not text or not any(c.isalnum() for c in text):
         return None
     hit = vocabulary().get(text.lower()) or vocabulary().get(text.lower().rstrip("."))
     if hit:
         return hit
-    parts = [p for p in re.split(r"\s+or\s+", text, flags=re.IGNORECASE) if p.strip()]
     if len(parts) > 1:  # "B.Tech / B.E. or BCA": any one of them will do
-        terms = [term_for(p) for p in parts[:6]]
+        terms = [term_for(p) for p in parts]
         bodies = [t.body or _rx([t.name], exact=False) for t in terms if t]
         implied = tuple(n for t in terms if t for n in t.implied_by)
         return Term(text, _compile("(?:" + "|".join(bodies) + ")"), "any", implied)
@@ -123,6 +128,7 @@ class Requirements(BaseModel):
     nice: list[str] = Field(default_factory=list)
     min_cgpa: float | None = None
     duties: list[str] = Field(default_factory=list)  # the job's work, matched with CV lines by meaning (optional)
+    mentioned: list[str] = Field(default_factory=list)  # nice-to-haves the post only names in passing, not as a wish
     left_out: list[str] = Field(default_factory=list)  # requirements refused: about a person, not the job
 
 
@@ -136,6 +142,8 @@ def _min_cgpa(text: str) -> float | None:
 
 
 JOINERS = {"/", "|", "or", "either", "or either"}
+LIST_GLUE = {"", ",", "/", "|", "or", "and", "&", ", or", ", and", "and/or", "("}
+LISTED_WORD = re.compile(r"^\s*,\s*[\w.+#-]{1,20}\s*,\s*(?:(?:and|or)\s+)?$")  # ", Perl, ": a skill we don't know
 
 
 def _joined(gap: str) -> bool:
@@ -143,59 +151,119 @@ def _joined(gap: str) -> bool:
     return len(gap) <= 24 and " ".join(gap.replace(",", " ").split()).lower() in JOINERS
 
 
+def _same_list(gap: str) -> bool:
+    """The words between two skills are only commas, slashes and joining words: they are items of one list."""
+    return len(gap) <= 28 and (" ".join(gap.lower().split()) in LIST_GLUE or bool(LISTED_WORD.match(gap)))
+
+
+def _one_of(line: str, run: list[tuple[int, int, list[Term]]]) -> bool:
+    """Whether a list of skills asks for any one of them: "at least one language (C++, Python, Java)", or
+    "Java, Python or Go". A list of unlike things ("JavaScript, React, SQL") asks for each, unless it says any."""
+    names = [t.name for _, _, terms in run for t in terms]
+    before, after = line[max(0, run[0][0] - 70) : run[0][0]], line[run[-1][1] : run[-1][1] + 25]
+    if re.search(
+        r"\b(?:any|at\s+least)\s+(?:one|1|two|2)\b|\bone\s+(?:or\s+more|of)\b|\bany\s+of\b|\beither\b", before, re.I
+    ):
+        return True
+    if not jobpost.family(names):
+        return False
+    either = any(_joined(line[a[1] : b[0]]) or " or " in line[a[1] : b[0]] for a, b in zip(run, run[1:], strict=False))
+    said = jobpost.ANY_ONE.search(before) or jobpost.EXAMPLES.search(before) or jobpost.EXAMPLES.search(after)
+    return either or bool(said) or bool(jobpost.OUR_STACK.search(line))
+
+
 def _line_terms(line: str, terms: list[Term]) -> list[str]:
     """The requirements in one line. Skills joined by "or" or "/" are one either-or requirement ("Power BI or
-    Tableau"), and so are degrees named together ("B.Tech, BCA or MCA")."""
-    hits = sorted(((m.start(), m.end(), t) for t in terms if (m := t.pattern.search(line))), key=lambda h: h[0])
-    groups: list[list[Term]] = []
-    last_end = -1
+    Tableau"), and so are a list the line asks one of ("any one of Java, Python, Go") and degrees named together
+    ("B.Tech, BCA or MCA"). Subjects of a degree ("in Computer Science or Statistics") aren't skills."""
+    fields = [m.span("fields") for m in jobpost.STUDY.finditer(line)]
+    teams = bool(jobpost.WITH_TEAMS.search(line))
+    hits = sorted(
+        (
+            (m.start(), m.end(), t)
+            for t in terms
+            if (m := t.pattern.search(line))
+            and not (t.kind == "skill" and any(a <= m.start() < b for a, b in fields))
+            and not (teams and t.name in jobpost.TEAM_NAMES)
+            and not (t.name == "OOP" and re.match(r"\s*(?:programming\s+)?languages?\b", line[m.end() :], re.I))
+        ),
+        key=lambda h: h[0],
+    )
+    groups: list[tuple[int, int, list[Term]]] = []
     for start, end, term in hits:
-        if start < last_end:  # the same words as the previous match: "C/C++" is C or C++
-            groups[-1].append(term)
-            last_end = max(last_end, end)
-            continue
-        joined = groups and _joined(line[last_end:start])
-        if joined:
-            groups[-1].append(term)
+        if groups and start < groups[-1][1]:  # the same words as the previous match: "C/C++" is C or C++
+            first, last, found = groups[-1]
+            groups[-1] = (first, max(last, end), [*found, term])
         else:
-            groups.append([term])
-        last_end = end
-    degrees = [t for g in groups for t in g if t.kind == "degree"]
-    out = []
+            groups.append((start, end, [term]))
+    runs: list[list[tuple[int, int, list[Term]]]] = []
     for group in groups:
-        if len(degrees) > 1 and all(t.kind == "degree" for t in group):
+        if runs and _same_list(line[runs[-1][-1][1] : group[0]]):
+            runs[-1].append(group)
+        else:
+            runs.append([group])
+    options: list[list[Term]] = []
+    for run in runs:
+        if len(run) > 1 and all(t.kind == "skill" for _, _, ts in run for t in ts) and _one_of(line, run):
+            options.append([t for _, _, ts in run for t in ts])
             continue
-        out.append(" or ".join(t.name for t in group))
+        for i, (start, _, found) in enumerate(run):
+            if i and _joined(line[run[i - 1][1] : start]):
+                options[-1].extend(found)
+            else:
+                options.append(list(found))
+    degrees = [t for g in options for t in g if t.kind == "degree"]
+    out = []
+    for group_terms in options:
+        if len(degrees) > 1 and all(t.kind == "degree" for t in group_terms):
+            continue
+        out.append(" or ".join(dict.fromkeys(t.name for t in group_terms[:MAX_OPTIONS])))
     if len(degrees) > 1:
         out.append(" or ".join(dict.fromkeys(t.name for t in degrees)))
     return out
 
 
+def _options(name: str) -> set[str]:
+    return set(name.split(" or "))
+
+
+def _tidy(names: list[str], have: list[str]) -> list[str]:
+    """Each requirement once. "Python or Java" goes when Python is asked for by itself anyway."""
+    names = [n for n in dict.fromkeys(names) if n not in have]
+    alone = {n for n in [*names, *have] if " or " not in n}
+    sets = [_options(h) for h in have]
+    return [n for n in names if not (" or " in n and _options(n) & alone) and not any(_options(n) <= h for h in sets)]
+
+
 def parse_jd(text: str) -> Requirements:
     """The skills and degrees a job description asks for, split into must-haves and nice-to-haves.
 
-    A heading such as "Nice to have:" or "Requirements:" sets the section for the lines below it; a line that
-    itself says "preferred" or "a plus" is a nice-to-have wherever it is. Everything else is a must-have."""
-    text = normalise(text)
-    section = "must"
-    must: list[str] = []
-    nice: list[str] = []
+    Each line belongs to a part of the post (jobpost.py). The title and the requirements are must-haves. "Nice to
+    have:", "preferred" and "a plus" are nice-to-haves. When the post lists its requirements, a skill named only in
+    the duties or the introduction is a nice-to-have too. The company's story, benefits and legal text are left out."""
+    post = jobpost.lines(normalise(text))
     terms = known()
-    for raw in text.splitlines():
-        line = BULLET.sub("", raw).strip()
-        if not line:
+    found: list[tuple[str, str]] = []  # (part, requirement)
+    for part, line, _ in post:
+        if part == "skip":
             continue
-        heading = len(line) <= 60 and (line.endswith(":") or len(line.split()) <= 5)
-        if heading and NICE.search(line):
-            section = "nice"
-        elif heading and MUST.search(line):
-            section = "must"
         for sentence in re.split(r"(?<=[.;!?])\s+", line):
-            where = must if section != "nice" and not NICE.search(sentence) else nice
-            where.extend(_line_terms(sentence, terms))
-    must = list(dict.fromkeys(must))[:MAX_TERMS]
-    nice = [n for n in dict.fromkeys(nice) if n not in must][:MAX_TERMS]
-    return Requirements(must=must, nice=nice, min_cgpa=_min_cgpa(text))
+            where = part
+            if jobpost.NICE.search(sentence):
+                where = "nice"
+            elif part != "title" and jobpost.OUR_STACK.search(sentence):
+                where = "stack"
+            found.extend((where, name) for name in _line_terms(sentence, terms))
+    listed = any(part == "must" for part, _ in found)
+    musts = ("title", "must") if listed else ("title", "must", "duties", "intro")
+    must = _tidy([name for part, name in found if part in musts], [])[:MAX_TERMS]
+    wished = [name for part, name in found if part == "nice"]
+    passing = [n for part, n in found if part not in musts and part != "nice" and n not in jobpost.TEAM_NAMES]
+    nice = _tidy([*wished, *passing], must)[:MAX_TERMS]
+    asked = "\n".join(line for part, line, _ in post if part != "skip")
+    return Requirements(
+        must=must, nice=nice, min_cgpa=_min_cgpa(asked), mentioned=[n for n in nice if n not in set(wished)]
+    )
 
 
 # Who a person is, not what they can do: never something to rank CVs on (India's laws and plain fairness).

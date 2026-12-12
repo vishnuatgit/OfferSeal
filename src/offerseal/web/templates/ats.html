@@ -31,7 +31,7 @@
   {% set rest = report.suggestions[3:] %}
   <div class="page-head tight">
     <p class="eyebrow">Your CV check{% if sample %}: a made-up CV and job{% endif %}</p>
-    <h1>{% if report.outlook == "strong" %}Your CV is in good shape for this job{% elif report.outlook == "fair" %}Close: a few changes will help{% elif report.outlook == "weak" %}This CV needs work for this job{% else %}Your CV check{% endif %}</h1>
+    <h1>{% if report.blockers %}Check that you can apply first{% elif report.outlook == "strong" %}Your CV is in good shape for this job{% elif report.outlook == "fair" %}Close: a few changes will help{% elif report.outlook == "weak" %}This CV needs work for this job{% else %}Your CV check{% endif %}</h1>
   </div>
 
   {% if report.job_warnings %}
@@ -54,10 +54,9 @@
       {% endif %}
     </div>
     {% set skim_ok = report.skim | selectattr("ok") | list | length %}
-    {% set read_ok = report.readable | selectattr("ok") | list | length %}
     <ul class="ats-mini" aria-label="Summary">
       <li><strong>{{ skim_ok }}/{{ report.skim | length }}</strong><span>key things in the part read first</span></li>
-      <li><strong>{{ read_ok }}/{{ report.readable | length }}</strong><span>things an ATS needs</span></li>
+      <li><strong>{{ report.ready }}/100</strong><span>how well an ATS can read it</span></li>
       <li><strong>{{ report.suggestions | length }}</strong><span>{{ report.suggestions | length == 1 and "suggestion" or "suggestions" }}</span></li>
     </ul>
     <p class="small muted ats-region">{% if report.region == "abroad" %}Advice for a job abroad{% else %}Advice for a job in India{% endif %}{% if report.region_found %}, read from the job description{% endif %}. <a href="#ats-form">Change</a></p>
@@ -112,14 +111,15 @@
       <details class="more"><summary>The top of your CV</summary><pre class="cv-top">{{ report.top | join("\n") }}</pre></details>
     </section>
     <section class="card" aria-labelledby="read-title">
-      <h2 id="read-title" class="h-sm">What an ATS needs</h2>
+      <h2 id="read-title" class="h-sm">What an ATS needs <span class="muted">({{ report.ready }}/100)</span></h2>
+      <p class="small muted">The same for every job. Readable text and contact details count most.</p>
       <ul class="checklist">
         {% for item in report.readable %}<li class="{{ item.ok and 'ok' or 'no' }}">{{ icon(item.ok and "check" or "x") }}<span>{{ item.name }}{% if item.quote %}: <span class="muted">{{ item.quote }}</span>{% endif %}</span></li>{% endfor %}
       </ul>
     </section>
     {% if report.fit %}
     <section class="card" aria-labelledby="fit-title">
-      <h2 id="fit-title" class="h-sm">Does the job suit a fresher?</h2>
+      <h2 id="fit-title" class="h-sm">Can you apply, and does it suit a fresher?</h2>
       <ul class="checklist">
         {% for item in report.fit %}<li class="{{ item.ok and 'ok' or 'no' }}">{{ icon(item.ok and "check" or "x") }}<span>{{ item.name }}{% if item.quote %}: <span class="muted">{{ item.quote }}</span>{% endif %}</span></li>{% endfor %}
       </ul>
@@ -134,7 +134,7 @@
       <thead><tr><th scope="col">The job asks for</th><th scope="col" class="num">In the job</th><th scope="col" class="num">In your CV</th><th scope="col">Where</th></tr></thead>
       <tbody>
         {% for f in report.screened.must %}{% set c = report.counts.get(f.name, ["", ""]) %}<tr><td>{{ f.name }}</td><td class="num">{{ c[0] }}×</td><td class="num">{{ c[1] }}×</td><td>{% if f.found %}{{ icon("check") }} {{ f.quote }}{% if f.via %} <span class="muted">(as {{ f.via }})</span>{% endif %}{% else %}{{ icon("x") }} <span class="muted">Not found</span>{% endif %}</td></tr>{% endfor %}
-        {% for f in report.screened.nice %}{% set c = report.counts.get(f.name, ["", ""]) %}<tr><td>{{ f.name }} <span class="muted">(nice to have)</span></td><td class="num">{{ c[0] }}×</td><td class="num">{{ c[1] }}×</td><td>{% if f.found %}{{ icon("check") }} {{ f.quote }}{% else %}<span class="muted">Not found</span>{% endif %}</td></tr>{% endfor %}
+        {% for f in report.screened.nice %}{% set c = report.counts.get(f.name, ["", ""]) %}<tr><td>{{ f.name }} <span class="muted">({{ "named in the post" if f.name in report.requirements.mentioned else "nice to have" }})</span></td><td class="num">{{ c[0] }}×</td><td class="num">{{ c[1] }}×</td><td>{% if f.found %}{{ icon("check") }} {{ f.quote }}{% else %}<span class="muted">Not found</span>{% endif %}</td></tr>{% endfor %}
         {% for item in report.soft %}<tr><td>{{ item.name | capitalize }} <span class="muted">(soft skill)</span></td><td class="num">–</td><td class="num">–</td><td>{% if item.ok %}{{ icon("check") }} {{ item.quote }}{% else %}{{ icon("x") }} <span class="muted">Not shown. Show it with an example</span>{% endif %}</td></tr>{% endfor %}
       </tbody>
     </table></div>

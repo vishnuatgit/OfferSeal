@@ -27,6 +27,19 @@ PHRASE = re.compile(
     rf"\b(?:[Ww]elcome to|[Jj]oin(?:ing)?|[Oo]n behalf of|[Pp]osition (?:of [^.\n]{{2,40}}? )?(?:at|with)|"
     rf"[Rr]ole (?:of [^.\n]{{2,40}}? )?(?:at|with)|[Ii]nternship (?:at|with)|[Oo]ffer from)\s+(?:the\s+)?({NAME})"
 )
+# A job post names its company in its own way: "About Acme", "At Acme, we...", "Acme is an equal opportunity...".
+IN_A_POST = re.compile(
+    rf"^[ \t]*(?:About|Why(?:[ \t]+[Jj]oin)?|Life[ \t]+at)[ \t]+({NAME})[ \t]*[:?]?[ \t]*$|"
+    rf"\bAt[ \t]+({NAME}),[ \t]+(?:we|our|you|the)\b|"
+    rf"^[ \t]*({NAME})[ \t]+is[ \t]+(?:proud\b|committed\b|an?[ \t]+equal\b)",
+    re.MULTILINE,
+)
+NOT_A_COMPANY = re.compile(
+    r"^(?:us|you|me|it|(?:the\s+|this\s+|our\s+|your\s+)?(?:role|job|team|company|position|internship|opportunity|program(?:me)?|"
+    r"work|candidate|project|organi[sz]ation|business|culture|department))$",
+    re.IGNORECASE,
+)
+A_TEAM = re.compile(r"[ \t]{1,3}(?:teams?|org|group|department|program(?:me)?|community)\b", re.IGNORECASE)
 SENDER = re.compile(r"^From:[ \t]*\"?([^<\"\n]{2,80}?)\"?[ \t]*<", re.MULTILINE)
 # Words that start a sentence or name a role, place or date, not a company.
 NOT_NAME = {
@@ -180,7 +193,9 @@ def _clean(raw: str) -> str | None:
         words.pop()
     if not words or all(w.lower().strip(",.") in PLACES for w in words):
         return None
-    name = " ".join(words).strip(" ,.-")
+    name = re.split(r"['’]s\s", " ".join(words))[0].strip(" ,.-")  # "Acme's Data Platform" is Acme
+    if NOT_A_COMPANY.match(name):
+        return None
     return name if 2 <= len(name) <= 80 and any(c.isalpha() for c in name) else None
 
 
@@ -213,7 +228,11 @@ def names(text: str, brands: Sequence[tuple[object, Evidence]] | None = None) ->
     for m in SENDER.finditer(text):
         add(_clean(m.group(1)), m.start(1), m.end(1), 2)
     for m in PHRASE.finditer(text):
-        add(_clean(m.group(1)), m.start(1), m.end(1), 2)
+        if "'s " in m.group(1).replace("’", "'") or not A_TEAM.match(text, m.end(1)):  # "join the Data team"
+            add(_clean(m.group(1)), m.start(1), m.end(1), 2)
+    for m in IN_A_POST.finditer(text):
+        n = next(i for i in (1, 2, 3) if m.group(i))
+        add(_clean(m.group(n)), m.start(n), m.end(n), 3)
     return sorted(found.values(), key=lambda n: -n.score)
 
 

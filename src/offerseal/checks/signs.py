@@ -166,8 +166,13 @@ PER_DAY = r"(?:per day|a day|/day|daily|every day|per week|weekly|roz|rozana|har
 TASKS = [
     # "Like YouTube videos and earn Rs 50 per video", "rate hotels", "review products", "prepaid tasks"
     rx(
-        r"\b(?:like|subscribe|follow|rate|review|rating|watch)\w*\b[^.\n]{0,40}\b(?:videos?|youtube|posts?|pages?|"
+        r"\b(?:subscribe|follow|rate|review|rating|watch)\w*\b[^.\n]{0,40}\b(?:videos?|youtube|posts?|pages?|"
         r"products?|hotels?|restaurants?|apps?|movies?|channels?|reels?)\b"
+    ),
+    # "like our videos", but not "companies like Example build apps" or "you'd like to build products"
+    rx(
+        r"(?<!would )(?<!'d )(?<!\u2019d )\blik(?:e|es|ed|ing)\b(?!\s+to\b)\s+(?:[^.\n]{0,30}\b)?(?:videos?|"
+        r"youtube|posts?|pages?|channels?|reels?)\b"
     ),
     rx(r"\bper\s+(?:like|video|task|review|rating|click|post|follow)\b"),
     rx(
@@ -175,7 +180,11 @@ TASKS = [
         r"tasks?|commission|withdraw\w*)\b|\bunlock\b[^.\n]{0,30}\b(?:commission|earnings?|withdraw\w*)\b"
     ),
 ]
-TASK_ALSO = rx(EARN + r"|\bpaid\b|\bcommission\b|\bpay(?:out|ment)?\b|" + AMOUNT.pattern)
+# Money for the person doing it. Whole words: "learn more" is not "earn", and "a payments app" is not a payment.
+TASK_ALSO = rx(
+    r"\b(?:earn\w*|kama\w*|income)\b|\bmake\s+(?:money|\d)|\bpaid\b|\bcommission\b|\bpay(?:out|ment)?\b|"
+    + AMOUNT.pattern
+)
 EASY = [
     # "Earn Rs 3000-8000 daily", "earn 5000 daily", "Rs 800-1500 daily kamaiye"
     rx(r"\b" + EARN + r"\b[^.\n]{0,40}\d[\d,]{0,15}[^.\n]{0,25}\b" + PER_DAY + r"\b"),
