@@ -84,11 +84,13 @@ Free for everyone, with no sign-up. Each page has one example to try.
 
 ## Install the command-line tool
 
-Once v0.1.0 is on PyPI: `pip install offerseal`. Until then, from this repository:
+From [PyPI](https://pypi.org/project/offerseal/), with Python 3.11 or later:
 
 ```bash
-pip install "git+https://github.com/vishnuatgit/OfferSeal"
+pip install offerseal        # or: pipx install offerseal
 ```
+
+For the newest code, install from this repository: `pip install "git+https://github.com/vishnuatgit/OfferSeal"`.
 
 ```bash
 offerseal keys new --out hiring-key.pem --kid 2026-12
