@@ -59,11 +59,10 @@ def test_a_company_gets_a_badge_that_only_invites_a_check(client, promise):
 
 
 def test_install_line_and_readme_links_go_to_places_that_exist(client):
-    """`offerseal` isn't on PyPI yet, and a stranger could take the name: send nobody there until it is ours.
-    PyPI will show the same README, where a link such as docs/api.md, or a picture beside it, would be broken."""
+    """`offerseal` is published on PyPI, so the setup line installs it by name.
+    PyPI shows the same README, where a link such as docs/api.md, or a picture beside it, would be broken."""
     page = client.get("/companies").text
-    assert "git+https://github.com/vishnuatgit/OfferSeal" in page
-    assert not re.search(r"pipx? install offerseal", page)
+    assert re.search(r"pip install offerseal", page)
     readme = (Path(__file__).parent.parent / "README.md").read_text(encoding="utf-8")
     links = re.findall(r"\]\(([^)\s]+)\)", readme) + re.findall(r'(?:src|href)="([^"]+)"', readme)
     assert links and [link for link in links if not link.startswith(("https://", "#", "mailto:"))] == []
