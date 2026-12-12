@@ -55,6 +55,7 @@ def test_internships_month_logic_and_page(client):
     assert "MLH Fellowship" in by_group["Open now"]  # rolling, so always open
     assert "PM Internship Scheme" in by_group["Open now"]  # rolling
     assert "Google Summer of Code (GSoC)" in by_group["Opening soon"]  # applies in March, 3 months ahead
+    assert "Google Solution Challenge" in by_group["Opening soon"]  # applies Feb-Mar, 2 months ahead
     assert "Smart India Hackathon (SIH)" in by_group["Later in the year"]  # applies Aug-Oct
     everywhere = [n for names in by_group.values() for n in names]
     assert len(everywhere) == data["count"] == len(set(everywhere))  # each program listed once
@@ -62,6 +63,8 @@ def test_internships_month_logic_and_page(client):
     assert r.status_code == 200
     assert "Internships this month" in r.text and "Outreachy" in r.text
     assert "typical" in r.text  # the "dates shift, check the official page" note is shown
+    assert 'class="tag">Open source' in r.text and 'class="tag">Scholarship' in r.text  # kind labels render
+    assert "Line it up with the rest of OfferSeal" in r.text and 'href="/ats"' in r.text  # connected next steps
 
 
 def test_no_inline_script_or_style_in_templates():

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_ui.html" import icon %}
 {% block title %}Internships this month · OfferSeal{% endblock %}
 {% block main %}
 <div class="wrap">
@@ -22,6 +23,7 @@
       {% for p in progs %}
       <article class="card">
         <h3><a href="{{ p.url }}" rel="noopener">{{ p.name }}</a></h3>
+        <p><span class="tag">{{ p.kind }}</span></p>
         <p>{{ p.what }}</p>
         <p class="small"><strong>When:</strong> {{ p.window }}</p>
         <p class="small muted">{{ p.who }}</p>
@@ -33,11 +35,18 @@
 </section>
 {% endfor %}
 
-<div class="wrap">
-  <p class="small muted">
-    Missing one worth adding? Tell us on <a href="https://github.com/vishnuatgit/OfferSeal/issues" rel="noopener">GitHub</a>.
-    Before you apply anywhere, <a href="/ats">check your CV</a>; when an offer arrives, <a href="/">check it</a> and
-    <a href="/v">verify the letter</a>.
-  </p>
-</div>
+<section class="section" aria-labelledby="next-steps">
+  <div class="wrap">
+    <div class="section-head">
+      <h2 id="next-steps">Line it up with the rest of OfferSeal</h2>
+      <p>All free. Use it across the whole run, from before you apply to after an offer lands.</p>
+    </div>
+    <div class="tiles tiles-3">
+      <a class="card tile" href="/ats"><span class="ic">{{ icon("eye") }}</span><h3>Before you apply</h3><p>Check your CV against the job: your match, what a recruiter sees first, and what to fix.</p><span class="go">Check your CV</span></a>
+      <a class="card tile" href="/"><span class="ic">{{ icon("doc") }}</span><h3>When an offer arrives</h3><p>Check whether it's real, verify a signed letter's QR code, and check the recruiter who contacted you.</p><span class="go">Check an offer</span></a>
+      <a class="card tile" href="/learn"><span class="ic">{{ icon("alert") }}</span><h3>If something feels off</h3><p>Learn the six warning signs, and if you've already paid, draft a cybercrime complaint.</p><span class="go">Spot a fake offer</span></a>
+    </div>
+    <p class="small muted">Missing a programme worth adding? Tell us on <a href="https://github.com/vishnuatgit/OfferSeal/issues" rel="noopener">GitHub</a>.</p>
+  </div>
+</section>
 {% endblock %}
