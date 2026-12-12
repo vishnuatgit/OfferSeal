@@ -55,7 +55,8 @@ Free for everyone, with no sign-up. Each page has one example to try.
 - **English, Hinglish and Hindi:** in text, PDFs, Word files, emails, screenshots and phone photos (OCR), including QR codes in photos.
 - **Company lookup:** finds the official website of the company an offer names, and says whether the offer's addresses match it.
 - **What to do next:** a note to confirm the offer with the company, and a cybercrime complaint draft if you have already paid.
-- **On your phone:** share an offer straight to OfferSeal, read the Hindi pages (beta), or connect the optional Telegram bot.
+- **On your phone:** add OfferSeal to an Android phone and share an offer straight to it, share the result with family or friends (never the offer's own words), read the Hindi pages (beta), or connect the optional Telegram bot.
+- **For a company's careers page:** a ready-made badge that invites candidates to check their letter. It loads nothing from OfferSeal and never claims a result.
 - **Private:** offers are read in memory and never stored or logged, there is no access log, and [`/impact`](https://offerseal.onrender.com/impact) shows only counts.
 
 ## How it works
@@ -177,7 +178,7 @@ CI fails if a fixture fails, if these results get worse than the recorded baseli
 
 ## Tests
 
-1,223 tests at 96% coverage. CI runs them on Python 3.11 and 3.12 with Ruff, mypy, pip-audit, the accuracy gate and an end-to-end test of the Docker image.
+1,228 tests at 96% coverage. CI runs them on Python 3.11 and 3.12 with Ruff, mypy, pip-audit, the accuracy gate and an end-to-end test of the Docker image.
 
 ```bash
 pytest --cov=offerseal          # every unit test

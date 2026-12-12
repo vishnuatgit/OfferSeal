@@ -127,6 +127,35 @@ const sizeText = (bytes) => bytes < MB ? `${Math.max(1, Math.round(bytes / 1024)
   }
 
 
+  // Share a result from a phone (WhatsApp, Messages...): the headline and the names of the signs, never the offer's
+  // own words. Computers keep "Copy summary", which is quicker there.
+  for (const button of document.querySelectorAll("[data-share-result]")) {
+    const summary = document.getElementById(button.dataset.shareResult);
+    if (!summary || !navigator.share || !matchMedia("(pointer: coarse)").matches) continue;
+    button.hidden = false;
+    button.addEventListener("click", async () => {
+      try { await navigator.share({ text: summary.textContent.trim() }); } catch (e) { /* closed the share sheet */ }
+    });
+  }
+
+  // "Add to my phone": shown only when the browser says OfferSeal can be installed, and gone once it is.
+  const installButtons = document.querySelectorAll("[data-install]");
+  if (installButtons.length) {
+    let offer = null;
+    const show = (on) => { for (const button of installButtons) button.hidden = !on; };
+    addEventListener("beforeinstallprompt", (event) => { event.preventDefault(); offer = event; show(true); });
+    addEventListener("appinstalled", () => { offer = null; show(false); });
+    for (const button of installButtons) {
+      button.addEventListener("click", async () => {
+        if (!offer) return;
+        offer.prompt();
+        await offer.userChoice;
+        offer = null;  // the browser allows one prompt for each offer
+        show(false);
+      });
+    }
+  }
+
   // "Was this result right?": one tap sends only "yes" or "no" to the counts on /impact; nothing about the offer.
   for (const box of document.querySelectorAll("[data-feedback]")) {
     box.hidden = false;

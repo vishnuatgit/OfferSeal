@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_ui.html" import icon, error_box %}
+{% from "_badge.html" import badge_box %}
 {% block title %}For companies: sign your offer letters · OfferSeal{% endblock %}
 {% block main %}
 <div class="wrap">
@@ -17,13 +18,23 @@
     <a class="btn btn-ghost" href="#build">Make your hiring.json</a>
     <a class="btn btn-ghost" href="/screen">{{ icon("clipboard") }}Screen CVs against a job description</a>
   </div>
+  <section class="company-gets" aria-labelledby="gets">
+    <h2 id="gets">What you get, free</h2>
+    <ul class="checks-grid">
+      <li>{{ icon("doc") }}<div><strong>The QR code on your PDF</strong><span>Add it to the letter you already have. The whole file is sealed, so every word can be checked.</span></div></li>
+      <li>{{ icon("upload") }}<div><strong>Up to 200 letters at once</strong><span>Seal a whole batch from one CSV file, in your browser.</span></div></li>
+      <li>{{ icon("shield") }}<div><strong>More than offers</strong><span>Seal interview invitations and internship certificates too.</span></div></li>
+      <li>{{ icon("x") }}<div><strong>Take a letter back</strong><span>Withdraw one letter, or a leaked key, and checks say so.</span></div></li>
+      <li>{{ icon("clipboard") }}<div><strong>Screen CVs fairly</strong><span>Names hidden, and every match quoted from the CV itself.</span></div></li>
+    </ul>
+  </section>
   <div class="prose">
     <h2>Set it up</h2>
     <p>No installing needed: <a href="/sign">seal letters in your browser</a> (the key is made there and never leaves your computer), and fill in <a href="#build">the form below</a> for hiring.json. For many letters at once, the command-line tool does the same. It needs Python 3.11 or later.</p>
     <details class="more">
     <summary>Use the command line instead</summary>
     <div class="code-block">
-<pre><code id="setup">pip install offerseal
+<pre><code id="setup">pip install "git+https://github.com/vishnuatgit/OfferSeal"
 
 # 1. A private key. Keep it off shared drives and out of git.
 offerseal keys new --out hiring-key.pem --kid 2026-12
@@ -54,6 +65,7 @@ offerseal sign --key hiring-key.pem --kid 2026-12 --iss example.com \
 <pre><code id="built-json">{{ built }}</code></pre>
       <button class="btn btn-ghost btn-sm copy" type="button" data-copy="built-json" hidden>Copy</button>
     </div>
+    {{ badge_box(request.base_url, form.never_charges) }}
   </section>
   {% endif %}
   <form class="card card-lg company-form" method="post" action="/companies#build" data-key-guard>
