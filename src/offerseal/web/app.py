@@ -24,6 +24,7 @@ from offerseal.data import samples as all_samples
 from offerseal.extract import ExtractError, extract
 from offerseal.lookups import Lookups, OnlineLookups
 from offerseal.proof import college as placements
+from offerseal.proof.builder import badge_html
 from offerseal.proof.company import OnlineCompanyFiles, StaticCompanyFiles
 from offerseal.report import Report
 from offerseal.web.common import (  # noqa: F401 - imported from here by tests
@@ -85,6 +86,7 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
     static = StaticCache(GZipMiddleware(StaticFiles(directory=HERE / "static"), minimum_size=1024))
     app.mount("/static", static, name="static")
     templates = Jinja2Templates(directory=HERE / "templates")
+    templates.env.globals["badge_html"] = badge_html
     templates.env.filters["nice_date"] = _nice_date
     templates.env.filters["skip_summary"] = _skip_summary
     templates.env.globals.update(

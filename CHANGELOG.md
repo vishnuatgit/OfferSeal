@@ -32,6 +32,7 @@ The first release: proof first, warning signs second.
 - A notice when the key that signed a letter is new (added in the last two weeks), asking the student to confirm with the company: a hijacked website would serve a new key.
 - The CV screener also marks a CV that is nearly the same as an earlier one (the same CV saved again, or lightly edited).
 - `docs/companies.md`: sealing one letter, a batch from an HR system's CSV export, rotating keys, and how OfferSeal and DigiLocker fit together.
+- A badge for the careers page and a ready-made line for the letter, given with your hiring.json and on `/companies/check`. The badge loads nothing from OfferSeal and only invites a check: it never claims a result.
 
 **For placement cells**
 - `placements.json`: a college's list of campus recruiters and the domains each wrote from, at `/.well-known/placements.json` on the college's own website (spec draft 0.1). No student data.
@@ -76,6 +77,8 @@ The first release: proof first, warning signs second.
 - A Telegram bot: forward an offer, a screenshot or a PDF to it and it replies with the warning signs. Its reply uses the same headline as the website, so a short or unreadable message is never answered with "No warning signs found", and a clean one always adds that this does not prove the offer is real.
 - "Was this result right?" on every result: one tap, counted, nothing else sent.
 - `/impact`: live counts of offers checked, warning signs found, letters sealed and CVs screened. Counts only, never content or addresses; saved to a free Postgres database if one is set.
+- The home page shows everything else OfferSeal does: checking from the phone's Share menu, what to do if you've already paid, the CV check, the Hindi pages, posters for colleges and the forged-letter demo. Where the browser allows it, one tap adds OfferSeal to the phone.
+- Share a result from a phone: the headline, the names of the signs and what to do, never the offer's own words.
 
 **Everywhere**
 - CI tests `/sign` in headless Chrome: a key, a refused past date, a seal whose signature verifies, and a stamped PDF that keeps the original bytes.

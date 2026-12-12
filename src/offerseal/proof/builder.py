@@ -206,3 +206,16 @@ def build(form: dict[str, str], today: date | None = None) -> dict:
 
 def to_json(data: dict) -> str:
     return json.dumps(data, indent=2, ensure_ascii=False) + "\n"
+
+
+def badge_html(base: str) -> str:
+    """A badge for a company's own careers page. It carries its picture with it, so it loads nothing from OfferSeal,
+    and it only invites a check: anyone can paste a badge, so it must never look like a result."""
+    return (
+        f'<a href="{base}v" rel="noopener" style="display:inline-flex;align-items:center;gap:8px;padding:9px 14px;'
+        "border:1px solid #b9c4da;border-radius:10px;background:#fff;color:#12203f;font:600 14px/1.2 system-ui,"
+        'sans-serif;text-decoration:none"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" '
+        'stroke="#1746d1" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+        '<path d="M10 2.5l6.2 2.3v4.7c0 4-2.7 6.8-6.2 8-3.5-1.2-6.2-4-6.2-8V4.8z"/><path d="M7.2 10l2 2 3.8-4"/>'
+        "</svg>Check our offer letters with OfferSeal</a>"
+    )

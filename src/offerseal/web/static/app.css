@@ -1019,3 +1019,13 @@ input[type=date] { height: var(--field); }
 .history-items li { display: grid; gap: .1rem; padding-bottom: .6rem; border-bottom: 1px solid var(--line); }
 .history-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
 @media (pointer: coarse) { .history-opt { min-height: var(--tap); align-items: center; } }
+
+/* Home: six ways it helps, two rows of three. Companies: what they get, and the badge for their careers page. */
+@media (min-width: 900px) { .tiles-3 { grid-template-columns: repeat(3, 1fr); } }
+.tile h3:lang(hi), .tile p:lang(hi) { line-height: 1.6; }
+.company-gets { margin: 2.5rem 0 1rem; }
+.company-gets h2 { margin-bottom: 1.25rem; }
+.badge-box { margin-top: 1.75rem; padding-top: 1.5rem; border-top: 1px solid var(--line); }
+#badge-line { display: block; white-space: pre-wrap; overflow-wrap: anywhere; padding-right: 5.5rem; }
+.seal-badge { display: inline-flex; align-items: center; gap: .5rem; padding: .55rem .9rem; border: 1px solid #b9c4da; border-radius: 10px; background: #fff; color: #12203f; font-weight: 600; font-size: .9rem; }
+.seal-badge svg { width: 18px; height: 18px; color: #1746d1; }

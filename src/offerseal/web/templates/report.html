@@ -215,6 +215,7 @@
       <div class="actions no-print">
         <a class="btn btn-primary" href="{{ hi and '/hi' or '/' }}">{{ hi and "दूसरा ऑफ़र जाँचें" or "Check another offer" }}</a>
         <div class="actions-more">
+          <button class="btn btn-ghost btn-sm" type="button" data-share-result="share-summary" hidden>Share this result</button>
           <button class="btn btn-ghost btn-sm" type="button" data-copy="share-summary" hidden>Copy summary</button>
           <button class="btn btn-ghost btn-sm" type="button" data-print hidden>Print or save as PDF</button>
           <button class="btn btn-ghost btn-sm" type="button" data-share-site hidden><span>Send OfferSeal to a friend</span></button>
@@ -223,7 +224,8 @@
       <pre id="share-summary" hidden>OfferSeal check: {% if mode == "recruiter" %}recruiter{% else %}{{ report.proof.text }}{% endif %}. {{ wk == "none" and "No warning signs found" or report.warnings.text }}.
 {% for c in warnings %}- {{ titles.get(c.id, c.title) }}: {{ c.status == "warning" and (c.severity == "serious" and "serious" or "caution") }}
 {% endfor %}{% if report.next_steps %}What to do: {{ report.next_steps[0] }}
-{% endif %}Not a verdict: check it yourself on the company's own website.</pre>
+{% endif %}Not a verdict: check it yourself on the company's own website.
+Check an offer, free: {{ request.base_url }}</pre>
       <div class="feedback no-print" data-feedback="{{ feedback_token }}" hidden>
         <span>Was this result right?</span>
         <button class="btn btn-ghost btn-sm" type="button" data-answer="yes">Yes</button>

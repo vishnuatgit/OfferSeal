@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_ui.html" import icon %}
+{% from "_badge.html" import badge_box %}
 {% block title %}Check a hiring.json · OfferSeal{% endblock %}
 {% block main %}
 <div class="wrap narrow">
@@ -44,6 +45,7 @@
       {% endfor %}
     </ul>
     {% else %}<p class="muted">None.</p>{% endif %}
+    {% if key_rows %}{{ badge_box(request.base_url, file.never_charges_candidates) }}{% endif %}
   </section>
   {% endif %}
 </div>

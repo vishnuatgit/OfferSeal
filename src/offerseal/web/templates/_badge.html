@@ -1,0 +1,20 @@
+{%- from "_ui.html" import icon -%}
+{#- What a company can show candidates: a badge for its careers page and a line for its letters. The badge loads
+    nothing from OfferSeal, so it can't track the company's visitors. It invites a check and never claims a result:
+    anyone can paste a badge. -#}
+{%- macro badge_box(base, never_charges) -%}
+<div class="badge-box">
+  <h3 class="h-sm">Tell candidates they can check</h3>
+  <p class="small muted">Once the file is live, put this badge on your careers page. It loads nothing from OfferSeal and doesn't track your visitors. It only invites a check: the proof is your hiring.json and the signed letter.</p>
+  <p><span class="seal-badge">{{ icon("shield") }}Check our offer letters with OfferSeal</span></p>
+  <div class="code-block">
+<pre><code id="badge-html">{{ badge_html(base) }}</code></pre>
+    <button class="btn btn-ghost btn-sm copy" type="button" data-copy="badge-html" hidden>Copy</button>
+  </div>
+  <p class="small muted">And this line under the QR code, or in the email that carries the letter:</p>
+  <div class="code-block">
+<pre><code id="badge-line">This letter is sealed. To check that we sent it and that nothing was changed, scan its QR code or open {{ base }}v.{% if never_charges %} We never ask candidates for money.{% endif %}</code></pre>
+    <button class="btn btn-ghost btn-sm copy" type="button" data-copy="badge-line" hidden>Copy</button>
+  </div>
+</div>
+{%- endmacro -%}
