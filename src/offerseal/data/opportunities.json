@@ -261,6 +261,58 @@
       "who": "Anyone, any level. Remote, open to India.",
       "url": "https://hacktoberfest.com/",
       "source": "hacktoberfest.com: runs every October. Checked 12 Dec 2026."
+    },
+    {
+      "name": "Flipkart GRiD",
+      "kind": "Contest",
+      "region": "India",
+      "years": [1, 2, 3, 4],
+      "years_text": "Any college year",
+      "what": "One of India's largest student engineering challenges, with tracks in software, AI and data science; top performers can win an internship or offer at Flipkart.",
+      "apply_months": [6, 7],
+      "window": "Registration usually around mid-June to early July; the coding rounds and national finals follow over the next months.",
+      "who": "Students in B.E./B.Tech/M.Tech/M.S./PhD at Indian colleges (recent editions: graduating 2027 to 2030). India.",
+      "url": "https://www.flipkartcareers.com/",
+      "source": "Flipkart GRiD 8.0 ran about 19 Jun to 7 Jul 2026 (aggregator reports; confirm on Flipkart Early Careers / Unstop). Checked 12 Dec 2026."
+    },
+    {
+      "name": "TCS CodeVita",
+      "kind": "Contest",
+      "region": "India",
+      "years": [1, 2, 3, 4],
+      "years_text": "Any college year",
+      "what": "A global coding contest run by TCS, open to students; doing well can lead to a TCS interview.",
+      "apply_months": [7, 8],
+      "window": "Registration usually around July to August; the contest rounds run through to about February.",
+      "who": "Full-time undergraduate and postgraduate students in science or engineering. India (open worldwide).",
+      "url": "https://codevita.tcsapps.com/",
+      "source": "codevita.tcsapps.com: Season 13 registration opened Jul 2025 and closed around 30 Aug 2025; contest ran into Feb 2026. Checked 12 Dec 2026."
+    },
+    {
+      "name": "Google Girl Hackathon",
+      "kind": "Women in tech",
+      "region": "India",
+      "years": [1, 2, 3, 4],
+      "years_text": "Women students",
+      "what": "Google's hackathon for women engineering students in India: build a project, learn from Google engineers and get on their radar.",
+      "apply_months": [1, 2],
+      "window": "Dates vary; recent editions opened early in the year (around January to February). Check the official page.",
+      "who": "Women students in computer science and allied engineering branches at Indian colleges. India.",
+      "url": "https://goo.gle/GirlHackathon",
+      "source": "goo.gle/GirlHackathon: 2025 edition for women engineering students in India (batches 2026-2029); exact dates shift each year. Checked 12 Dec 2026."
+    },
+    {
+      "name": "Reliance Foundation Undergraduate Scholarships",
+      "kind": "Scholarship",
+      "region": "India",
+      "years": [1],
+      "years_text": "First-year UG students",
+      "what": "A merit-and-need scholarship of up to Rs. 2,00,000 for first-year undergraduates at Indian institutes, from the Reliance Foundation.",
+      "apply_months": [8, 9, 10],
+      "window": "Applications usually around mid-August to early October, with an online aptitude test; results by the end of the year.",
+      "who": "Resident Indian citizens who passed Class 12 with at least 60% and are in the first year of a full-time UG degree, any stream.",
+      "url": "https://scholarships.reliancefoundation.org/",
+      "source": "scholarships.reliancefoundation.org: 2026-27 applications 15 Aug to 5 Oct 2026, for first-year UG students. Checked 12 Dec 2026."
     }
   ]
 }
