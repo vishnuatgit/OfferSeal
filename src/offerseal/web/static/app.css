@@ -723,6 +723,10 @@ summary:hover { color: var(--ink); }
 .cv-stats strong { color: var(--ink); }
 .cv-stats .below strong { color: var(--caution); }
 .tag { font-size: .75rem; font-weight: 650; padding: .1rem .5rem; border-radius: 999px; background: var(--info-soft); color: var(--info); }
+.tag-region { background: transparent; color: var(--muted); border: 1px solid var(--line); }
+.grad-form { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; margin: 1.25rem 0 .75rem; }
+.grad-form label { font-weight: 600; }
+.grad-form select { width: auto; min-width: 9rem; }
 .cv-detail { padding: 0 1.1rem 1rem 4.1rem; }
 .cv-missing { margin: 0 0 .75rem; font-size: .925rem; }
 .cv-error { opacity: .85; }
