@@ -1605,7 +1605,7 @@ def _abroad(*, abroad, cv, jd, lines, screened, suggestions):
                     priority=3,
                 )
             )
-        if VISA.search(jd):
+        if VISA.search(jd) and not VISA.search(cv):
             suggestions.append(
                 Suggestion(
                     kind="add",

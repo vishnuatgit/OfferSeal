@@ -373,3 +373,11 @@ def test_knowing_something_is_not_a_duty():
         "The intern will write tests for the payments API",
     ):
         assert ats._a_task(line)
+
+
+def test_the_visa_tip_goes_away_once_the_cv_says_it():
+    jd = "Software Engineer Intern, Dublin, Ireland\nRequirements: Python. Must be authorized to work in Ireland."
+    title = "Say whether you need a visa"
+    assert title in tips(ats.scan(CV, jd))
+    said = CV.replace("Sri Sri", "Indian citizen; will need visa sponsorship\nSri Sri", 1)
+    assert title not in tips(ats.scan(said, jd))

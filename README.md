@@ -177,7 +177,7 @@ CI fails if a fixture fails, if these results get worse than the recorded baseli
 
 ## Tests
 
-1,222 tests at 96% coverage. CI runs them on Python 3.11 and 3.12 with Ruff, mypy, pip-audit, the accuracy gate and an end-to-end test of the Docker image.
+1,223 tests at 96% coverage. CI runs them on Python 3.11 and 3.12 with Ruff, mypy, pip-audit, the accuracy gate and an end-to-end test of the Docker image.
 
 ```bash
 pytest --cov=offerseal          # every unit test
