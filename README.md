@@ -7,16 +7,16 @@ A FastAPI web app, REST API, CLI and Python library. A company publishes one sma
 [![CI](https://github.com/vishnuatgit/OfferSeal/actions/workflows/ci.yml/badge.svg)](https://github.com/vishnuatgit/OfferSeal/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/vishnuatgit/OfferSeal/actions/workflows/codeql.yml/badge.svg)](https://github.com/vishnuatgit/OfferSeal/actions/workflows/codeql.yml)
 ![Python](https://img.shields.io/badge/python-3.11%20%7C%203.12-blue)
-[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](https://github.com/vishnuatgit/OfferSeal/blob/main/LICENSE)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/vishnuatgit/OfferSeal/badge)](https://scorecard.dev/viewer/?uri=github.com/vishnuatgit/OfferSeal)
 
-**Live demo:** [offerseal.onrender.com](https://offerseal.onrender.com) (free hosting: the first visit can take about a minute to wake it up) · [How it works](#how-it-works) · [API reference](docs/api.md) · [For companies](docs/companies.md)
+**Live demo:** [offerseal.onrender.com](https://offerseal.onrender.com) (free hosting: the first visit can take about a minute to wake it up) · [How it works](#how-it-works) · [API reference](https://github.com/vishnuatgit/OfferSeal/blob/main/docs/api.md) · [For companies](https://github.com/vishnuatgit/OfferSeal/blob/main/docs/companies.md)
 
-![An OfferSeal report for a synthetic scam offer: not signed, serious warning signs, the registration fee quoted from the message, and what to do next](docs/screenshots/report.png)
+![An OfferSeal report for a synthetic scam offer: not signed, serious warning signs, the registration fee quoted from the message, and what to do next](https://raw.githubusercontent.com/vishnuatgit/OfferSeal/main/docs/screenshots/report.png)
 
 <p>
-  <img src="docs/screenshots/home.png" alt="OfferSeal home page: paste an offer or upload a file, with an example to try" width="72%" />
-  <img src="docs/screenshots/verified-mobile.png" alt="A sealed demo letter checked on a phone: signed by demo.offerseal.test, no warning signs found" width="24%" />
+  <img src="https://raw.githubusercontent.com/vishnuatgit/OfferSeal/main/docs/screenshots/home.png" alt="OfferSeal home page: paste an offer or upload a file, with an example to try" width="72%" />
+  <img src="https://raw.githubusercontent.com/vishnuatgit/OfferSeal/main/docs/screenshots/verified-mobile.png" alt="A sealed demo letter checked on a phone: signed by demo.offerseal.test, no warning signs found" width="24%" />
 </p>
 
 A student or fresher holding an offer letter in India can't tell whether the company really sent it. Letterheads, logos and recruiter names are easy to copy. Big employers prove their offers with signatures or QR codes; small companies and startups, who hire most freshers, have no free way to do the same. The free checkers that exist only guess. OfferSeal works for both sides: companies get a free way to prove their offers, and students get the evidence, not a guess, when there is no proof.
@@ -158,11 +158,11 @@ Every setting is an environment variable, and none is needed to run locally. The
 | `OFFERSEAL_TRUSTED_PROXIES` | How many proxies to trust for the client address |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET` | Turn on the Telegram bot |
 
-Every setting is listed in [docs/architecture.md](docs/architecture.md).
+Every setting is listed in [docs/architecture.md](https://github.com/vishnuatgit/OfferSeal/blob/main/docs/architecture.md).
 
 ## Evaluation
 
-**Harness results, 12 Dec 2026. All samples are synthetic: these numbers show the checks are wired correctly, not how well they work on real offers.** The seed samples were written alongside the rules, so they are not a fair test. A real, consented set is the next step (see the [data plan](docs/data-plan.md)).
+**Harness results, 12 Dec 2026. All samples are synthetic: these numbers show the checks are wired correctly, not how well they work on real offers.** The seed samples were written alongside the rules, so they are not a fair test. A real, consented set is the next step (see the [data plan](https://github.com/vishnuatgit/OfferSeal/blob/main/docs/data-plan.md)).
 
 | Set | Result |
 |---|---|
@@ -218,7 +218,7 @@ curl -s localhost:8000/api/v1/screen -F jd='Must have: SQL, Python' -F cvs=@cv1.
 curl -s localhost:8000/health
 ```
 
-Every field, answer and error is in [docs/api.md](docs/api.md).
+Every field, answer and error is in [docs/api.md](https://github.com/vishnuatgit/OfferSeal/blob/main/docs/api.md).
 
 `/api/v1/screen` takes `cvs` (files) and either `jd` or `must` and `nice` (one per line), with optional `min_cgpa` and `blind`, and returns the ranked shortlist. The check and verify endpoints return the same report: `proof` and `warnings` (the two summary lines), `signed` (the signed details), `checks` (each with `status`, `severity` and quoted `evidence`) and `next_steps`.
 
@@ -257,24 +257,24 @@ docs/                 specs, plans, the API reference and screenshots
 
 ## Documents
 
-- [Business requirements (BRD)](docs/brd.md): the problem, the solution, requirements and phase one acceptance.
-- [Scope](docs/scope.md): the full design, the 22 checks and 3 more planned, privacy, measurement and the dated market check.
-- [hiring.json spec, draft 0.1](docs/hiring-json.md), with a [JSON Schema](docs/hiring.schema.json) and an [example](docs/examples/hiring.json).
-- [For companies](docs/companies.md): sealing letters one at a time or from an HR system's CSV export, keys, and DigiLocker.
-- [Architecture](docs/architecture.md): the code layout, how a check runs, and every setting.
-- [Phase one plan](docs/phase-1-plan.md) and [build plan](docs/build-plan.md): what is done and what comes next.
-- [Data plan](docs/data-plan.md): how samples and fixtures are made, labelled and kept private.
-- [placements.json spec, draft 0.1](docs/placements-json.md): a college's recruiter list.
-- [Legal and ethics](docs/legal.md): licences, company names, synthetic data and personal data.
-- [Security](SECURITY.md).
+- [Business requirements (BRD)](https://github.com/vishnuatgit/OfferSeal/blob/main/docs/brd.md): the problem, the solution, requirements and phase one acceptance.
+- [Scope](https://github.com/vishnuatgit/OfferSeal/blob/main/docs/scope.md): the full design, the 22 checks and 3 more planned, privacy, measurement and the dated market check.
+- [hiring.json spec, draft 0.1](https://github.com/vishnuatgit/OfferSeal/blob/main/docs/hiring-json.md), with a [JSON Schema](https://github.com/vishnuatgit/OfferSeal/blob/main/docs/hiring.schema.json) and an [example](https://github.com/vishnuatgit/OfferSeal/blob/main/docs/examples/hiring.json).
+- [For companies](https://github.com/vishnuatgit/OfferSeal/blob/main/docs/companies.md): sealing letters one at a time or from an HR system's CSV export, keys, and DigiLocker.
+- [Architecture](https://github.com/vishnuatgit/OfferSeal/blob/main/docs/architecture.md): the code layout, how a check runs, and every setting.
+- [Phase one plan](https://github.com/vishnuatgit/OfferSeal/blob/main/docs/phase-1-plan.md) and [build plan](https://github.com/vishnuatgit/OfferSeal/blob/main/docs/build-plan.md): what is done and what comes next.
+- [Data plan](https://github.com/vishnuatgit/OfferSeal/blob/main/docs/data-plan.md): how samples and fixtures are made, labelled and kept private.
+- [placements.json spec, draft 0.1](https://github.com/vishnuatgit/OfferSeal/blob/main/docs/placements-json.md): a college's recruiter list.
+- [Legal and ethics](https://github.com/vishnuatgit/OfferSeal/blob/main/docs/legal.md): licences, company names, synthetic data and personal data.
+- [Security](https://github.com/vishnuatgit/OfferSeal/blob/main/SECURITY.md).
 
 ## Security
 
-Offers are processed in memory and never stored or logged. Pages use a strict Content Security Policy with Trusted Types. Dependencies are pinned with hashes, GitHub Actions are pinned to commit SHAs, and CodeQL, pip-audit, Dependabot and OpenSSF Scorecard run on the repository. Releases go to PyPI by Trusted Publishing with build provenance. Report vulnerabilities privately; see [SECURITY.md](SECURITY.md).
+Offers are processed in memory and never stored or logged. Pages use a strict Content Security Policy with Trusted Types. Dependencies are pinned with hashes, GitHub Actions are pinned to commit SHAs, and CodeQL, pip-audit, Dependabot and OpenSSF Scorecard run on the repository. Releases go to PyPI by Trusted Publishing with build provenance. Report vulnerabilities privately; see [SECURITY.md](https://github.com/vishnuatgit/OfferSeal/blob/main/SECURITY.md).
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md).
+See [CONTRIBUTING.md](https://github.com/vishnuatgit/OfferSeal/blob/main/CONTRIBUTING.md).
 
 ## Author
 
@@ -282,4 +282,4 @@ Built by Chandana Vishnu Jayanth · [Portfolio](https://vishnuatgit.github.io)
 
 ## License
 
-[MIT](LICENSE) © 2026 Chandana Vishnu Jayanth
+[MIT](https://github.com/vishnuatgit/OfferSeal/blob/main/LICENSE) © 2026 Chandana Vishnu Jayanth
