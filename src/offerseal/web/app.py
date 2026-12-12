@@ -135,7 +135,8 @@ def create_app(files=None, demo: Demo | None = None, lookups: Lookups | None = N
         error's message or traceback could quote what a visitor sent."""
         request = Request(scope)
         path = request.url.path[:100]
-        log.error("unexpected error %s on %s %s", type(exc).__name__, request.method, path)
+        # %r on the path: it is percent-decoded, so a raw newline in it could otherwise forge a second log line.
+        log.error("unexpected error %s on %s %r", type(exc).__name__, request.method, path)
         if request.url.path.startswith("/api/"):
             return JSONResponse({"error": "Something went wrong on our side. Try again."}, status_code=500)
         return page(
