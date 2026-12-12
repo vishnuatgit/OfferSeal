@@ -72,7 +72,8 @@ def register(app, s) -> None:
 
     @app.get("/internships", response_class=HTMLResponse)
     def internships(request: Request):
-        return page(request, "internships.html", nav="internships", **opportunities.this_month())
+        grad = request.query_params.get("grad")
+        return page(request, "internships.html", nav="internships", **opportunities.this_month(grad_year=grad))
 
     # ---- API ------------------------------------------------------------------------------------
 

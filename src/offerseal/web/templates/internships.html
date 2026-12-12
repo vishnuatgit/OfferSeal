@@ -5,8 +5,20 @@
 <div class="wrap">
   <div class="page-head">
     <h1>Internships this month</h1>
-    <p>Internships, fellowships and open-source programs worth knowing about around {{ month_name }} — with when they usually open and who can apply. Free to enter, every one.</p>
+    <p>Internships, fellowships and open-source programs for students in India, worth knowing about around {{ month_name }} — with when they usually open and who can apply. Free to enter, every one.</p>
   </div>
+  <form method="get" action="/internships" class="grad-form">
+    <label for="grad">When do you graduate?</label>
+    <select name="grad" id="grad">
+      <option value=""{% if not student %} selected{% endif %}>All years</option>
+      {% for y in grad_options %}<option value="{{ y }}"{% if student and student.grad_year == y %} selected{% endif %}>{{ y }}</option>{% endfor %}
+      <option value="{{ grad_graduated }}"{% if student and student.grad_year == grad_graduated %} selected{% endif %}>Already graduated</option>
+    </select>
+    <button class="btn btn-sm btn-primary" type="submit">Show mine</button>
+  </form>
+  {% if student %}
+  <p class="note small">Personalised for a <strong>{{ student.label }}</strong>{% if student.study_year != 5 %} student (graduating {{ student.grad_year }}){% endif %}, assuming a four-year degree. Showing {{ count }} of {{ total }} that fit. <a href="/internships">Show all</a>.</p>
+  {% endif %}
   <p class="note small">
     These windows are <strong>typical</strong> — they repeat each year around these months, but exact dates shift.
     Always open the official page for this year's dates before you count on them.
@@ -23,9 +35,10 @@
       {% for p in progs %}
       <article class="card">
         <h3><a href="{{ p.url }}" rel="noopener">{{ p.name }}</a></h3>
-        <p><span class="tag">{{ p.kind }}</span></p>
+        <p><span class="tag">{{ p.kind }}</span> <span class="tag tag-region">{{ p.region }}</span></p>
         <p>{{ p.what }}</p>
         <p class="small"><strong>When:</strong> {{ p.window }}</p>
+        <p class="small"><strong>Best for:</strong> {{ p.years_text }}</p>
         <p class="small muted">{{ p.who }}</p>
         <details class="small muted"><summary>Where the dates come from</summary>{{ p.source }}</details>
       </article>
@@ -34,6 +47,10 @@
   </div>
 </section>
 {% endfor %}
+
+{% if not groups %}
+<div class="wrap"><p class="note small">Nothing in the list matches that year right now. <a href="/internships">Show all</a>.</p></div>
+{% endif %}
 
 <section class="section" aria-labelledby="next-steps">
   <div class="wrap">

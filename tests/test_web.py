@@ -58,13 +58,37 @@ def test_internships_month_logic_and_page(client):
     assert "Google Solution Challenge" in by_group["Opening soon"]  # applies Feb-Mar, 2 months ahead
     assert "Smart India Hackathon (SIH)" in by_group["Later in the year"]  # applies Aug-Oct
     everywhere = [n for names in by_group.values() for n in names]
-    assert len(everywhere) == data["count"] == len(set(everywhere))  # each program listed once
+    assert len(everywhere) == data["count"] == data["total"] == len(set(everywhere))  # each listed once, none filtered
+
+    # graduation-year mapping (four-year degree; academic year starting 2026)
+    today = datetime.date(2026, 12, 12)
+    sy = opportunities.study_year
+    assert sy(2027, today) == 4 and sy(2028, today) == 3 and sy(2029, today) == 2 and sy(2030, today) == 1
+    assert sy(2026, today) == 5  # already graduated / fresher
+
+    # personalising by graduation year filters to what fits that study year
+    third = opportunities.this_month(today, grad_year=2028)
+    assert third["student"]["study_year"] == 3 and third["student"]["label"] == "third-year"
+    third_names = [p["name"] for _, progs in third["groups"] for p in progs]
+    assert "Google STEP" not in third_names  # 1st-2nd year only
+    assert "PM Internship Scheme" not in third_names  # freshers only
+    assert third["count"] < third["total"]
+    first_names = [p["name"] for _, progs in opportunities.this_month(today, grad_year=2030)["groups"] for p in progs]
+    assert "Google STEP" in first_names  # fits a first-year
+    assert opportunities.this_month(today, grad_year="junk")["student"] is None  # bad input ignored
+
     r = client.get("/internships")
     assert r.status_code == 200
     assert "Internships this month" in r.text and "Outreachy" in r.text
     assert "typical" in r.text  # the "dates shift, check the official page" note is shown
     assert 'class="tag">Open source' in r.text and 'class="tag">Scholarship' in r.text  # kind labels render
+    assert 'tag-region">India' in r.text and "Open to India" in r.text  # India relevance shown per card
+    assert "Best for:" in r.text  # study-year fit shown per card
     assert "Line it up with the rest of OfferSeal" in r.text and 'href="/ats"' in r.text  # connected next steps
+    rp = client.get("/internships?grad=2028")
+    assert rp.status_code == 200
+    assert "Personalised for a" in rp.text and "third-year" in rp.text
+    assert "Google STEP" not in rp.text  # filtered out for a third-year student
 
 
 def test_no_inline_script_or_style_in_templates():
