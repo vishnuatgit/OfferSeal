@@ -2,7 +2,7 @@
 
 **Proof that a job or internship offer is real, not another guess.** Companies seal offer letters with a QR code; students scan it to see who signed the letter and whether it was changed.
 
-A FastAPI web app, REST API, CLI and Python library. A company publishes one small file, `/.well-known/hiring.json`, with its signing keys and official hiring channels, and seals each letter in the browser. Offers without a seal still get 21 warning-sign checks, each quoting the words that triggered it. It never calls a company a fraud, and offers are never stored.
+A FastAPI web app, REST API, CLI and Python library. A company publishes one small file, `/.well-known/hiring.json`, with its signing keys and official hiring channels, and seals each letter in the browser. Every offer, sealed or not, also gets 21 checks, and each warning quotes the words that triggered it. It never calls a company a fraud, and offers are never stored.
 
 [![CI](https://github.com/vishnuatgit/OfferSeal/actions/workflows/ci.yml/badge.svg)](https://github.com/vishnuatgit/OfferSeal/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/vishnuatgit/OfferSeal/actions/workflows/codeql.yml/badge.svg)](https://github.com/vishnuatgit/OfferSeal/actions/workflows/codeql.yml)
@@ -15,11 +15,11 @@ A FastAPI web app, REST API, CLI and Python library. A company publishes one sma
 ![An OfferSeal report for a synthetic scam offer: not signed, serious warning signs, the registration fee quoted from the message, and what to do next](docs/screenshots/report.png)
 
 <p>
-  <img src="docs/screenshots/home.png" alt="OfferSeal home page: paste an offer or upload a file, with example offers to try" width="72%" />
+  <img src="docs/screenshots/home.png" alt="OfferSeal home page: paste an offer or upload a file, with an example to try" width="72%" />
   <img src="docs/screenshots/verified-mobile.png" alt="A sealed demo letter checked on a phone: signed by demo.offerseal.test, no warning signs found" width="24%" />
 </p>
 
-A student holding an offer letter in India can't tell whether the company really sent it. Letterheads, logos and recruiter names are easy to copy. Big employers prove their offers with signatures or QR codes; small companies and startups, who hire most freshers, have no free way to do the same. The free checkers that exist only guess. OfferSeal gives every company a free way to prove its offers, and gives students the evidence, not a guess, when there is no proof.
+A student or fresher holding an offer letter in India can't tell whether the company really sent it. Letterheads, logos and recruiter names are easy to copy. Big employers prove their offers with signatures or QR codes; small companies and startups, who hire most freshers, have no free way to do the same. The free checkers that exist only guess. OfferSeal works for both sides: companies get a free way to prove their offers, and students get the evidence, not a guess, when there is no proof.
 
 Built first for Indian students, freshers and small companies. All screenshots use synthetic offers and fictional companies.
 
@@ -27,23 +27,36 @@ Built first for Indian students, freshers and small companies. All screenshots u
 
 ## What it does
 
-- **For companies, free:** publish one small file, `/.well-known/hiring.json`, on your own website. It lists your signing keys and your official hiring channels: email domains, hiring numbers, agencies, and "we never charge a fee". Then seal each offer letter in the browser at `/sign` (nothing to install); the signature goes on the letter as a QR code. Companies can also screen CVs against a job description at `/screen`, with the matching lines quoted for every requirement.
-- **For students and freshers:** scan the QR code to see who signed the letter and whether it was changed. Or check whether the number, email or agency that contacted you is one the company lists. OfferSeal also finds the company an offer names, links its official website and says whether the offer's addresses match it.
-- **For placement cells, free:** publish your list of campus recruiters and the domains they wrote from as `/.well-known/placements.json` on the college's website (the `/college` page makes it from your spreadsheet rows), then share one link, `/college/<your college>`, and print the poster. Every offer a student checks is compared with the list: an offer that uses a campus recruiter's name but writes from another address is flagged. No student data goes in the file.
-- **For students' CVs:** check your CV against a job description at `/ats`: your match, what a recruiter sees first, what an ATS needs, and what to add, remove or improve, with your own lines quoted and the three most important changes first. Built for Indian students and freshers, with advice for jobs abroad, and it warns you if the job post itself asks for a fee.
-- **No proof?** Paste the offer or upload the PDF, and OfferSeal shows the usual warning signs (fees, payment details, OTP requests, free-mail senders, pressure, chat-only hiring, risky links), each with the exact words that triggered it.
+Free for everyone, with no sign-up. Each page has one example to try.
+
+**For students and freshers**
+
+| Page | What you get |
+|:--|:--|
+| [Check an offer](https://offerseal.onrender.com/) | Paste an offer or upload it (PDF, Word, screenshot, photo or `.eml` email). See the warning signs, the exact words behind each one, and what to do next |
+| [Verify a letter](https://offerseal.onrender.com/v) | Scan the QR code on a sealed letter: who signed it, and whether it was changed |
+| [Check a recruiter](https://offerseal.onrender.com/recruiter) | Is the number, email or agency that contacted you one the company lists? |
+| [Check your CV](https://offerseal.onrender.com/ats) | Your match with a job description, what a recruiter sees first, and what to add, remove or improve, with your own lines quoted |
+
+**For companies**
+
+| Page | What you get |
+|:--|:--|
+| [Make your company file](https://offerseal.onrender.com/companies) | A `hiring.json` for your website: your signing keys, official email domains, hiring numbers and agencies. [Check it](https://offerseal.onrender.com/companies/check) once it's published |
+| [Seal offer letters](https://offerseal.onrender.com/sign) | A QR code for each letter, made in your browser: one at a time, or up to 200 from a CSV. The private key never leaves your computer |
+| [Screen CVs](https://offerseal.onrender.com/screen) | CVs ranked against your job description, with the matching lines quoted and names hidden by default |
+
+**For placement cells:** the [college page](https://offerseal.onrender.com/college) turns your spreadsheet of campus recruiters into a `placements.json` for the college's website, with a link and a poster to share. An offer that uses a campus recruiter's name but writes from another address is then flagged. No student data goes in the file.
 
 ## Features
 
 - **Sealed offers:** Ed25519 signatures as a compact JWS inside a QR code. The verifier checks the signature, the key's status and dates, and whether the letter was changed. Keys can be rotated, retired or revoked, letters withdrawn, and offers given an end date.
-- **Sealing in the browser:** `/sign` makes the QR code in the page, one letter at a time or up to 200 from an HR system's CSV export, and can stamp it onto the letter's PDF.
-- **Warning-sign checks:** 21 checks, among them fees and deposits, payment details, OTP requests, free-mail senders, big-employer names on other domains, pressure, chat-only hiring and risky links. Every finding quotes its words; "could not verify" is a normal result.
-- **Reads what students actually get:** pasted text, PDFs, Word files, screenshots and phone photos (OCR), `.eml` email files and QR codes in photos. English, Hinglish and Hindi.
+- **21 checks on every offer:** 3 about the seal and 18 about the offer itself, such as fees and deposits, payment details, OTP requests, free-mail senders, big-employer names on other domains, pressure, chat-only hiring and risky links. A 22nd compares the offer with your college's recruiter list. Every warning quotes its words, and "could not verify" is a normal result.
+- **English, Hinglish and Hindi:** in text, PDFs, Word files, emails, screenshots and phone photos (OCR), including QR codes in photos.
 - **Company lookup:** finds the official website of the company an offer names, and says whether the offer's addresses match it.
-- **CV tools:** `/ats` checks a CV against a job description with the student's own lines quoted; `/screen` ranks many CVs for a company, with blind screening and near-duplicate detection.
-- **For colleges:** a recruiter list (`placements.json`) that every check is compared with, a shareable link and a poster.
-- **For students:** share an offer straight from the phone, a note to confirm with the company, a cybercrime complaint draft, Hindi pages (beta), a Telegram bot and an opt-in history that stays in the browser.
-- **Privacy first:** offers are read in memory and never stored or logged, there is no access log, and `/impact` shows only counts.
+- **What to do next:** a note to confirm the offer with the company, and a cybercrime complaint draft if you have already paid.
+- **On your phone:** share an offer straight to OfferSeal, read the Hindi pages (beta), or connect the optional Telegram bot.
+- **Private:** offers are read in memory and never stored or logged, there is no access log, and [`/impact`](https://offerseal.onrender.com/impact) shows only counts.
 
 ## How it works
 
@@ -148,7 +161,7 @@ Every setting is listed in [docs/architecture.md](docs/architecture.md).
 
 ## Evaluation
 
-**Harness results, 11 Dec 2026. All samples are synthetic: these numbers show the checks are wired correctly, not how well they work on real offers.** The seed samples were written alongside the rules, so they are not a fair test. A real, consented set is the next step (see the [data plan](docs/data-plan.md)).
+**Harness results, 12 Dec 2026. All samples are synthetic: these numbers show the checks are wired correctly, not how well they work on real offers.** The seed samples were written alongside the rules, so they are not a fair test. A real, consented set is the next step (see the [data plan](docs/data-plan.md)).
 
 | Set | Result |
 |---|---|
@@ -163,6 +176,8 @@ Every setting is listed in [docs/architecture.md](docs/architecture.md).
 CI fails if a fixture fails, if these results get worse than the recorded baseline (`eval/baseline.json`), or if they fall below fixed floors (at least 90% of scams warned about, at most 5% of genuine offers flagged). CI installs Tesseract for this step, so the screenshots are read there too. After a change that improves them, record the new baseline with `python -m eval.run --update-baseline`.
 
 ## Tests
+
+1,157 tests at 96% coverage. CI runs them on Python 3.11 and 3.12 with Ruff, mypy, pip-audit, the accuracy gate and an end-to-end test of the Docker image.
 
 ```bash
 pytest --cov=offerseal          # every unit test
@@ -241,7 +256,7 @@ docs/                 specs, plans, the API reference and screenshots
 ## Documents
 
 - [Business requirements (BRD)](docs/brd.md): the problem, the solution, requirements and phase one acceptance.
-- [Scope](docs/scope.md): the full design, the 22 checks built and 3 planned, privacy, measurement and the dated market check.
+- [Scope](docs/scope.md): the full design, the 22 checks and 3 more planned, privacy, measurement and the dated market check.
 - [hiring.json spec, draft 0.1](docs/hiring-json.md), with a [JSON Schema](docs/hiring.schema.json) and an [example](docs/examples/hiring.json).
 - [For companies](docs/companies.md): sealing letters one at a time or from an HR system's CSV export, keys, and DigiLocker.
 - [Architecture](docs/architecture.md): the code layout, how a check runs, and every setting.

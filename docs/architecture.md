@@ -45,7 +45,7 @@ src/offerseal/
     network.py     domain_age, website: they read the lookups' results, never the network
   data/            reviewed lists (free-mail domains, link shorteners, payment hosts), brands.json
                    (big employers' hiring domains, each with a dated source) and samples.json,
-                   the synthetic example offers shown at /examples; skills.json (121 skills, 14 degrees,
+                   the synthetic examples, one shown per section; skills.json (121 skills, 14 degrees,
                    with aliases) and screen_samples.json (a synthetic JD and three CVs)
   web/
     app.py         create_app(): settings, middleware, error pages and the helpers the routes share
