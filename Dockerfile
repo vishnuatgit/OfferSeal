@@ -1,6 +1,6 @@
 # Stage 1: wheels for the pinned runtime dependencies and the app.
 # The base image is pinned by digest; Dependabot refreshes it weekly.
-FROM python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34 AS build
+FROM python:3.11-slim@sha256:d53230baf257e695b3d3096b8bfe47bb24ebde171eb74b9d3c5164cf017849cf AS build
 WORKDIR /build
 COPY requirements.txt pyproject.toml README.md LICENSE ./
 COPY src ./src
@@ -8,7 +8,7 @@ RUN pip wheel --no-cache-dir --wheel-dir /wheels -r requirements.txt \
     && pip wheel --no-cache-dir --no-deps --wheel-dir /wheels .
 
 # Stage 2: the runtime image. No compilers; Tesseract with English for OCR; a non-root user.
-FROM python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34
+FROM python:3.11-slim@sha256:d53230baf257e695b3d3096b8bfe47bb24ebde171eb74b9d3c5164cf017849cf
 # OMP_THREAD_LIMIT=1: Tesseract's threads only slow it down on a small shared CPU.
 # OFFERSEAL_EMBED_MODEL: the ATS check's meaning model, downloaded below at a pinned revision. HF_HUB_OFFLINE=1:
 # at run time it is read from disk only, never fetched.
